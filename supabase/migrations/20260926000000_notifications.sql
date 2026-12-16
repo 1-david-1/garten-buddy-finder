@@ -1,0 +1,12 @@
+-- ABGELÖST - bitte diese Datei löschen (siehe unten).
+--
+-- Diese Migration hat die Tabelle "notifications" in einer alten Form (type, content, is_read, metadata) samt
+-- drei Triggern angelegt. Sie kollidierte mit 20260930000000_notifications.sql (gleicher Tabellenname, neue Form,
+-- die die App benutzt) und hatte dieselbe Versionsnummer wie 20260926000000_gigs_realtime.sql. Dadurch brach die
+-- Migrationskette ab.
+--
+-- Der Inhalt wurde absichtlich entfernt. Bestehende Datenbanken bringt
+-- 20261103000100_repair_notifications_and_triggers.sql in den richtigen Zustand.
+-- Am besten wird diese Datei ganz gelöscht (zwei Dateien mit derselben Versionsnummer 20260926000000 sind für
+-- die Supabase-Werkzeuge ein Fehler).
+SELECT 1;
