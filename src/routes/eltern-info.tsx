@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 export const Route = createFileRoute("/eltern-info")({
   head: () => ({
     meta: [
-      { title: "Für Eltern: So schützt GreenMatch Ihr Kind · GreenMatch" },
+      { title: "Für Eltern: So läuft es bei GreenMatch · GreenMatch" },
       {
         name: "description",
         content:
@@ -22,7 +22,7 @@ export const Route = createFileRoute("/eltern-info")({
 
 function ParentsInfoPage() {
   return (
-    <PublicPage title="Für Eltern: So schützt GreenMatch Ihr Kind">
+    <PublicPage title="Für Eltern: So läuft es bei GreenMatch">
       <p>
         Jugendliche ab 13 Jahren können sich über GreenMatch mit leichter Gartenarbeit Taschengeld verdienen. Nichts läuft
         ohne Sie: Sie erteilen die Einverständniserklärung und geben jeden einzelnen Auftrag frei.
@@ -31,17 +31,15 @@ function ParentsInfoPage() {
       <ul className="list-disc space-y-3 pl-5">
         <li>
           <strong>Was Ihr Kind tun darf:</strong> leichte, ungefährliche Gartenarbeit wie Beete jäten, Laub harken oder
-          Pflanzen gießen, höchstens 2 Stunden pro Tag, nur zwischen 08:00 und 18:00 Uhr und nicht während des
-          Schulunterrichts. Die Plattform lehnt alles andere selbst ab.
+          Pflanzen gießen, höchstens 2 Stunden pro Tag, nur zwischen 08:00 und 18:00 Uhr, nicht während des
+          Schulunterrichts und nicht an Sonn- und Feiertagen. Die Plattform lehnt alles andere selbst ab.
         </li>
         <li>
-          <strong>Rasenmäher und Heckenscheren:</strong> Sie sind grundsätzlich erst ab 15 Jahren vorgesehen. Für jüngere
-          oder vollzeitschulpflichtige Jugendliche kann die Tätigkeit wegen der Unfallgefahr unzulässig sein. Solche
-          Aufträge sind deshalb nur in Absprache mit Ihnen als Erziehungsberechtigten möglich. Heckenschnitt ist nur
-          möglich, wenn die Hecke niedrig ist (ohne Leiter erreichbar) und kein sehr gefährliches Gerät genutzt wird
-          (keine Motor-/Kettensäge, keine Benzin- oder Stangenheckenschere); das bestätigen Sie bei der Freigabe
-          ausdrücklich. Andere gefährliche Maschinen, Chemikalien, schwere Lasten, große Höhe und Gewässer sind
-          ausgeschlossen.
+          <strong>Rasenmäher und Heckenscheren:</strong> Rasenmäher sowie Akku- und Elektrogeräte vermitteln wir erst ab 16
+          Jahren. Das Gesetz stuft Arbeit an Maschinen für Kinder und vollzeitschulpflichtige Jugendliche als ungeeignet ein,
+          daran kann auch Ihre Zustimmung nichts ändern. Unter 16 darf Ihr Kind niedrige Hecken mit der Handschere schneiden,
+          wenn Sie das ausdrücklich bestätigen. Gefährliche Geräte, Chemikalien, schwere Lasten, große Höhe und Gewässer sind
+          immer ausgeschlossen.
         </li>
         <li>
           <strong>Was Sie entscheiden:</strong> Ihr Kind wird erst nach Ihrer Einverständniserklärung und der Prüfung der
@@ -51,20 +49,26 @@ function ParentsInfoPage() {
         </li>
         <li>
           <strong>Wen wir prüfen:</strong> Auch Auftraggeber weisen sich per Ausweis aus, bevor sie Kontakt zu Ihrem Kind
-          aufnehmen können. Der Austausch läuft ausschließlich über den Chat in GreenMatch.
+          aufnehmen können, und einmal persönlich, bevor Ihr Kind für sie arbeiten kann. Dasselbe gilt für Sie als Elternteil.
+          Das bestätigt Name und Alter, nicht den Charakter. Sprechen Sie deshalb vor dem ersten Einsatz selbst mit dem
+          Auftraggeber und begleiten Sie Ihr Kind am besten zum ersten Termin. Vor Ort sind wir nicht dabei.
         </li>
         <li>
           <strong>Was wir nicht tun:</strong> Wir führen die Arbeiten nicht selbst aus und sind nicht Arbeitgeber Ihres
-          Kindes. Deshalb können und werden wir nicht für Sach- und Personenschäden aufkommen, die bei einem Auftrag
-          entstehen. Wir bieten derzeit keine eigene Versicherung an. Bitte klären Sie vorab, ob Ihre private Absicherung
-          Gartenhilfe abdeckt. Zwingende gesetzliche Haftung bleibt unberührt, Näheres steht unter{" "}
-          <Link to="/vermittler" className="text-primary underline">
-            Unsere Rolle als Vermittlungsplattform
+          Kindes. Wir bieten keine Versicherung an. Bitte klären Sie vorab, ob Ihre Privathaftpflicht bezahlte Gartenhilfe
+          Ihres Kindes abdeckt. Was bei einem Unfall oder Schaden zu tun ist, steht unter{" "}
+          <Link to="/arbeit-und-versicherung" className="text-primary underline">
+            Arbeit, Versicherung, Schaden
+          </Link>
+          , wofür wir selbst haften in den{" "}
+          <Link to="/nutzungsbedingungen" hash="haftung" className="text-primary underline">
+            Nutzungsbedingungen
           </Link>
           .
         </li>
         <li>
-          <strong>Ihre Daten:</strong> Ausweiskopien werden nur zur Prüfung verwendet und danach gelöscht. Mehr steht in
+          <strong>Ihre Daten:</strong> Sie weisen sich in Ihrem eigenen Eltern-Konto aus, Ihr Kind reicht nur den eigenen Ausweis
+          ein. Ausweiskopien werden nur zur Prüfung verwendet und danach gelöscht, spätestens nach 14 Tagen. Mehr steht in
           der{" "}
           <Link to="/datenschutz" className="text-primary underline">
             Datenschutzerklärung

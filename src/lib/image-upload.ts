@@ -13,6 +13,8 @@
  * image/webp (Migration 20261021000100_input_hardening.sql).
  */
 
+import type { RedactionRect } from "@/lib/id-check";
+
 export const IMAGE_MIME_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
 export type AllowedImageMime = (typeof IMAGE_MIME_TYPES)[number];
 
@@ -106,6 +108,40 @@ export interface PrepareOptions {
   quality?: number;
   /** Mindestkante, damit ein Ausweis lesbar bleibt (Standard 200 px). */
   minDimension?: number;
+  /** Bereiche, die schwarz übermalt werden. Das Original verlässt den Browser nicht. */
+  redactions?: RedactionRect[];
+  /** Text, der schräg und wiederholt ins Bild eingebrannt wird (Ausweiskopien). */
+  watermark?: string;
+}
+
+function drawRedactions(ctx: CanvasRenderingContext2D, w: number, h: number, rects: RedactionRect[]) {
+  ctx.fillStyle = "#000000";
+  for (const r of rects) {
+    ctx.fillRect(Math.floor(r.x * w), Math.floor(r.y * h), Math.ceil(r.w * w), Math.ceil(r.h * h));
+  }
+}
+
+/** Halbtransparent mit hellem Rand: auf hellem und dunklem Grund lesbar, ohne die Angaben zu verdecken. */
+function drawWatermark(ctx: CanvasRenderingContext2D, w: number, h: number, text: string) {
+  const size = Math.max(14, Math.round(Math.min(w, h) / 22));
+  ctx.save();
+  ctx.translate(w / 2, h / 2);
+  ctx.rotate(-Math.PI / 8);
+  ctx.font = `700 ${size}px sans-serif`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.lineWidth = Math.max(1, size / 12);
+  ctx.strokeStyle = "rgba(255,255,255,0.45)";
+  ctx.fillStyle = "rgba(200,0,0,0.38)";
+  const stepX = ctx.measureText(text).width + size * 3;
+  const reach = Math.hypot(w, h) / 2;
+  for (let y = -reach, row = 0; y <= reach; y += size * 5, row++) {
+    for (let x = -reach - (row % 2) * (stepX / 2); x <= reach + stepX; x += stepX) {
+      ctx.strokeText(text, x, y);
+      ctx.fillText(text, x, y);
+    }
+  }
+  ctx.restore();
 }
 
 /**
@@ -138,6 +174,8 @@ export async function prepareImageForUpload(file: File, opts: PrepareOptions): P
     ctx.fillStyle = "#ffffff"; // PNG-Transparenz auf Weiß setzen
     ctx.fillRect(0, 0, w, h);
     ctx.drawImage(decoded.source, 0, 0, w, h);
+    if (opts.redactions?.length) drawRedactions(ctx, w, h, opts.redactions);
+    if (opts.watermark) drawWatermark(ctx, w, h, opts.watermark);
 
     const blob: Blob | null = await new Promise((resolve) => canvas.toBlob(resolve, UPLOAD_MIME, opts.quality ?? 0.9));
     if (!blob || blob.size === 0) throw new ImageValidationError("Das Bild konnte nicht verarbeitet werden.");

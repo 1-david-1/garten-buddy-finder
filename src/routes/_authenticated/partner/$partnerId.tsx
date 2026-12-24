@@ -174,12 +174,12 @@ function PartnerDetailPage() {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {confirmGig?.status === "completed" ? "Zahlung freigeben?" : "Auftrag abschließen und Zahlung freigeben?"}
+              {confirmGig?.status === "completed" ? "Zahlung bestätigen?" : "Auftrag abschließen und Zahlung bestätigen?"}
             </AlertDialogTitle>
             <AlertDialogDescription>
               {confirmGig?.status === "completed"
-                ? `Die Zahlung für „${confirmGig?.title}“ geht an den Helfer.`
-                : `Bestätige nur, wenn die Arbeit „${confirmGig?.title}“ erledigt ist. Die Zahlung (${formatEuros(confirmGig?.budgetCents ?? 0)}) wird danach an den Helfer freigegeben.`}
+                ? `Du bestätigst, dass du den Helfer für „${confirmGig?.title}“ bezahlt hast. GreenMatch überweist kein Geld.`
+                : `Bestätige nur, wenn „${confirmGig?.title}“ erledigt ist und du den Helfer (${formatEuros(confirmGig?.budgetCents ?? 0)}) bezahlt hast. GreenMatch überweist kein Geld.`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -269,7 +269,7 @@ function GigRow({ gig, onRelease, releasing }: { gig: PartnerGig; onRelease: () 
           {canRelease && (
             <Button size="sm" className="gap-1.5 bg-emerald-600 hover:bg-emerald-700" onClick={onRelease} disabled={releasing}>
               <CheckCircle2 className="size-4" />
-              {gig.status === "completed" ? "Zahlung freigeben" : "Auftrag abschließen & Zahlung freigeben"}
+              {gig.status === "completed" ? "Zahlung bestätigen" : "Abschließen & Zahlung bestätigen"}
             </Button>
           )}
           {gig.myRole === "helper" && gig.status === "pending_helper" && (

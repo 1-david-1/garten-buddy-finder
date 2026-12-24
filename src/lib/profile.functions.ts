@@ -355,8 +355,9 @@ const deleteAccountSchema = z.object({
   reason: z
     .string()
     .trim()
-    .min(10, "Bitte gib einen kurzen Grund an (mindestens 10 Zeichen).")
-    .max(500, "Der Löschgrund darf höchstens 500 Zeichen lang sein."),
+    .max(500, "Der Löschgrund darf höchstens 500 Zeichen lang sein.")
+    // freiwillig: Das Recht auf Löschung darf nicht von einer Begründung abhängen
+    .transform((v) => v || "Kein Grund angegeben"),
 });
 
 /**

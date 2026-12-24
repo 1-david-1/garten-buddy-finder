@@ -322,7 +322,7 @@ function ChildSection({ child, guardianVerified }: { child: GuardianChildOvervie
           {!child.verifiedAt && (
             <p className="text-xs text-muted-foreground">
               Ihr Kind ist erst nach der Prüfung der Unterlagen (Einverständniserklärung und
-              Ausweise) durch unser Team freigeschaltet.
+              Ausweis) durch unser Team freigeschaltet.
             </p>
           )}
         </CardContent>

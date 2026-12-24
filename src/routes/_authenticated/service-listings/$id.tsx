@@ -7,6 +7,7 @@ import { DashboardShell } from "@/components/dashboard/dashboard-shell";
 import { useAppNavItems } from "@/lib/use-app-nav";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { ContractNotice } from "@/components/contract-notice";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -315,6 +316,13 @@ function ServiceListingDetailPage() {
                   </Link>
                 )}
               </div>
+              {!isOwner && (
+                <p className="text-xs text-muted-foreground">
+                  {listing.helperIsBusiness
+                    ? "Gewerblicher Anbieter (eigene Angabe). Für den Vertrag gelten die Verbraucherschutzvorschriften, zum Beispiel das Widerrufsrecht. Den Vertrag schließt du mit dem Anbieter, nicht mit GreenMatch."
+                    : "Privater Anbieter (eigene Angabe). Die Vorschriften zum Verbraucherschutz, zum Beispiel das Widerrufsrecht, gelten für den Vertrag nicht. Den Vertrag schließt du mit dem Anbieter, nicht mit GreenMatch."}
+                </p>
+              )}
               {listing.description && (
                 <p className="text-sm text-muted-foreground whitespace-pre-line pt-2 border-t border-glass-border">
                   {listing.description}
@@ -386,6 +394,7 @@ function ServiceListingDetailPage() {
                 </div>
               ) : (
                 <>
+                  <ContractNotice partner="helper" />
                   {isAuction ? (
                     <>
                       <div>

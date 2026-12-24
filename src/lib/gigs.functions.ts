@@ -545,9 +545,9 @@ export const completeGig = createServerFn({ method: "POST" })
         const { emailTemplate, escapeHtml } = await import("@/lib/server/email.server");
         const payoutLine =
           payout === "released"
-            ? "Die Zahlung wurde freigegeben."
+            ? "Der Auftraggeber hat bestätigt, dass er dich bezahlt hat. Stimmt das nicht, melde dich bitte bei uns."
             : payout === "disputed"
-              ? "Die Zahlung wird noch geklärt und erst danach freigegeben."
+              ? "Die Zahlung ist noch in Klärung."
               : "";
         await notifyUserByEmail({
           userId: gig.assigned_helper_id,

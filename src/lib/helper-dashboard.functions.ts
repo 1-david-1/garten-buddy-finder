@@ -6,8 +6,6 @@ import { berlinDayFrom, berlinParts, berlinWallTimeToDate } from "@/lib/berlin-t
 import { monthlyEarnings, pendingPayoutCents } from "@/lib/helper-dashboard-data";
 import { isActiveStatus } from "@/lib/gig-status";
 
-const PSTG_TX_THRESHOLD = 25;
-const PSTG_GROSS_CENTS_THRESHOLD = 180000; // 1.800 €
 
 export const getHelperDashboard = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -35,7 +33,7 @@ export const getHelperDashboard = createServerFn({ method: "GET" })
         .maybeSingle(),
       supabase
         .from("profile_private")
-        .select("tax_id, birthdate")
+        .select("birthdate")
         .eq("id", userId)
         .maybeSingle(),
       supabase
@@ -179,17 +177,6 @@ export const getHelperDashboard = createServerFn({ method: "GET" })
       gross_cents: 0,
       payouts_locked: false,
     };
-    const pstg = {
-      txCount: tracker.tx_count,
-      grossCents: tracker.gross_cents,
-      payoutsLocked: tracker.payouts_locked,
-      txThreshold: PSTG_TX_THRESHOLD,
-      grossThreshold: PSTG_GROSS_CENTS_THRESHOLD,
-      thresholdReached:
-        tracker.tx_count >= PSTG_TX_THRESHOLD ||
-        tracker.gross_cents >= PSTG_GROSS_CENTS_THRESHOLD,
-    };
-
     // Neueste Treuhand-Zahlung je Auftrag (escrow ist nach Erstellung absteigend sortiert)
     const paymentStateByGig = new Map<string, string>();
     for (const e of escrow) {
@@ -258,7 +245,6 @@ export const getHelperDashboard = createServerFn({ method: "GET" })
         availableToday: profileRes.data?.available_today ?? false,
         vacationMode,
         vacationReturnDate: vacationExpired ? null : vacationReturnDate,
-        hasTaxId: Boolean(privateRes.data?.tax_id),
         birthdate: privateRes.data?.birthdate ?? null,
       },
       stats: {
@@ -278,7 +264,6 @@ export const getHelperDashboard = createServerFn({ method: "GET" })
       chart,
       // Verdienst je Monat (letzte 6 Monate, nach den letzten 90 Treuhand-Zahlungen)
       earningsMonths: monthlyEarnings(escrow, new Date(now), 6),
-      pstg,
       recentGigs,
       agenda: agendaJobs,
       pendingBookings,
@@ -327,30 +312,6 @@ export const setVacationMode = createServerFn({ method: "POST" })
       .update(update)
       .eq("id", context.userId);
     if (error) throw error;
-
-    return { ok: true };
-  });
-
-export const submitTaxId = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .validator((input: unknown) =>
-    z.object({ taxId: z.string().min(4).max(40) }).parse(input),
-  )
-  .handler(async ({ data, context }) => {
-    // Jahr der Verdienst-Statistik nach deutscher Ortszeit (passt zur Datenbank-Funktion complete_gig_and_release)
-    const year = berlinParts(new Date()).year;
-    const { error: pErr } = await context.supabase
-      .from("profile_private")
-      .update({ tax_id: data.taxId })
-      .eq("id", context.userId);
-    if (pErr) throw pErr;
-
-    const { error: eErr } = await context.supabase
-      .from("earnings_tracker")
-      .update({ payouts_locked: false })
-      .eq("helper_id", context.userId)
-      .eq("year", year);
-    if (eErr) throw eErr;
 
     return { ok: true };
   });

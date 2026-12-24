@@ -86,7 +86,7 @@ function PartnersPage() {
                         <Badge variant="outline" className="border-amber-400/40 bg-amber-400/10 text-amber-400">
                           {isHelperView
                             ? `${p.needsActionCount} Anfrage${p.needsActionCount > 1 ? "n" : ""} wartet auf dich`
-                            : `${p.needsActionCount} Zahlung${p.needsActionCount > 1 ? "en" : ""} freizugeben`}
+                            : `${p.needsActionCount} Zahlung${p.needsActionCount > 1 ? "en" : ""} zu bestätigen`}
                         </Badge>
                       )}
                     </div>

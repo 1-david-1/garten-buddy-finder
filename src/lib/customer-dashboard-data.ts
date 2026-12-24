@@ -101,9 +101,9 @@ export function deriveCustomerTasks(gigs: GigLike[], unreadMessages: number): Da
       tasks.push({
         key: `pay-${g.id}`,
         tone: "action",
-        title: `„${g.title}“: Zahlung freigeben`,
-        hint: "Die Arbeit ist erledigt. Gib die Zahlung frei, damit der Helfer sein Geld bekommt.",
-        cta: "Zahlung freigeben",
+        title: `„${g.title}“: Zahlung bestätigen`,
+        hint: "Die Arbeit ist erledigt. Bezahle den Helfer direkt und bestätige das hier.",
+        cta: "Zahlung bestätigen",
         target: "gigs",
       });
     } else if (

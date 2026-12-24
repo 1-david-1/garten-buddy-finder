@@ -428,9 +428,9 @@ function GuardianRegistrationPage() {
                 Auftrag annehmen.
               </p>
               <p>
-                <strong>Nächste Schritte nach dem Anlegen:</strong> Einverständniserklärung unterschreiben und
-                zusammen mit den Ausweisen von Ihnen und Ihrem Kind hochladen. Danach prüft unser Team die
-                Unterlagen.
+                <strong>Nächste Schritte nach dem Anlegen:</strong> Sie weisen sich hier im Eltern-Konto
+                aus und unterschreiben die Einverständniserklärung. Ihr Kind reicht sie mit dem eigenen Ausweis ein. Danach
+                prüft unser Team die Unterlagen.
               </p>
             </div>
 

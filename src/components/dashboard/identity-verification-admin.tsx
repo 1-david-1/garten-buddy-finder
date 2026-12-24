@@ -1,11 +1,19 @@
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ExternalLink, FileText, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  EMPTY_FACTS,
+  factsComplete,
+  IdDocumentViewer,
+  IdFactsFields,
+  reviewErrorText,
+} from "@/components/dashboard/id-review-parts";
+import { LiveCheckAdmin } from "@/components/dashboard/live-check-admin";
 import {
   decideIdentityVerification,
   listIdentityVerifications,
@@ -26,8 +34,9 @@ export function IdentityVerificationAdmin() {
       <div>
         <h3 className="font-semibold">Ausweisprüfung (Erwachsene, Profis, Auftraggeber)</h3>
         <p className="text-sm text-muted-foreground">
-          Prüfe Name, Geburtsdatum und Wohnort auf der geschwärzten Kopie. Nach der Entscheidung wird die Kopie
-          gelöscht; es bleiben nur Ergebnis, Datum und Verfahren.
+          Vergleiche Name, Geburtsdatum und Prüfcode auf der geschwärzten Kopie. Danach wird sie gelöscht; es bleiben
+          nur Ergebnis, Datum und Verfahren. Lade Kopien nie herunter und mach keine Screenshots. Nach 14 Tagen löscht das
+          System ungeprüfte Kopien selbst.
         </p>
       </div>
       {query.isLoading && <p className="text-sm text-muted-foreground">Lädt…</p>}
@@ -47,9 +56,11 @@ export function IdentityVerificationAdmin() {
             queryClient.invalidateQueries({ queryKey: ["admin-attention"] });
             queryClient.invalidateQueries({ queryKey: ["admin-users"] });
             queryClient.invalidateQueries({ queryKey: ["admin-audit"] });
+            queryClient.invalidateQueries({ queryKey: ["admin-live-checks"] });
           }}
         />
       ))}
+      <LiveCheckAdmin />
     </div>
   );
 }
@@ -59,6 +70,9 @@ function ReviewCard({ item, onDone }: { item: IdentityVerificationItem; onDone: 
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState("");
   const [redactionOk, setRedactionOk] = useState(false);
+  const [identityOk, setIdentityOk] = useState(false);
+  const [facts, setFacts] = useState(EMPTY_FACTS);
+  const [allowDuplicate, setAllowDuplicate] = useState(false);
 
   const decide = useMutation({
     mutationFn: (v: { decision: "approve" | "reject"; unredacted?: boolean }) =>
@@ -68,6 +82,9 @@ function ReviewCard({ item, onDone }: { item: IdentityVerificationItem; onDone: 
           decision: v.decision,
           reason: v.unredacted ? undefined : reason.trim() || undefined,
           redactionChecked: v.decision === "approve" ? redactionOk : undefined,
+          identityChecked: v.decision === "approve" ? identityOk : undefined,
+          facts: v.decision === "approve" ? facts : undefined,
+          allowDuplicate: v.decision === "approve" ? allowDuplicate : undefined,
           unredacted: v.unredacted,
         },
       }),
@@ -75,7 +92,7 @@ function ReviewCard({ item, onDone }: { item: IdentityVerificationItem; onDone: 
       toast.success(v.decision === "approve" ? "Verifiziert." : "Abgelehnt – die Person wurde informiert.");
       onDone();
     },
-    onError: () => toast.error("Das hat nicht geklappt."),
+    onError: (e) => toast.error(reviewErrorText(e)),
   });
 
   return (
@@ -89,6 +106,14 @@ function ReviewCard({ item, onDone }: { item: IdentityVerificationItem; onDone: 
           <p>
             <span className="text-muted-foreground">Stadt im Profil: </span>
             {item.city ?? "—"}
+          </p>
+          <p>
+            <span className="text-muted-foreground">Geburtsdatum im Profil: </span>
+            {item.birthdate ? new Date(item.birthdate).toLocaleDateString("de-DE") : "nicht angegeben"}
+          </p>
+          <p>
+            <span className="text-muted-foreground">Prüfcode auf dem Foto: </span>
+            {item.expectedCode ? <strong className="font-mono">{item.expectedCode}</strong> : "ältere Anfrage, ohne Code"}
           </p>
           <p>
             <span className="text-muted-foreground">Rollen: </span>
@@ -105,24 +130,8 @@ function ReviewCard({ item, onDone }: { item: IdentityVerificationItem; onDone: 
           )}
         </div>
 
-        {item.document ? (
-          <a
-            href={item.document.url ?? undefined}
-            target="_blank"
-            rel="noreferrer noopener"
-            className="block w-fit rounded-xl border border-glass-border p-2 text-xs hover:border-primary/50"
-          >
-            {item.document.url && !item.document.isPdf ? (
-              <img src={item.document.url} alt="Ausweiskopie" className="h-40 rounded-lg object-cover" />
-            ) : (
-              <div className="flex h-40 w-56 items-center justify-center rounded-lg bg-muted/30">
-                <FileText className="size-8 text-muted-foreground" />
-              </div>
-            )}
-            <span className="mt-1.5 flex items-center justify-between gap-1">
-              Ausweiskopie öffnen <ExternalLink className="size-3 opacity-60" />
-            </span>
-          </a>
+        {item.hasDocument ? (
+          <IdDocumentViewer requestId={item.requestId} docKey="identity_id" label="Ausweiskopie" />
         ) : (
           <p className="text-amber-400">Keine Kopie vorhanden (ältere Anfrage) – bitte nachfordern.</p>
         )}
@@ -152,6 +161,7 @@ function ReviewCard({ item, onDone }: { item: IdentityVerificationItem; onDone: 
           </div>
         ) : (
           <div className="space-y-3">
+            <IdFactsFields id={item.requestId} value={facts} onChange={setFacts} />
             <label className="flex items-start gap-3 text-xs">
               <input
                 type="checkbox"
@@ -160,10 +170,32 @@ function ReviewCard({ item, onDone }: { item: IdentityVerificationItem; onDone: 
                 onChange={(e) => setRedactionOk(e.target.checked)}
               />
               Auf der Kopie sind keine Ausweisnummer, Seriennummer, CAN, maschinenlesbare Zone oder Anschrift
-              sichtbar – nur Name, Geburtsdatum, Wohnort-Stadt und ggf. Gültigkeitsdatum.
+              sichtbar – nur Name, Geburtsdatum, Gültigkeitsdatum und Prüfcode.
             </label>
+            <label className="flex items-start gap-3 text-xs">
+              <input
+                type="checkbox"
+                className="mt-0.5"
+                checked={identityOk}
+                onChange={(e) => setIdentityOk(e.target.checked)}
+              />
+              Es ist ein echtes Foto eines Ausweises (kein Bildschirmfoto, keine Bearbeitung an Name oder Datum), der Aufdruck
+              „KOPIE“ ist zu sehen
+              {item.expectedCode ? ` und der Code ${item.expectedCode} steht auf einem Zettel daneben` : ""}.
+            </label>
+            {decide.isError && (decide.error as Error).message.includes("identity_duplicate") && (
+              <label className="flex items-start gap-3 text-xs">
+                <input
+                  type="checkbox"
+                  className="mt-0.5"
+                  checked={allowDuplicate}
+                  onChange={(e) => setAllowDuplicate(e.target.checked)}
+                />
+                Ich habe geklärt, dass das zweite Konto in Ordnung ist.
+              </label>
+            )}
             <div className="flex flex-wrap gap-2">
-              <Button disabled={decide.isPending || !redactionOk} onClick={() => decide.mutate({ decision: "approve" })}>
+              <Button disabled={decide.isPending || !redactionOk || !identityOk || !factsComplete(facts)} onClick={() => decide.mutate({ decision: "approve" })}>
                 {decide.isPending && <Loader2 className="mr-2 size-4 animate-spin" />}
                 Verifizieren
               </Button>

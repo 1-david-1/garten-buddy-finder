@@ -247,6 +247,11 @@ function ProfilePage() {
                             }
                             className="mt-1 h-8"
                           />
+                          {profile?.verified_at && (
+                            <p className="mt-1 text-xs text-muted-foreground">
+                              Änderst du deinen Namen, musst du deinen Ausweis noch einmal prüfen lassen.
+                            </p>
+                          )}
                         </div>
                       </div>
                     )}
@@ -581,8 +586,8 @@ function ProfilePage() {
                     </li>
                     <li className="flex gap-1.5">
                       <span className="text-primary">✓</span>
-                      Biete faire Preise – Angebote unter dem Budget werden
-                      bevorzugt.
+                      Du legst deinen Preis selbst fest und kannst jede Anfrage ohne
+                      Nachteile ablehnen.
                     </li>
                   </ul>
                 </CardContent>
@@ -598,7 +603,7 @@ function ProfilePage() {
                   </p>
                   <p className="text-xs text-muted-foreground">
                     Dein Profil und der Login werden unwiderruflich gelöscht.
-                    Bitte nenne kurz den Grund – das hilft uns, GreenMatch zu verbessern.
+                    Einen Grund musst du nicht nennen.
                   </p>
                   <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
                     <AlertDialogTrigger asChild>
@@ -619,7 +624,7 @@ function ProfilePage() {
                         </AlertDialogDescription>
                       </AlertDialogHeader>
                       <div className="space-y-2 py-2">
-                        <Label htmlFor="delete-reason">Löschgrund</Label>
+                        <Label htmlFor="delete-reason">Grund (freiwillig)</Label>
                         <Textarea
                           id="delete-reason"
                           value={deleteReason}
@@ -629,7 +634,7 @@ function ProfilePage() {
                           maxLength={500}
                         />
                         <p className="text-[11px] text-muted-foreground">
-                          Mindestens 10 Zeichen.
+                          Name, E-Mail und Grund der Löschung speichern wir 3 Jahre lang als Nachweis.
                         </p>
                       </div>
                       <AlertDialogFooter>
@@ -639,8 +644,7 @@ function ProfilePage() {
                         <AlertDialogAction
                           className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
                           disabled={
-                            deleteAccountMutation.isPending ||
-                            deleteReason.trim().length < 10
+                            deleteAccountMutation.isPending
                           }
                           onClick={(e) => {
                             e.preventDefault();

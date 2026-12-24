@@ -50,7 +50,7 @@ describe("Kunden-Dashboard: Aufgaben", () => {
       "waiting-1",
     ]);
     const pay = tasks[0];
-    expect(pay.cta).toBe("Zahlung freigeben");
+    expect(pay.cta).toBe("Zahlung bestätigen");
     const review = tasks.find((t) => t.key === "review-4");
     expect(review?.gigId).toBe("4");
     expect(review?.tab).toBe("past");

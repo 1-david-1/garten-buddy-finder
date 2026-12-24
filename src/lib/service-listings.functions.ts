@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { fetchProfilesByIds } from "@/lib/profile-lookup";
+import { fetchBusinessIds, fetchProfilesByIds } from "@/lib/profile-lookup";
 import {
   buyListingSchema,
   createServiceListingSchema,
@@ -62,6 +62,8 @@ export interface ServiceListing {
   updatedAt: string;
   helperName?: string | null;
   helperVerifiedAt?: string | null;
+  /** Gewerblicher Anbieter nach eigener Angabe (Pflichtangabe auf Marktplätzen: Art. 246d § 1 EGBGB) */
+  helperIsBusiness?: boolean;
 }
 
 export interface AuctionBid {
@@ -112,7 +114,7 @@ type ListingRow = {
   photos: string[] | null;
   created_at: string;
   updated_at: string;
-  profiles?: { display_name: string | null; verified_at: string | null } | null;
+  profiles?: { display_name: string | null; verified_at: string | null; is_business?: boolean } | null;
 };
 
 function mapListing(row: ListingRow): ServiceListing {
@@ -138,6 +140,7 @@ function mapListing(row: ListingRow): ServiceListing {
     updatedAt: row.updated_at,
     helperName: row.profiles?.display_name ?? null,
     helperVerifiedAt: row.profiles?.verified_at ?? null,
+    helperIsBusiness: row.profiles?.is_business ?? false,
   };
 }
 
@@ -417,6 +420,7 @@ export const getServiceListings = createServerFn({ method: "GET" })
       supabase,
       (data ?? []).map((listing) => listing.helper_id),
     );
+    const business = await fetchBusinessIds(supabase, (data ?? []).map((listing) => (listing as unknown as ListingRow).helper_id));
     const listings = (data as ListingRow[]).map((row) => {
       const profile = profiles.get(row.helper_id);
       return mapListing({
@@ -425,6 +429,7 @@ export const getServiceListings = createServerFn({ method: "GET" })
           ? {
               display_name: profile.displayName,
               verified_at: profile.verifiedAt,
+              is_business: business.has(row.helper_id),
             }
           : null,
       });
@@ -481,6 +486,7 @@ export const getServiceListingById = createServerFn({ method: "GET" })
     if (error) throw error;
     if (!data) return null;
     const profiles = await fetchProfilesByIds(supabase, [data.helper_id]);
+    const business = await fetchBusinessIds(supabase, [(data as unknown as ListingRow).helper_id]);
     const profile = profiles.get(data.helper_id);
     return mapListing({
       ...(data as ListingRow),
@@ -488,6 +494,7 @@ export const getServiceListingById = createServerFn({ method: "GET" })
         ? {
             display_name: profile.displayName,
             verified_at: profile.verifiedAt,
+            is_business: business.has((data as unknown as ListingRow).helper_id),
           }
         : null,
     });
@@ -1098,6 +1105,12 @@ export const respondToBooking = createServerFn({ method: "POST" })
 
     if (error) throw rpcError(error);
 
+    if (input.accept) {
+      const { confirmContract } = await import("@/lib/server/contract.server");
+      await confirmContract(input.gigId);
+    }
+
+    // Bei einer Zusage bekommt der Auftraggeber schon die Auftragsbestätigung, hier nur noch der Eintrag in der Glocke.
     if (gigBefore) {
       const { notifyUserByEmail } = await import("@/lib/server/notifications.server");
       const { emailTemplate, escapeHtml } = await import("@/lib/server/email.server");
@@ -1117,6 +1130,7 @@ export const respondToBooking = createServerFn({ method: "POST" })
           ctaLabel: "Details ansehen",
           ctaPath: "/my-gigs",
         }),
+        skipEmail: input.accept,
         inApp: {
           title: input.accept ? "Buchung bestätigt" : "Buchungsanfrage abgelehnt",
           body: `„${gigBefore.title}“ (${gigBefore.service_type})`,

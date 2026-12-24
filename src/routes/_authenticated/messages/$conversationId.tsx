@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Send } from "lucide-react";
 import { toast } from "sonner";
+import { ContractNotice } from "@/components/contract-notice";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -253,7 +254,8 @@ function ConversationDetail() {
                 {userId === gigQuery.data?.gig?.assigned_helper_id &&
                 gigQuery.data?.gig?.status === "pending_helper" &&
                 gigQuery.data?.gig?.scheduled_at && (
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2">
+                    <ContractNotice partner="customer" />
                     <Button
                       size="sm"
                       className="h-7 text-xs"

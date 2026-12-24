@@ -1,4 +1,6 @@
 import { ShieldCheck } from "lucide-react";
+import { ID_CODE_VALID_HOURS, ID_COPY_MAX_DAYS } from "@/lib/id-check";
+import { OPERATOR } from "@/lib/operator";
 
 /**
  * Textbausteine der Verifizierung: Ausweisprüfung (für alle Gruppen, in jeweils
@@ -6,45 +8,50 @@ import { ShieldCheck } from "lucide-react";
  */
 
 /** Hinweise zur Ausweisprüfung - vor jedem Ausweis-Upload anzeigen. */
-export function IdCheckNotice({ subject = "deiner" }: { subject?: "deiner" | "der" }) {
+export function IdCheckNotice({ code }: { code?: string }) {
   return (
     <div className="space-y-3 rounded-xl border border-glass-border bg-muted/20 p-4 text-xs leading-relaxed">
       <p className="text-sm font-semibold">Ausweisprüfung</p>
+      <ol className="list-decimal space-y-2 pl-5">
+        <li>
+          Lege deinen <strong>eigenen</strong>, gültigen Ausweis hin und daneben einen Zettel mit deinem Prüfcode
+          {code ? (
+            <>
+              {" "}
+              <strong className="whitespace-nowrap font-mono text-sm">{code}</strong>
+            </>
+          ) : null}
+          . Er gilt {ID_CODE_VALID_HOURS / 24} Tage. So sehen wir, dass das Foto wirklich für dieses Konto gemacht wurde. Den Ausweis einer anderen Person darfst
+          du nicht hochladen, auch nicht den deiner Eltern oder Kinder.
+        </li>
+        <li>
+          Fotografiere nur die <strong>Vorderseite</strong> und lade das Bild hoch.
+        </li>
+        <li>
+          Schwärze im nächsten Schritt alles, was wir nicht brauchen. Sichtbar bleiben nur{" "}
+          <strong>Vor- und Nachname, Geburtsdatum, Gültigkeitsdatum</strong> und der Prüfcode. Schwarz müssen sein:
+          Ausweisnummer, Zugangsnummer (CAN), Lichtbild, Unterschrift, Geburtsort und Staatsangehörigkeit.
+        </li>
+      </ol>
       <p>
-        Zur Prüfung {subject === "deiner" ? "deiner" : "der"} Identität und {subject === "deiner" ? "deines" : "des"}{" "}
-        Alters musst du ein Foto eines gültigen Ausweisdokuments hochladen. Bitte lade nur eine Kopie hoch, auf
-        der die für unsere Prüfung erforderlichen Angaben sichtbar sind:
+        Das Bild bekommt automatisch die Kennzeichnung „KOPIE – nur für GreenMatch“. Nur unser Prüfteam sieht es. Nach der
+        Prüfung löschen wir es, spätestens nach {ID_COPY_MAX_DAYS} Tagen. Gespeichert bleiben Ergebnis, Prüfdatum und
+        Prüfverfahren.
       </p>
-      <ul className="list-disc space-y-0.5 pl-5">
-        <li>Vorname und Nachname,</li>
-        <li>Geburtsdatum,</li>
-        <li>Stadt des Wohnsitzes,</li>
-        <li>gegebenenfalls Gültigkeitsdatum.</li>
-      </ul>
-      <p>Bitte schwärze vor dem Upload dauerhaft:</p>
-      <ul className="list-disc space-y-0.5 pl-5">
-        <li>Ausweisnummer und Seriennummer,</li>
-        <li>Zugangsnummer beziehungsweise CAN,</li>
-        <li>maschinenlesbare Zone,</li>
-        <li>Straße, Hausnummer und vollständige Anschrift,</li>
-        <li>Lichtbild, sofern es für die Prüfung nicht erforderlich ist,</li>
-        <li>Größe,</li>
-        <li>Augenfarbe,</li>
-        <li>Staatsangehörigkeit,</li>
-        <li>Geburtsort,</li>
-        <li>Unterschrift,</li>
-        <li>alle weiteren Angaben, die für die Identitäts- und Altersprüfung nicht erforderlich sind.</li>
-      </ul>
       <p>
-        Die Ausweiskopie wird ausschließlich zur Identitäts- und Altersprüfung verwendet. Nach Abschluss der
-        Prüfung speichern wir grundsätzlich nur das Prüfergebnis sowie Prüfdatum und Prüfverfahren. Die
-        hochgeladene Kopie wird anschließend gelöscht, soweit keine gesetzliche oder konkret begründete
-        sicherheitsbezogene Aufbewahrungspflicht besteht.
+        <strong>Eltern und Auftraggeber, die Jugendliche beauftragen,</strong> zeigen uns den Ausweis zusätzlich einmal
+        persönlich, per Videogespräch oder vor Ort. Wir melden uns dazu nach der Prüfung. Aufgezeichnet wird dabei nichts.
+      </p>
+      <p>
+        Du möchtest kein Foto hochladen? Schreib uns an{" "}
+        <a href={`mailto:${OPERATOR.email}`} className="text-primary underline">
+          {OPERATOR.email}
+        </a>
+        , dann reicht der persönliche Termin.
       </p>
       <p className="text-muted-foreground">
-        Die Ausweisprüfung bedeutet nicht, dass eine Person vollständig auf ihre Zuverlässigkeit oder persönliche
-        Eignung geprüft wurde. Sie bestätigt lediglich, dass die angegebenen Identitäts- und Altersdaten anhand
-        des vorgelegten Dokuments geprüft wurden.
+        Die Prüfung bestätigt nur Name und Alter. Sie sagt nichts darüber, ob jemand zuverlässig oder für einen Auftrag
+        geeignet ist.
       </p>
     </div>
   );
@@ -62,7 +69,8 @@ export function YouthProtectionRules({ className = "" }: { className?: string })
         Die Nutzung für Gartenarbeiten ist ab dem vollendeten 13. Lebensjahr möglich. Voraussetzung ist die
         Zustimmung der gesetzlichen Vertretung. Es dürfen ausschließlich leichte, geeignete und ungefährliche
         Tätigkeiten vermittelt werden. Die Tätigkeit darf höchstens zwei Stunden täglich dauern, nur zwischen
-        08:00 Uhr und 18:00 Uhr stattfinden und nicht während des Schulunterrichts ausgeübt werden.
+        08:00 Uhr und 18:00 Uhr stattfinden, nicht vor oder während des Schulunterrichts und nicht an Sonn- und Feiertagen.
+        Rasenmäher sowie Akku- und Elektrogeräte sind erst ab 16 Jahren erlaubt, auch wenn die Eltern zustimmen würden.
       </p>
     </div>
   );

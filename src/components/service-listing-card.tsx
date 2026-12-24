@@ -132,7 +132,9 @@ export function ServiceListingCard({
 
             {listing.helperName && (
               <p className="flex items-center gap-1 text-xs text-muted-foreground">
-                <span>von {listing.helperName}</span>
+                <span>
+                  von {listing.helperName} · {listing.helperIsBusiness ? "Gewerblich" : "Privat"}
+                </span>
                 {listing.helperVerifiedAt && (
                   <span
                     className="inline-flex items-center gap-0.5 text-primary"

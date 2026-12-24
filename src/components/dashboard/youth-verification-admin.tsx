@@ -1,11 +1,18 @@
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ExternalLink, FileText, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  EMPTY_FACTS,
+  factsComplete,
+  IdDocumentViewer,
+  IdFactsFields,
+  reviewErrorText,
+} from "@/components/dashboard/id-review-parts";
 import {
   decideYouthVerification,
   listYouthVerifications,
@@ -69,20 +76,27 @@ function ReviewCard({ item, onDone }: { item: YouthVerificationItem; onDone: () 
   const decideFn = useServerFn(decideYouthVerification);
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState("");
+  const [identityOk, setIdentityOk] = useState(false);
+  const [facts, setFacts] = useState(EMPTY_FACTS);
+  const [allowDuplicate, setAllowDuplicate] = useState(false);
 
   const decide = useMutation({
     mutationFn: (decision: "approve" | "reject") =>
-      decideFn({ data: { requestId: item.requestId, decision, reason: reason.trim() || undefined } }),
+      decideFn({ data: {
+          requestId: item.requestId,
+          decision,
+          reason: reason.trim() || undefined,
+          identityChecked: decision === "approve" ? identityOk : undefined,
+          facts: decision === "approve" ? facts : undefined,
+          allowDuplicate: decision === "approve" ? allowDuplicate : undefined,
+        },
+      }),
     onSuccess: (_r, decision) => {
       toast.success(decision === "approve" ? "Verifiziert." : "Abgelehnt – das Kind wurde informiert.");
       onDone();
     },
     onError: (e) =>
-      toast.error(
-        (e as Error).message?.includes("guardian_account_missing")
-          ? "Verifizieren nicht möglich: Das Eltern-Konto ist noch nicht verknüpft."
-          : "Das hat nicht geklappt.",
-      ),
+      toast.error(reviewErrorText(e)),
   });
 
   return (
@@ -136,31 +150,15 @@ function ReviewCard({ item, onDone }: { item: YouthVerificationItem; onDone: () 
         )}
 
         <div className="grid gap-3 sm:grid-cols-3">
-          {item.documents.map((d) => (
-            <a
-              key={d.key}
-              href={d.url ?? undefined}
-              target="_blank"
-              rel="noreferrer noopener"
-              className="group flex flex-col gap-1.5 rounded-xl border border-glass-border p-2 text-xs hover:border-primary/50"
-            >
-              {d.url && !d.isPdf ? (
-                <img
-                  src={d.url}
-                  alt={DOC_LABELS[d.key]}
-                  className="h-28 w-full rounded-lg object-cover"
-                />
-              ) : (
-                <div className="flex h-28 items-center justify-center rounded-lg bg-muted/30">
-                  <FileText className="size-8 text-muted-foreground" />
-                </div>
-              )}
-              <span className="flex items-center justify-between gap-1">
-                {DOC_LABELS[d.key]}
-                <ExternalLink className="size-3 shrink-0 opacity-60" />
-              </span>
-            </a>
-          ))}
+          {item.documents.map((d) =>
+            d.available ? (
+              <IdDocumentViewer key={d.key} requestId={item.requestId} docKey={d.key} label={DOC_LABELS[d.key]} />
+            ) : (
+              <p key={d.key} className="text-xs text-amber-400">
+                {DOC_LABELS[d.key]}: fehlt
+              </p>
+            ),
+          )}
         </div>
 
         {rejecting ? (
@@ -187,9 +185,46 @@ function ReviewCard({ item, onDone }: { item: YouthVerificationItem; onDone: () 
             </div>
           </div>
         ) : (
-          <div className="flex gap-2">
+          <div className="space-y-3">
+            {!item.guardianLiveChecked && (
+              <p className="text-xs text-amber-400">
+                Der Elternteil hat sich noch nicht persönlich ausgewiesen. Bitte zuerst unter „Ausweisprüfung“ den
+                persönlichen Abgleich erledigen und dabei fragen, ob die Unterschrift stimmt.
+              </p>
+            )}
+            <IdFactsFields id={item.requestId} value={facts} onChange={setFacts} />
+            <label className="flex items-start gap-3 text-xs">
+              <input
+                type="checkbox"
+                className="mt-0.5"
+                checked={identityOk}
+                onChange={(e) => setIdentityOk(e.target.checked)}
+              />
+              Name und Geburtsdatum stimmen mit Profil und Erklärung überein, die Erklärung ist unterschrieben, und die
+              Unterschrift stammt von der Person aus dem Eltern-Konto
+              {item.expectedCode ? `. Der Code ${item.expectedCode} ist auf dem Ausweisfoto zu sehen` : ""}.
+            </label>
+            {decide.isError && (decide.error as Error).message.includes("identity_duplicate") && (
+              <label className="flex items-start gap-3 text-xs">
+                <input
+                  type="checkbox"
+                  className="mt-0.5"
+                  checked={allowDuplicate}
+                  onChange={(e) => setAllowDuplicate(e.target.checked)}
+                />
+                Ich habe geklärt, dass das zweite Konto in Ordnung ist.
+              </label>
+            )}
+            <div className="flex gap-2">
             <Button
-              disabled={decide.isPending || !item.guardianAccount}
+              disabled={
+                decide.isPending ||
+                !item.guardianAccount ||
+                !identityOk ||
+                !item.guardianLiveChecked ||
+                !factsComplete(facts) ||
+                item.parentIdInGuardianAccount === "pending"
+              }
               onClick={() => decide.mutate("approve")}
             >
               {decide.isPending && <Loader2 className="mr-2 size-4 animate-spin" />}
@@ -198,6 +233,7 @@ function ReviewCard({ item, onDone }: { item: YouthVerificationItem; onDone: () 
             <Button variant="outline" onClick={() => setRejecting(true)}>
               Ablehnen …
             </Button>
+            </div>
           </div>
         )}
       </CardContent>

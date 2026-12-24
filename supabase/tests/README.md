@@ -14,5 +14,7 @@ bash supabase/tests/run.sh
 | `01_adressschutz.sql` | Adresse eines Auftrags nur für Auftraggeber, zugewiesenen Helfer (erst nach Annahme) und Admin |
 | `02_stundenplan.sql` | Sperrzeiten der Helfer: wer sie sieht, und dass Buchungen in gesperrten Zeiten abgelehnt werden |
 | `03_zahlung_freigeben.sql` | Auftrag abschließen und Zahlung freigeben in einem Schritt (Berechtigung, Wiederholung, Klärung) |
+| `04_rechtliche_absicherung.sql` | Jugendschutz (Maschinen, Ruhetage, 5-Tage-Woche), Nachweise nach Kontolöschung, Mitteilung bei automatischer Sperre |
+| `05_haftung_und_identitaet.sql` | Geprüfter Name und Geburtsdatum bleiben fest, Fingerabdruck gesperrter Personen, persönlicher Abgleich, Kontaktsperre bei offener schwerer Meldung |
 
 Die Tests laufen nicht gegen die echte Supabase-Datenbank und ändern dort nichts.

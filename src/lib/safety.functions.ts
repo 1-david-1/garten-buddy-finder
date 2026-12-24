@@ -130,6 +130,14 @@ export const reportUser = createServerFn({ method: "POST" })
           .maybeSingle();
         if (gig?.assigned_helper_id) candidates.add(gig.assigned_helper_id);
       }
+      // Andere Jugendliche mit laufenden Aufträgen bei der gemeldeten Person: Ab jetzt wissen wir von der möglichen Gefahr.
+      const { data: otherGigs } = await supabaseAdmin
+        .from("gigs")
+        .select("assigned_helper_id")
+        .eq("customer_id", data.reportedUserId)
+        .in("status", ["pending_helper", "assigned", "in_progress"])
+        .not("assigned_helper_id", "is", null);
+      for (const g of otherGigs ?? []) if (g.assigned_helper_id) candidates.add(g.assigned_helper_id);
       const { data: youthRoles } = await supabaseAdmin
         .from("user_roles")
         .select("user_id")
@@ -352,6 +360,8 @@ export const resolveReport = createServerFn({ method: "POST" })
         note: z.string().trim().max(500).optional(),
         /** optional: gleichzeitig eine Sperre verhängen */
         restriction: z.enum(restrictionValues).optional(),
+        /** Begründung, die die gesperrte Person erhält (Pflicht bei Sperre) */
+        publicReason: z.string().trim().max(400).optional(),
       })
       .parse(input),
   )
@@ -365,11 +375,14 @@ export const resolveReport = createServerFn({ method: "POST" })
     if (!report) throw new Error("not_found");
 
     if (data.restriction) {
+      if (!data.publicReason) throw new Error("public_reason_required");
       const { applyRestriction } = await import("@/lib/server/safety.server");
       await applyRestriction({
         userId: report.reported_user_id,
         kind: data.restriction,
         reason: data.note,
+        publicReason: data.publicReason,
+        fromReport: true,
         actorId: context.userId,
       });
     }
@@ -413,12 +426,22 @@ export const setRestriction = createServerFn({ method: "POST" })
         userId: z.string().uuid(),
         kind: z.enum(restrictionValues),
         reason: z.string().trim().max(500).optional(),
+        /** Begründung, die die gesperrte Person erhält (Art. 17 DSA) */
+        publicReason: z.string().trim().min(10).max(400),
+        fromReport: z.boolean().optional(),
       })
       .parse(input),
   )
   .handler(async ({ data, context }) => {
     const { applyRestriction } = await import("@/lib/server/safety.server");
-    await applyRestriction({ userId: data.userId, kind: data.kind, reason: data.reason, actorId: context.userId });
+    await applyRestriction({
+      userId: data.userId,
+      kind: data.kind,
+      reason: data.reason,
+      publicReason: data.publicReason,
+      fromReport: data.fromReport,
+      actorId: context.userId,
+    });
     {
       const { error: auditError } = await context.supabase.rpc("log_admin_action", {
         _action: "user.restrict",

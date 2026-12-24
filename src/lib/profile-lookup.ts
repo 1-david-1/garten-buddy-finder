@@ -52,3 +52,15 @@ export async function fetchProfilesByIds(
 
   return profiles;
 }
+
+/** Wer von diesen Personen ist gewerblicher Helfer (eigene Angabe bei der Registrierung)? */
+export async function fetchBusinessIds(supabase: SupabaseClient, ids: string[]): Promise<Set<string>> {
+  if (ids.length === 0) return new Set();
+  const { data, error } = await supabase
+    .from("user_roles")
+    .select("user_id")
+    .eq("role", "helper_pro")
+    .in("user_id", [...new Set(ids)]);
+  if (error) throw error;
+  return new Set((data ?? []).map((r) => r.user_id as string));
+}

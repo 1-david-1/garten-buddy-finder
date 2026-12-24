@@ -134,9 +134,9 @@ export async function createGuardianInvite(
         bodyLines: [
           `<strong>${name}</strong> möchte über GreenMatch leichte Gartenarbeiten in der Nachbarschaft anbieten. Das ist für Jugendliche ab 13 Jahren nur mit Ihrer Zustimmung möglich.`,
           "Über den Button unten gelangen Sie auf eine eigene Seite für Eltern. Ihre E-Mail-Adresse ist dort bereits eingetragen – Sie müssen nur noch Ihren Namen und ein Passwort festlegen. Das Eltern-Konto ist kostenlos.",
-          "<strong>Ihre nächsten Schritte:</strong><br/>1. Eltern-Konto anlegen (Button unten, nur Passwort festlegen).<br/>2. Einverständniserklärung ausdrucken, unterschreiben und zusammen mit den Ausweisen von Ihnen und Ihrem Kind hochladen lassen.<br/>3. Unser Team prüft die Unterlagen – danach kann Ihr Kind Aufträge annehmen.",
+          "<strong>Ihre nächsten Schritte:</strong><br/>1. Eltern-Konto anlegen (Button unten, nur Passwort festlegen).<br/>2. Sich dort mit Ihrem eigenen Ausweis ausweisen.<br/>3. Einverständniserklärung ausdrucken und unterschreiben. Ihr Kind lädt sie zusammen mit dem eigenen Ausweis hoch.<br/>4. Unser Team prüft die Unterlagen – danach kann Ihr Kind Aufträge annehmen.",
           "<strong>Warum ein Eltern-Konto Pflicht ist:</strong> Sie sehen Ort, Zeit, Auftraggeber und Art der Tätigkeit, geben jeden Auftrag einzeln frei und können das Konto jederzeit pausieren sowie Personen melden oder blockieren.",
-          "Jugendschutz: höchstens 2 Stunden pro Tag, nur zwischen 08:00 und 18:00 Uhr, nicht während des Schulunterrichts, nur leichte und ungefährliche Tätigkeiten.",
+          "Jugendschutz: höchstens 2 Stunden pro Tag, nur zwischen 08:00 und 18:00 Uhr, nicht während des Schulunterrichts, nicht an Sonn- und Feiertagen, nur leichte und ungefährliche Tätigkeiten. Rasenmäher und Akku- oder Elektrogeräte erst ab 16 Jahren.",
           `Einverständniserklärung zum Ausdrucken: <a href="${siteUrl}/einverstaendniserklaerung" style="color:#15803d;font-weight:600;">${siteUrl}/einverstaendniserklaerung</a>`,
           `Falls der Button nicht funktioniert, nutzen Sie diesen Link: <a href="${escapeHtml(registerUrl)}" style="color:#15803d;word-break:break-all;">${escapeHtml(registerUrl)}</a>`,
           `Der Link ist ${INVITE_VALID_DAYS} Tage gültig. Wenn Sie nicht zustimmen möchten, ignorieren Sie diese E-Mail einfach.`,
@@ -297,7 +297,7 @@ async function completeGuardianLink(
     html: emailTemplate({
       heading: "Eltern-Konto verknüpft",
       bodyLines: [
-        "Deine Eltern haben ihr Eltern-Konto mit deinem Konto verknüpft. Fehlen nur noch die Unterlagen (Einverständniserklärung und Ausweise), falls du sie noch nicht eingereicht hast.",
+        "Deine Eltern haben ihr Eltern-Konto mit deinem Konto verknüpft. Fehlen nur noch die Unterlagen (Einverständniserklärung und dein Ausweis), falls du sie noch nicht eingereicht hast.",
       ],
       ctaLabel: "Zur Verifizierung",
       ctaPath: "/profile",

@@ -90,16 +90,16 @@ describe("Status-Texte (einheitlich für alle Seiten)", () => {
   it("abgeschlossener Auftrag: Kunde muss Zahlung freigeben, Helfer wartet", () => {
     const c = describeGigStatus("completed", "customer", { paymentState: "held" });
     expect(c.needsAction).toBe(true);
-    expect(c.next).toMatch(/Gib sie jetzt frei/);
+    expect(c.next).toMatch(/bestätige das hier/);
     const h = describeGigStatus("completed", "helper", { paymentState: "held" });
     expect(h.needsAction).toBe(false);
-    expect(h.next).toMatch(/Warte auf die Freigabe/);
+    expect(h.next).toMatch(/noch nicht bestätigt/);
     expect(describeGigStatus("completed", "customer", { paymentState: "paid_out" }).needsAction).toBe(false);
     expect(describeGigStatus("completed", "customer", { paymentState: "disputed" }).needsAction).toBe(false);
   });
   it("Zahlungsstatus-Texte", () => {
     expect(describePayment("paid_out", "helper")?.label).toBe("Bezahlt");
-    expect(describePayment("paid_out", "customer")?.label).toBe("Zahlung freigegeben");
+    expect(describePayment("paid_out", "customer")?.label).toBe("Als bezahlt markiert");
     expect(describePayment(null, "customer")).toBeNull();
   });
 });

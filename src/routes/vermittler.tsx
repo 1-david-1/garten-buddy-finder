@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { PublicPage } from "@/components/public-page";
 
 /**
@@ -45,12 +45,9 @@ function IntermediaryPage() {
         <p>
           Auftraggeber dürfen Minderjährigen nur geeignete und ungefährliche Tätigkeiten anbieten. Verboten sind
           insbesondere Arbeiten mit gefährlichen Maschinen, Chemikalien, Pflanzenschutzmitteln, schweren Lasten,
-          großer Höhe, Baustellen, Gewässern und sonstigen erheblichen Risiken. Rasenmäher sind besonders
-          unfallträchtig: Sie sind grundsätzlich erst ab 15 Jahren vorgesehen. Für jüngere oder
-          vollzeitschulpflichtige Jugendliche kann die Tätigkeit wegen der Unfallgefahr unzulässig sein. Solche
-          Tätigkeiten dürfen deshalb nur in Absprache mit den Erziehungsberechtigten vereinbart werden.
-          Heckenschnitt ist für Jugendliche nur mit Zustimmung der Eltern möglich, bei niedriger Hecke (ohne
-          Leiter erreichbar, ca. bis 1,5 m) und ohne sehr gefährliches Gerät wie Motor-, Ketten- oder Stangensäge.
+          großer Höhe, Baustellen, Gewässern und sonstigen erheblichen Risiken. Rasenmäher sowie Akku- und
+          Elektrogeräte vermitteln wir erst ab 16 Jahren. Heckenschnitt ist für Jüngere nur mit der Handschere und
+          mit Zustimmung der Eltern möglich, bei niedriger Hecke (ohne Leiter erreichbar, ca. bis 1,5 m).
         </p>
         <p>
           Wir prüfen Nutzer und Inhalte im Rahmen unserer technischen und organisatorischen Möglichkeiten.
@@ -59,18 +56,22 @@ function IntermediaryPage() {
           ausschließlich die geprüften Identitäts- und Altersdaten.
         </p>
         <p>
-          Wir führen die Arbeiten nicht selbst aus. Sie werden ausschließlich zwischen Auftraggeber und helfender
-          Person durchgeführt, bei Jugendlichen mit Zustimmung der gesetzlichen Vertretung. Deshalb können und werden
-          wir nicht für Sach- und Personenschäden aufkommen, die bei der Ausführung eines Auftrags entstehen. Wir
-          bieten derzeit keine eigene Versicherung an. Die Beteiligten sollten vorab klären, ob eine private
-          Haftpflichtversicherung Gartenhilfe abdeckt.
+          <strong>Wer haftet wofür?</strong> Den Auftrag führen Auftraggeber und helfende Person untereinander aus. Wer dabei
+          schuldhaft einen Schaden verursacht, haftet dafür selbst. Wir haften für unser eigenes Verhalten, also für den
+          Betrieb der Plattform. Den genauen Umfang regelt{" "}
+          <Link to="/nutzungsbedingungen" hash="haftung" className="text-primary underline">
+            Abschnitt 11 der Nutzungsbedingungen
+          </Link>
+          . Eine eigene Versicherung bieten wir nicht an. Welche Versicherung im Schadensfall hilft und was dann zu tun ist,
+          steht unter{" "}
+          <Link to="/arbeit-und-versicherung" className="text-primary underline">
+            Arbeit, Versicherung, Schaden
+          </Link>
+          .
         </p>
         <p>
-          Wir können nicht ausschließen, dass Nutzer falsche Angaben machen oder sich trotz
-          Sicherheitsmaßnahmen rechtswidrig oder gefährlich verhalten. GreenMatch haftet jedoch nicht pauschal
-          für sämtliche Ereignisse im Zusammenhang mit einem Auftrag. Zwingende gesetzliche Haftung,
-          insbesondere für vorsätzliches oder grob fahrlässiges Verhalten, Verletzungen von Leben, Körper oder
-          Gesundheit sowie eigene Pflichtverletzungen, bleibt unberührt.
+          Trotz aller Prüfungen können wir nicht ausschließen, dass jemand falsche Angaben macht oder sich gefährlich
+          verhält. Bitte bleibt aufmerksam und meldet uns, was euch auffällt.
         </p>
         <p>
           Bei einer akuten Gefahr ist unverzüglich der Notruf <strong>112</strong> zu wählen.
@@ -83,10 +84,12 @@ function IntermediaryPage() {
           zulässig ist.
         </p>
         <p>
-          Die Plattform muss bei rechtswidrigen Inhalten oder Meldungen über Gefahren über ein geeignetes
-          Melde- und Abhilfeverfahren verfügen. Für Vermittlungsdienste gelten außerdem je nach Einordnung und
-          Größe Transparenz-, Kontaktstellen-, Moderations- und Beschwerdepflichten nach dem Digital Services
-          Act.
+          Rechtswidrige Inhalte und Verstöße kann jede Person melden, auch ohne Konto. Wie wir prüfen, sperren und wie man
+          widerspricht, steht in{" "}
+          <Link to="/nutzungsbedingungen" hash="melden" className="text-primary underline">
+            Abschnitt 10 der Nutzungsbedingungen
+          </Link>
+          .
         </p>
     </PublicPage>
   );

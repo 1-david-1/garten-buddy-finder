@@ -1,5 +1,6 @@
 "use client";
 
+import { ContractNotice } from "@/components/contract-notice";
 import { motion, useReducedMotion, AnimatePresence, type Variants } from "framer-motion";
 import { useState, useRef, useEffect } from "react";
 import {
@@ -80,7 +81,7 @@ const defaultHelper: Helper = {
   location: "Berlin-Mitte",
   rating: 4.8,
   reviewCount: 12,
-  imageUrl: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&h=200&fit=crop",
+  imageUrl: "",
   hourlyRate: 2500, // €25
 };
 
@@ -582,6 +583,9 @@ export function BookingScheduler({
             </div>
           )}
 
+          <div className="mb-3">
+            <ContractNotice partner="helper" />
+          </div>
           <motion.button
             whileHover={shouldAnimate ? { scale: 1.02 } : {}}
             whileTap={shouldAnimate ? { scale: 0.98 } : {}}

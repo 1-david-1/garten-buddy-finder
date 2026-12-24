@@ -70,8 +70,8 @@ function buildCsp(): string {
     "default-src 'self'",
     // TanStack Start (SSR) setzt Inline-Skripte für die Hydration ein -> 'unsafe-inline' nötig.
     "script-src 'self' 'unsafe-inline'",
-    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-    "font-src 'self' data: https://fonts.gstatic.com",
+    "style-src 'self' 'unsafe-inline'",
+    "font-src 'self' data:",
     // Bilder: eigene, Datenschutz-Uploads (Supabase Storage) und https-Quellen für Inserate-Fotos.
     "img-src 'self' data: blob: https:",
     `connect-src ${connect}`,
@@ -105,10 +105,29 @@ function withSecurityHeaders(response: Response): Response {
   });
 }
 
+// ---------------------------------------------------------------------------
+// Löschfristen (Ausweiskopien, Nachweise): läuft nach der Antwort im Hintergrund. Jede Serverinstanz fragt höchstens
+// alle 30 Minuten nach, die Datenbank lässt insgesamt nur einen Lauf alle 6 Stunden zu.
+// ---------------------------------------------------------------------------
+let lastRetentionCheck = 0;
+
+function scheduleRetention(ctx: unknown): void {
+  const waitUntil = (ctx as { waitUntil?: (p: Promise<unknown>) => void } | undefined)?.waitUntil;
+  if (!waitUntil || Date.now() - lastRetentionCheck < 30 * 60_000) return;
+  lastRetentionCheck = Date.now();
+  waitUntil.call(
+    ctx,
+    import("@/lib/server/retention.server")
+      .then((m) => m.runRetentionIfDue())
+      .catch((e) => console.error("[retention]", e)),
+  );
+}
+
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
       const handler = await getServerEntry();
+      scheduleRetention(ctx);
       const response = await handler.fetch(request, env, ctx);
       return withSecurityHeaders(await normalizeCatastrophicSsrResponse(response));
     } catch (error) {

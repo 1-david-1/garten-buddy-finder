@@ -32,11 +32,11 @@ export const TONE_CLASSES: Record<GigTone, string> = {
 export function describePayment(state: PaymentState, role: GigViewerRole): { label: string; tone: GigTone } | null {
   switch (state) {
     case "paid_out":
-      return { label: role === "customer" ? "Zahlung freigegeben" : "Bezahlt", tone: "success" };
+      return { label: role === "customer" ? "Als bezahlt markiert" : "Bezahlt", tone: "success" };
     case "held":
     case "pending":
     case "releasing":
-      return { label: role === "customer" ? "Zahlung gesichert, noch nicht freigegeben" : "Zahlung gesichert", tone: "info" };
+      return { label: "Zahlung offen", tone: "info" };
     case "disputed":
       return { label: "Zahlung wird geklärt", tone: "warning" };
     case "cancelled":
@@ -85,7 +85,7 @@ export function describeGigStatus(
         label: "Bestätigt",
         tone: "success",
         next: isCustomer
-          ? "Der Termin steht. Nach der Arbeit schließt du den Auftrag ab und gibst die Zahlung frei."
+          ? "Der Termin steht. Nach der Arbeit bezahlst du den Helfer direkt und schließt den Auftrag ab."
           : "Der Termin steht. Nach der Arbeit schließt der Auftraggeber den Auftrag ab.",
         needsAction: false,
       };
@@ -94,8 +94,8 @@ export function describeGigStatus(
         label: "Läuft",
         tone: "success",
         next: isCustomer
-          ? "Ist die Arbeit erledigt? Dann schließe den Auftrag ab und gib die Zahlung frei."
-          : "Nach der Arbeit schließt der Auftraggeber den Auftrag ab und gibt die Zahlung frei.",
+          ? "Ist die Arbeit erledigt? Dann bezahle den Helfer direkt und schließe den Auftrag ab."
+          : "Nach der Arbeit bezahlt dich der Auftraggeber direkt und schließt den Auftrag ab.",
         needsAction: false,
       };
     case "completed": {
@@ -107,12 +107,12 @@ export function describeGigStatus(
         next: released
           ? null
           : paymentState === "disputed"
-            ? "Die Zahlung wird geklärt und danach freigegeben."
+            ? "Die Zahlung ist noch in Klärung."
             : isCustomer
               ? paymentState
-                ? "Die Zahlung ist noch nicht freigegeben. Gib sie jetzt frei."
+                ? "Bezahle den Helfer direkt und bestätige das hier."
                 : null
-              : "Warte auf die Freigabe der Zahlung durch den Auftraggeber.",
+              : "Der Auftraggeber hat die Zahlung noch nicht bestätigt.",
         needsAction: isCustomer && !released && !!paymentState && paymentState !== "disputed" && paymentState !== "cancelled" && !!pay,
       };
     }

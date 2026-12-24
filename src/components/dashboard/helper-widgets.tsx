@@ -225,7 +225,7 @@ export function EarningsWidget({
               {range === "week" ? t("dashboard.helper.chart.title") : "Verdienst im Verlauf"}
             </CardTitle>
             <p className="mt-1 text-sm text-muted-foreground">
-              {range === "week" ? t("dashboard.helper.chart.sub") : "Netto-Auszahlungen je Monat, die letzten 6 Monate."}
+              {range === "week" ? t("dashboard.helper.chart.sub") : "Als bezahlt bestätigte Aufträge je Monat, die letzten 6 Monate."}
             </p>
           </div>
           <ToggleGroup
@@ -253,7 +253,7 @@ export function EarningsWidget({
               )}
             </div>
             <p className="text-xs text-muted-foreground">
-              {range === "week" ? "ausgezahlt in den letzten 7 Tagen" : "ausgezahlt in 6 Monaten"}
+              {range === "week" ? "als bezahlt bestätigt in den letzten 7 Tagen" : "als bezahlt bestätigt in 6 Monaten"}
             </p>
           </div>
           {stats.pendingPayoutCents > 0 && (
@@ -261,17 +261,17 @@ export function EarningsWidget({
               <p className="text-lg font-semibold tabular-nums leading-tight">
                 {money(stats.pendingPayoutCents, locale)}
               </p>
-              <p className="text-xs text-muted-foreground">gesichert, wartet auf Freigabe</p>
+              <p className="text-xs text-muted-foreground">noch nicht als bezahlt bestätigt</p>
             </div>
           )}
         </div>
       </CardHeader>
       <CardContent>
         {total > 0 ? (
-          <BudgetChart months={rows} hidePlanned labels={{ paid: "Ausgezahlt", planned: "" }} />
+          <BudgetChart months={rows} hidePlanned labels={{ paid: "Bezahlt", planned: "" }} />
         ) : (
           <p className="rounded-xl border border-dashed border-glass-border p-4 text-sm text-muted-foreground">
-            In diesem Zeitraum gab es noch keine Auszahlung. Sobald ein Kunde die Zahlung freigibt, erscheint sie hier.
+            In diesem Zeitraum gibt es noch nichts. Sobald ein Kunde bestätigt, dass er dich bezahlt hat, erscheint es hier.
           </p>
         )}
       </CardContent>

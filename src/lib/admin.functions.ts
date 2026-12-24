@@ -347,6 +347,19 @@ export const setUserVerified = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase } = context;
     const nowIso = new Date().toISOString();
+    // „Identität geprüft“ darf nur an Konten stehen, deren Ausweis wirklich geprüft wurde. Ein Klick in der
+    // Nutzerliste reicht dafür nicht, sonst wäre die Aussage falsch (und die Prüfung nicht belegbar).
+    if (data.verified) {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data: result } = await supabaseAdmin
+        .from("verification_results")
+        .select("status")
+        .eq("user_id", data.userId)
+        .maybeSingle();
+      if (result?.status !== "verified") {
+        throw new Error("Bitte prüfe zuerst den Ausweis unter „Ausweisprüfung“ bzw. „Jugend-Prüfung“.");
+      }
+    }
     const { error } = await supabase
       .from("profiles")
       .update({

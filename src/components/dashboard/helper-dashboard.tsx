@@ -23,6 +23,7 @@ import { Switch } from "@/components/ui/switch";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { ContractNotice } from "@/components/contract-notice";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -45,7 +46,6 @@ import {
   getHelperDashboard,
   setAvailability,
   setVacationMode,
-  submitTaxId,
 } from "@/lib/helper-dashboard.functions";
 import { SafetyActions } from "@/components/safety-actions";
 import { SafetyAbortButton } from "@/components/safety-abort-button";
@@ -154,7 +154,6 @@ export function HelperDashboard() {
   const q = useHelperDashboardData();
   const queryClient = useQueryClient();
   const [selectedGig, setSelectedGig] = useState<RecentGig | null>(null);
-  const [taxIdInput, setTaxIdInput] = useState("");
 
   const availabilityFn = useServerFn(setAvailability);
   const availabilityMutation = useMutation({
@@ -177,15 +176,6 @@ export function HelperDashboard() {
       vacationFn({ data: input }),
     onSuccess: () =>
       queryClient.invalidateQueries({ queryKey: ["helper-dashboard"] }),
-  });
-
-  const taxIdFn = useServerFn(submitTaxId);
-  const taxIdMutation = useMutation({
-    mutationFn: (taxId: string) => taxIdFn({ data: { taxId } }),
-    onSuccess: () => {
-      setTaxIdInput("");
-      queryClient.invalidateQueries({ queryKey: ["helper-dashboard"] });
-    },
   });
 
   const respondFn = useServerFn(respondToBooking);
@@ -356,14 +346,10 @@ export function HelperDashboard() {
     );
   }
 
-  const { profile, stats, chart, earningsMonths, pstg, recentGigs, agenda, pendingBookings } = q.data;
+  const { profile, stats, chart, earningsMonths, recentGigs, agenda, pendingBookings } = q.data;
   const isYouth = profile.birthdate
     ? ageFromISO(profile.birthdate) < 18
     : false;
-  const pstgRatio = Math.max(
-    pstg.txCount / pstg.txThreshold,
-    pstg.grossCents / pstg.grossThreshold,
-  );
 
   // Für die "Vor dem Einsatz"-Checkliste: bestätigte, noch nicht erledigte Einsätze, die nächsten zuerst
   // (kein Termin = ans Ende). Kommt aus der Agenda, damit auch bei vielen Terminen die nächsten dabei sind.
@@ -430,6 +416,7 @@ export function HelperDashboard() {
                         </p>
                       </div>
                     </div>
+                    <ContractNotice partner="customer" />
                     <div className="flex gap-2">
                       <Button
                         className="flex-1 gap-1.5"
@@ -487,7 +474,7 @@ export function HelperDashboard() {
     {
       id: "earnings-chart",
       title: "Verdienst",
-      description: "Auszahlungen der letzten 7 Tage oder 6 Monate und was noch auf Freigabe wartet.",
+      description: "Als bezahlt bestätigte Aufträge der letzten 7 Tage oder 6 Monate und was noch offen ist.",
       essential: true,
       render: () => (
         <EarningsWidget chart={chart} months={earningsMonths} stats={stats} locale={intlLocale} />
@@ -612,81 +599,6 @@ export function HelperDashboard() {
                   </Link>
                 </Button>
               </div>
-            )}
-          </CardContent>
-        </Card>
-      ),
-    },
-    {
-      id: "pstg",
-      title: "Steuer-Monitor (PStTG)",
-      description: "Wie nah du an der Meldeschwelle für Plattform-Einnahmen bist.",
-      defaultWidth: "full",
-      render: () => (
-        <Card className="border-glass-border bg-glass backdrop-blur">
-          <CardHeader>
-            <div className="flex items-center justify-between">
-              <div>
-                <CardTitle className="font-brand text-lg">
-                  {t("dashboard.helper.pstg.title")}
-                </CardTitle>
-                <p className="mt-0.5 text-sm text-muted-foreground">
-                  {t("dashboard.helper.pstg.sub")}
-                </p>
-              </div>
-              <div className="text-right">
-                <p className="text-2xl font-bold text-primary">
-                  {Math.round(Math.min(100, pstgRatio * 100))}%
-                </p>
-                <p className="text-xs text-muted-foreground">Schwellenwert</p>
-              </div>
-            </div>
-          </CardHeader>
-          <CardContent>
-            <Progress value={Math.min(100, pstgRatio * 100)} className="h-2.5" />
-            <div className="mt-3 flex justify-between font-mono text-[11px] text-muted-foreground">
-              <span>
-                {pstg.txCount} / {pstg.txThreshold} Tx
-              </span>
-              <span>
-                {formatEuros(pstg.grossCents, intlLocale)} /{" "}
-                {formatEuros(pstg.grossThreshold, intlLocale)}
-              </span>
-            </div>
-
-            {pstg.thresholdReached && !profile.hasTaxId && (
-              <Alert variant="destructive" className="mt-4">
-                <AlertTitle>{t("dashboard.helper.pstg.locked")}</AlertTitle>
-                <AlertDescription>
-                  <form
-                    className="mt-3 flex gap-2"
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      if (taxIdInput.trim())
-                        taxIdMutation.mutate(taxIdInput.trim());
-                    }}
-                  >
-                    <Input
-                      placeholder={t("dashboard.helper.pstg.taxIdLabel")}
-                      value={taxIdInput}
-                      onChange={(e) => setTaxIdInput(e.target.value)}
-                      className="h-9"
-                    />
-                    <Button
-                      type="submit"
-                      size="sm"
-                      disabled={taxIdMutation.isPending}
-                    >
-                      {t("dashboard.helper.pstg.taxIdSubmit")}
-                    </Button>
-                  </form>
-                  {taxIdMutation.isError && (
-                    <p className="mt-2 text-xs text-destructive">
-                      {t("dashboard.helper.error.generic")}
-                    </p>
-                  )}
-                </AlertDescription>
-              </Alert>
             )}
           </CardContent>
         </Card>
@@ -928,7 +840,12 @@ export function HelperDashboard() {
                   </Badge>
                 </div>
                 {(selectedGig.status === "pending_helper" || selectedGig.status === "assigned") && (
-                  <div className="mt-6 flex gap-2">
+                  <div className="mt-6">
+                    <ContractNotice partner="customer" />
+                  </div>
+                )}
+                {(selectedGig.status === "pending_helper" || selectedGig.status === "assigned") && (
+                  <div className="mt-3 flex gap-2">
                     <Button
                       className="flex-1 gap-1.5"
                       size="sm"

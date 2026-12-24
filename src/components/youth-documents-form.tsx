@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { ExternalLink, FileUp, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -9,7 +9,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { IdCheckNotice, YouthProtectionRules } from "@/components/youth-protection-rules";
-import { ID_REDACTION_CONFIRMATION } from "@/lib/consent-texts";
+import { RedactionDialog } from "@/components/redaction-dialog";
+import { ID_REDACTION_CONFIRMATION, YOUTH_ID_CONSENT_TEXT, YOUTH_ID_CONSENT_VERSION } from "@/lib/consent-texts";
 import {
   IMAGE_ACCEPT,
   ImageValidationError,
@@ -18,61 +19,57 @@ import {
   assertImageFile,
   prepareImageForUpload,
 } from "@/lib/image-upload";
+import { getMyIdCheckCode } from "@/lib/verification.functions";
 import { supabase } from "@/integrations/supabase/client";
 import {
   submitYouthVerification,
   YOUTH_DOC_BUCKET,
-  YOUTH_DOC_KEYS,
-  PARENT_ID_KEYS,
-  type YouthDocKey,
+  YOUTH_SUBMIT_KEYS,
+  type YouthSubmitKey,
 } from "@/lib/youth-verification.functions";
 
 const MAX_BYTES = 10 * 1024 * 1024;
 
-const LABELS: Record<YouthDocKey, { label: string; hint?: string }> = {
-  consent: {
-    label: "Einverständniserklärung der Eltern (unterschrieben)",
-    hint: "Foto oder Scan als Bild",
-  },
-  parent_id_front: { label: "Ausweis Elternteil – Vorderseite" },
-  parent_id_back: { label: "Ausweis Elternteil – Rückseite" },
-  child_id_front: { label: "Ausweis Kind – Vorderseite" },
-  child_id_back: { label: "Ausweis Kind – Rückseite" },
+const LABELS: Record<YouthSubmitKey, { label: string }> = {
+  consent: { label: "Einverständniserklärung der Eltern (unterschrieben)" },
+  child_id_front: { label: "Dein eigener Ausweis – nur Vorderseite, mit Prüfcode daneben" },
 };
 
 /** Kurznamen für die Dateien im Ordner. */
-const SHORT: Record<YouthDocKey, string> = {
+const SHORT: Record<YouthSubmitKey, string> = {
   consent: "Einverständnis Eltern",
-  parent_id_front: "Ausweis Eltern vorn",
-  parent_id_back: "Ausweis Eltern hinten",
-  child_id_front: "Ausweis Kind vorn",
-  child_id_back: "Ausweis Kind hinten",
+  child_id_front: "Dein Ausweis (geschwärzt)",
 };
 
-/** Unterlagen für die Verifizierung Jugendlicher: Einverständnis + Ausweise (Eltern und Kind). */
+/**
+ * Unterlagen für die Verifizierung Jugendlicher: Einverständniserklärung + eigener Ausweis.
+ * Der Ausweis der Eltern wird NICHT vom Kind hochgeladen: Eine Ausweiskopie darf nur die Person selbst weitergeben
+ * (§ 20 Abs. 2 PAuswG). Die Eltern weisen sich deshalb in ihrem eigenen Eltern-Konto aus.
+ */
 export function YouthDocumentsForm({
   onSubmitted,
   parentIdCovered = false,
 }: {
   onSubmitted: () => void;
-  /** Der Ausweis des Elternteils liegt schon im Eltern-Konto (eingereicht oder geprüft) */
+  /** Ein Elternteil hat sich im Eltern-Konto schon ausgewiesen (eingereicht oder geprüft) */
   parentIdCovered?: boolean;
 }) {
   const submitFn = useServerFn(submitYouthVerification);
   const [guardianName, setGuardianName] = useState("");
-  const [files, setFiles] = useState<Partial<Record<YouthDocKey, File>>>({});
+  const [files, setFiles] = useState<Partial<Record<YouthSubmitKey, File>>>({});
   const [accepted, setAccepted] = useState(false);
+  const [idConsent, setIdConsent] = useState(false);
+  // Frisch gewähltes Ausweisfoto: bleibt im Browser, bis es geschwärzt und als Kopie gekennzeichnet ist
+  const [original, setOriginal] = useState<File | null>(null);
+  const codeFn = useServerFn(getMyIdCheckCode);
+  const codeQuery = useQuery({ queryKey: ["my-id-check-code"], queryFn: () => codeFn(), staleTime: 0 });
 
-  // Nur die Unterlagen, die noch fehlen: Den Ausweis der Eltern liefert dann das Eltern-Konto.
-  const keys = useMemo(
-    () => YOUTH_DOC_KEYS.filter((k) => !(parentIdCovered && PARENT_ID_KEYS.includes(k))),
-    [parentIdCovered],
-  );
+  const keys = YOUTH_SUBMIT_KEYS;
 
   // Vorschau-URLs und stabile Ordner-Dateien je gewähltem Foto (nur im Browser)
   const previews = useRef(new Map<File, string>());
   const folderCache = useRef(new WeakMap<File, FolderFile>());
-  const inputRefs = useRef<Partial<Record<YouthDocKey, HTMLInputElement | null>>>({});
+  const inputRefs = useRef<Partial<Record<YouthSubmitKey, HTMLInputElement | null>>>({});
   useEffect(() => {
     const map = previews.current;
     return () => {
@@ -101,7 +98,7 @@ export function YouthDocumentsForm({
     [files, keys],
   );
 
-  const complete = keys.every((k) => files[k]) && guardianName.trim().length >= 2;
+  const complete = keys.every((k) => files[k]) && guardianName.trim().length >= 2 && parentIdCovered;
 
   const submit = useMutation({
     mutationFn: async () => {
@@ -129,7 +126,7 @@ export function YouthDocumentsForm({
           });
         if (error) throw new Error(`Upload fehlgeschlagen (${LABELS[key].label}).`);
       }
-      await submitFn({ data: { submissionId, guardianName: guardianName.trim() } });
+      await submitFn({ data: { submissionId, guardianName: guardianName.trim(), consentVersion: YOUTH_ID_CONSENT_VERSION } });
     },
     onSuccess: () => {
       toast.success("Unterlagen eingereicht. Wir prüfen sie und melden uns.");
@@ -140,6 +137,12 @@ export function YouthDocumentsForm({
       console.error("[Jugend-Unterlagen]", e);
       const text = m.includes("already_pending")
         ? "Es liegt bereits eine Einreichung zur Prüfung vor."
+        : m.includes("id_code_expired")
+          ? "Dein Prüfcode ist abgelaufen. Bitte lade die Seite neu und mach ein neues Foto mit dem neuen Code."
+        : m.includes("too_many_attempts")
+          ? "Zu viele abgelehnte Versuche. Bitte schreib uns eine E-Mail."
+        : m.includes("guardian_id_missing")
+          ? "Bitte zuerst: Ein Elternteil muss sich im Eltern-Konto ausweisen."
         : m.includes("verification_schema_outdated")
           ? "Die Verifizierungsfunktion wird gerade eingerichtet. Bitte informiere den Betreiber."
         : m.includes("server_misconfigured")
@@ -154,29 +157,35 @@ export function YouthDocumentsForm({
     },
   });
 
-  async function pick(key: YouthDocKey, input: HTMLInputElement) {
+  function store(key: YouthSubmitKey, file: File) {
+    previews.current.set(file, URL.createObjectURL(file));
+    setFiles((prev) => {
+      const old = prev[key];
+      if (old) {
+        const url = previews.current.get(old);
+        if (url) URL.revokeObjectURL(url);
+        previews.current.delete(old);
+      }
+      return { ...prev, [key]: file };
+    });
+  }
+
+  async function pick(key: YouthSubmitKey, input: HTMLInputElement) {
     const file = input.files?.[0];
     if (!file) return;
     try {
       await assertImageFile(file, MAX_BYTES);
-      previews.current.set(file, URL.createObjectURL(file));
-      setFiles((prev) => {
-        const old = prev[key];
-        if (old) {
-          const url = previews.current.get(old);
-          if (url) URL.revokeObjectURL(url);
-          previews.current.delete(old);
-        }
-        return { ...prev, [key]: file };
-      });
+      if (key === "child_id_front") setOriginal(file);
+      else store(key, file);
     } catch (e) {
       setFiles((prev) => {
         const next = { ...prev };
         delete next[key];
         return next;
       });
-      input.value = "";
       toast.error(e instanceof ImageValidationError ? e.message : "Die Datei konnte nicht geprüft werden.");
+    } finally {
+      input.value = "";
     }
   }
 
@@ -194,13 +203,22 @@ export function YouthDocumentsForm({
           >
             Einverständniserklärung
           </a>{" "}
-          ausfüllen und unterschreiben. Ausweise von Elternteil und Kind: bitte nach den Hinweisen unten
-          schwärzen.
+          ausfüllen und unterschreiben. Dazu brauchen wir deinen eigenen Ausweis. Deine Eltern weisen sich selbst in
+          ihrem Eltern-Konto aus, ihren Ausweis lädst du nicht hoch.
         </p>
       </div>
 
       <YouthProtectionRules />
-      <IdCheckNotice />
+      <IdCheckNotice code={codeQuery.data?.code} />
+      <RedactionDialog
+        file={original}
+        maxBytes={MAX_BYTES}
+        onCancel={() => setOriginal(null)}
+        onDone={(result) => {
+          setOriginal(null);
+          store("child_id_front", result);
+        }}
+      />
 
       <div className="flex flex-col items-center gap-2 rounded-xl border border-glass-border p-4">
         <GlassFolder
@@ -235,10 +253,15 @@ export function YouthDocumentsForm({
         />
       </div>
 
-      {parentIdCovered && (
+      {parentIdCovered ? (
         <p className="rounded-lg border border-primary/30 bg-primary/10 p-3 text-xs">
-          Den Ausweis deines Elternteils musst du <strong>nicht nochmal</strong> hochladen: Er wurde schon im
-          Eltern-Konto eingereicht. Hier fehlen nur noch die Einverständniserklärung und dein eigener Ausweis.
+          Dein Elternteil hat sich im Eltern-Konto ausgewiesen. Hier fehlen nur noch die Einverständniserklärung und dein
+          eigener Ausweis.
+        </p>
+      ) : (
+        <p className="rounded-lg border border-amber-400/40 bg-amber-400/10 p-3 text-xs">
+          <strong>Zuerst sind deine Eltern dran:</strong> Ein Elternteil muss sich im Eltern-Konto ausweisen. Danach kannst
+          du deine Unterlagen einreichen.
         </p>
       )}
 
@@ -296,10 +319,25 @@ export function YouthDocumentsForm({
           {ID_REDACTION_CONFIRMATION}
         </Label>
       </div>
+      <div className="flex items-start gap-3">
+        <Checkbox
+          id="docs-id-consent"
+          checked={idConsent}
+          onCheckedChange={(v) => setIdConsent(v === true)}
+          className="mt-0.5"
+        />
+        <Label htmlFor="docs-id-consent" className="text-xs font-normal leading-relaxed">
+          {YOUTH_ID_CONSENT_TEXT}{" "}
+          <a href="/datenschutz" target="_blank" rel="noreferrer" className="text-primary underline">
+            Datenschutzerklärung
+          </a>
+          .
+        </Label>
+      </div>
 
       <Button
         className="w-full"
-        disabled={!complete || !accepted || submit.isPending}
+        disabled={!complete || !accepted || !idConsent || submit.isPending}
         onClick={() => submit.mutate()}
       >
         {submit.isPending && <Loader2 className="mr-2 size-4 animate-spin" />}

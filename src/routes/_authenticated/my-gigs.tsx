@@ -21,6 +21,7 @@ import { DashboardShell } from "@/components/dashboard/dashboard-shell";
 import { useAppNavItems } from "@/lib/use-app-nav";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { ContractNotice } from "@/components/contract-notice";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -207,7 +208,7 @@ function MyGigsPage() {
     enabled: !!selectedGig,
   });
 
-  // Vor dem Freigeben der Zahlung wird immer nachgefragt (Geld lässt sich nicht zurückholen)
+  // Vor dem Freigeben der Zahlung wird immer nachgefragt (die Bestätigung lässt sich nicht zurücknehmen)
   const [confirmGigId, setConfirmGigId] = useState<string | null>(null);
 
   const completeMutation = useMutation({
@@ -636,6 +637,7 @@ function MyGigsPage() {
                           </p>
                         )}
 
+                        {neg.status === "pending" && <ContractNotice partner="helper" />}
                         <div className="flex items-center gap-2">
                           <Badge
                             variant="outline"
@@ -749,12 +751,12 @@ function MyGigsPage() {
               {(["assigned", "in_progress"].includes(selectedGigData.status) || awaitsPayment(selectedGigData)) && (
                 <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-4">
                   <h4 className="text-sm font-semibold text-emerald-400 mb-2">
-                    {selectedGigData.status === "completed" ? "Zahlung noch nicht freigegeben" : "Arbeit erledigt?"}
+                    {selectedGigData.status === "completed" ? "Zahlung noch nicht bestätigt" : "Arbeit erledigt?"}
                   </h4>
                   <p className="text-xs text-muted-foreground mb-3">
                     {selectedGigData.status === "completed"
-                      ? "Der Auftrag ist abgeschlossen. Gib die Zahlung jetzt frei, damit der Helfer sein Geld bekommt."
-                      : "Bestätige den Abschluss, damit der Auftrag als erledigt gilt, die Zahlung an den Helfer freigegeben wird und ihr euch gegenseitig bewerten könnt."}
+                      ? "Der Auftrag ist abgeschlossen. Bezahle den Helfer direkt und bestätige das hier."
+                      : "Bezahle den Helfer direkt und schließe den Auftrag dann ab. Danach könnt ihr euch gegenseitig bewerten. GreenMatch überweist kein Geld."}
                   </p>
                   <Button
                     size="sm"
@@ -763,7 +765,7 @@ function MyGigsPage() {
                     disabled={completeMutation.isPending}
                   >
                     <CheckCircle2 className="size-4 mr-2" />
-                    {selectedGigData.status === "completed" ? "Zahlung freigeben" : "Auftrag abschließen & Zahlung freigeben"}
+                    {selectedGigData.status === "completed" ? "Zahlung bestätigen" : "Abschließen & Zahlung bestätigen"}
                   </Button>
                 </div>
               )}
@@ -780,12 +782,12 @@ function MyGigsPage() {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {confirmGig?.status === "completed" ? "Zahlung freigeben?" : "Auftrag abschließen und Zahlung freigeben?"}
+              {confirmGig?.status === "completed" ? "Zahlung bestätigen?" : "Auftrag abschließen und Zahlung bestätigen?"}
             </AlertDialogTitle>
             <AlertDialogDescription>
               {confirmGig?.status === "completed"
-                ? `Die Zahlung für „${confirmGig?.title}“ (${formatEuros(confirmGig?.budget_cents ?? 0)}) geht an ${confirmGig?.helper_name ?? "den Helfer"}.`
-                : `Bestätige nur, wenn „${confirmGig?.title}“ erledigt ist. Die Zahlung (${formatEuros(confirmGig?.budget_cents ?? 0)}) wird danach an ${confirmGig?.helper_name ?? "den Helfer"} freigegeben.`}
+                ? `Du bestätigst, dass du ${confirmGig?.helper_name ?? "den Helfer"} für „${confirmGig?.title}“ (${formatEuros(confirmGig?.budget_cents ?? 0)}) bezahlt hast. GreenMatch überweist kein Geld.`
+                : `Bestätige nur, wenn „${confirmGig?.title}“ erledigt ist und du ${confirmGig?.helper_name ?? "den Helfer"} (${formatEuros(confirmGig?.budget_cents ?? 0)}) bezahlt hast. GreenMatch überweist kein Geld.`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -798,7 +800,7 @@ function MyGigsPage() {
                 if (confirmGig) completeMutation.mutate(confirmGig.id);
               }}
             >
-              {completeMutation.isPending ? "Wird freigegeben …" : "Ja, freigeben"}
+              {completeMutation.isPending ? "Wird gespeichert …" : "Ja, bezahlt"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -981,7 +983,7 @@ function GigCard({
                 disabled={isCompleting}
               >
                 <CheckCircle2 className="size-3 mr-1" />
-                {gig.status === "completed" ? "Zahlung freigeben" : "Abschließen"}
+                {gig.status === "completed" ? "Zahlung bestätigen" : "Abschließen"}
               </Button>
             )}
             {gig.status === "completed" && gig.assigned_helper_id && (

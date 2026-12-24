@@ -112,14 +112,14 @@ export function VerificationCard() {
 
         {data && (
           <>
-            {data.verifiedAt ? (
+            {data.verifiedAt && data.status !== "reverification_required" ? (
               <div className="flex items-start gap-3 rounded-xl border border-primary/30 bg-primary/10 p-3">
                 <BadgeCheck className="mt-0.5 size-5 text-primary" />
                 <div>
                   <p className="text-sm font-semibold text-primary">Verifizierung abgeschlossen</p>
                   <p className="text-xs text-muted-foreground">
                     {data.method === "guardian_consent"
-                      ? "Identität geprüft · Alter geprüft (Einverständnis und Ausweise)"
+                      ? "Identität geprüft · Alter geprüft (Einverständnis und Ausweis)"
                       : "Identität geprüft · Alter geprüft"}
                     {" · "}
                     {formatDate(data.verifiedAt)}
@@ -129,7 +129,7 @@ export function VerificationCard() {
             ) : (
               <p className="text-xs text-muted-foreground">
                 {data.kind === "youth"
-                  ? "Zwei Schritte: (1) Deine Eltern legen ein Eltern-Konto an – das ist Pflicht für deine Sicherheit. (2) Du reichst die unterschriebene Einverständniserklärung sowie Vorder- und Rückseite der Ausweise von Eltern und dir ein. Nach der Prüfung durch unser Team bist du verifiziert und kannst bieten."
+                  ? "Zwei Schritte: (1) Ein Elternteil legt ein Eltern-Konto an und weist sich dort aus – das ist Pflicht für deine Sicherheit. (2) Du reichst die unterschriebene Einverständniserklärung und deinen eigenen Ausweis ein. Nach der Prüfung durch unser Team bist du verifiziert und kannst bieten."
                   : "Nach erfolgreicher Prüfung erscheint die Kennzeichnung „Identität geprüft“ bei Angeboten und auf dem Profil. Ohne abgeschlossene Verifizierung kannst du keine Aufträge erstellen oder annehmen und keine Nachrichten senden."}
               </p>
             )}
@@ -195,7 +195,7 @@ export function VerificationCard() {
                       <ShieldAlert className="size-4" />
                     )
                   }
-                  title="Einverständnis & Ausweise"
+                  title="Einverständnis & Ausweis"
                   detail={youthRow(data.guardian).detail}
                   tone={youthRow(data.guardian).tone}
                 />
@@ -250,9 +250,8 @@ export function VerificationCard() {
 
             {/* Jugendliche, Schritt 2: Unterlagen einreichen */}
             {data.guardian &&
-              !data.verifiedAt &&
-              data.guardian.state !== "pending" &&
-              data.guardian.state !== "approved" && (
+              (data.status === "reverification_required" || !data.verifiedAt) &&
+              data.guardian.state !== "pending" && (
                 <YouthDocumentsForm
                   onSubmitted={refresh}
                   parentIdCovered={
@@ -306,7 +305,7 @@ export function VerificationCard() {
               </div>
             )}
 
-            {data.identity && !data.verifiedAt && data.identity.state !== "pending" && (
+            {data.identity && (data.status === "reverification_required" || !data.verifiedAt) && data.identity.state !== "pending" && (
               <>
                 {showIdForm ? (
                   <div className="space-y-3">
@@ -357,7 +356,7 @@ export function GuardianConsentBanner() {
           <p className="text-xs text-muted-foreground">
             {pending
               ? "Sobald unser Team alles geprüft hat, kannst du bieten und Angebote einstellen."
-              : "Lade deine Eltern zum Eltern-Konto ein und reiche die Einverständniserklärung und die Ausweise ein – erst nach der Prüfung kannst du bieten und Angebote einstellen."}
+              : "Lade deine Eltern zum Eltern-Konto ein und reiche die Einverständniserklärung und deinen Ausweis ein – erst nach der Prüfung kannst du bieten und Angebote einstellen."}
           </p>
         </div>
       </div>

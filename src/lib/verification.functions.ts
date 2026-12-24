@@ -221,6 +221,14 @@ export const getMyVerification = createServerFn({ method: "GET" })
     };
   });
 
+/** Prüfcode für das Ausweisfoto (gilt kurz, wird beim Einreichen verbraucht). */
+export const getMyIdCheckCode = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { currentIdCode } = await import("@/lib/server/id-check.server");
+    return currentIdCode(context.userId);
+  });
+
 /** Bucket und Dateiname für die Ausweisprüfung (Erwachsene, Profis, Auftraggeber). */
 export const IDENTITY_DOC_BUCKET = "verification-docs";
 export const IDENTITY_DOC_KEY = "identity_id";
@@ -253,12 +261,14 @@ export const requestIdentityVerification = createServerFn({ method: "POST" })
 
     const [{ data: roles }, { data: profile }] = await Promise.all([
       supabase.from("user_roles").select("role").eq("user_id", userId),
-      supabase.from("profiles").select("verified_at").eq("id", userId).maybeSingle(),
+      supabase.from("profiles").select("verified_at, reverification_required_at").eq("id", userId).maybeSingle(),
     ]);
     if ((roles ?? []).some((r) => r.role === "helper_youth")) {
       throw new Error("not_available_for_youth");
     }
-    if (profile?.verified_at) throw new Error("already_verified");
+    if (profile?.verified_at && !profile.reverification_required_at) throw new Error("already_verified");
+    const { assertAttemptsLeft, redeemIdCode } = await import("@/lib/server/id-check.server");
+    await assertAttemptsLeft(userId, "identity");
 
     const { data: pending } = await supabaseAdmin
       .from("verification_requests")
@@ -278,6 +288,7 @@ export const requestIdentityVerification = createServerFn({ method: "POST" })
     const match = (listed ?? []).find((f) => new RegExp(`^${IDENTITY_DOC_KEY}\\.(jpg|jpeg|png|webp)$`).test(f.name));
     if (!match) throw new Error("missing_documents:identity_id");
 
+    const code = await redeemIdCode(userId);
     const { error } = await supabaseAdmin.from("verification_requests").insert({
       user_id: userId,
       kind: "identity",
@@ -287,6 +298,7 @@ export const requestIdentityVerification = createServerFn({ method: "POST" })
         submissionId: data.submissionId,
         files: { [IDENTITY_DOC_KEY]: `${folder}/${match.name}` },
         consent: { version: data.consentVersion, acceptedAt: new Date().toISOString() },
+        code,
       },
     });
     if (error) throw error;

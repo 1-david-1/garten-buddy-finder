@@ -28,7 +28,7 @@ const PACKING_ITEMS = [
   },
   {
     id: "contact",
-    label: "Handynummer des Kunden griffbereit, falls niemand da ist",
+    label: "Chat mit dem Kunden geöffnet, falls niemand da ist",
   },
   { id: "invoice", label: "Quittung bzw. Zahlungsbeleg vorbereitet" },
 ];

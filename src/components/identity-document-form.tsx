@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { FileUp, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { IdCheckNotice } from "@/components/youth-protection-rules";
+import { RedactionDialog } from "@/components/redaction-dialog";
 import { ID_CONSENT_TEXT, ID_CONSENT_VERSION, ID_REDACTION_CONFIRMATION } from "@/lib/consent-texts";
 import {
   IMAGE_ACCEPT,
@@ -11,7 +12,6 @@ import {
   UPLOAD_EXT,
   UPLOAD_MIME,
   assertImageFile,
-  prepareImageForUpload,
 } from "@/lib/image-upload";
 import { Button } from "@/components/ui/button";
 import GlassFolder, { GLASS_FOLDER_DE, type FolderFile } from "@/components/ui/glass-folder";
@@ -23,6 +23,7 @@ import { supabase } from "@/integrations/supabase/client";
 import {
   IDENTITY_DOC_BUCKET,
   IDENTITY_DOC_KEY,
+  getMyIdCheckCode,
   requestIdentityVerification,
 } from "@/lib/verification.functions";
 
@@ -37,6 +38,10 @@ export function IdentityDocumentForm({ onSubmitted }: { onSubmitted: () => void 
   // Gewähltes Foto samt Vorschau-URL (nur im Browser, wird nach dem Wechsel wieder freigegeben)
   const [picked, setPicked] = useState<{ file: File; url: string } | null>(null);
   const file = picked?.file ?? null;
+  // Frisch gewähltes Original: bleibt im Browser, bis es geschwärzt und als Kopie gekennzeichnet ist
+  const [original, setOriginal] = useState<File | null>(null);
+  const codeFn = useServerFn(getMyIdCheckCode);
+  const codeQuery = useQuery({ queryKey: ["my-id-check-code"], queryFn: () => codeFn(), staleTime: 0 });
   const inputRef = useRef<HTMLInputElement>(null);
   const pickedUrlRef = useRef<string | null>(null);
   const [note, setNote] = useState("");
@@ -49,19 +54,11 @@ export function IdentityDocumentForm({ onSubmitted }: { onSubmitted: () => void 
       const uid = auth.user?.id;
       if (!uid || !file) throw new Error("Bitte melde dich erneut an.");
 
-      // Nur echte Bilder: Typ + Magic Bytes prüfen, Bild neu erzeugen (entfernt versteckte Daten/EXIF).
-      let prepared: File;
-      try {
-        prepared = await prepareImageForUpload(file, { maxBytes: MAX_BYTES });
-      } catch (e) {
-        if (e instanceof ImageValidationError) throw new Error(`Bitte wähle ein anderes Bild. ${e.message}`);
-        throw e;
-      }
-
+      // `file` ist schon das fertige Bild aus dem Schwärzungs-Dialog: neu erzeugt (ohne EXIF), geschwärzt, als Kopie gekennzeichnet.
       const submissionId = crypto.randomUUID();
       const { error } = await supabase.storage
         .from(IDENTITY_DOC_BUCKET)
-        .upload(`${uid}/${submissionId}/${IDENTITY_DOC_KEY}.${UPLOAD_EXT}`, prepared, {
+        .upload(`${uid}/${submissionId}/${IDENTITY_DOC_KEY}.${UPLOAD_EXT}`, file, {
           contentType: UPLOAD_MIME,
           upsert: false,
         });
@@ -81,7 +78,15 @@ export function IdentityDocumentForm({ onSubmitted }: { onSubmitted: () => void 
     onError: (e) => {
       const m = (e as Error).message ?? "";
       console.error("[Ausweisprüfung]", e);
-      const text = m.includes("server_misconfigured")
+      if (m.includes("id_code_expired")) {
+        void codeQuery.refetch();
+        replacePicked(null);
+      }
+      const text = m.includes("id_code_expired")
+        ? "Dein Prüfcode ist abgelaufen. Bitte mach ein neues Foto mit dem neuen Code."
+        : m.includes("too_many_attempts")
+        ? "Zu viele abgelehnte Versuche. Bitte schreib uns eine E-Mail, dann prüfen wir deinen Ausweis persönlich."
+        : m.includes("server_misconfigured")
         ? "Der Server ist noch nicht vollständig eingerichtet (Service-Schlüssel fehlt). Bitte informiere den Betreiber."
         : m.startsWith("Upload") || m.startsWith("Bitte")
           ? m
@@ -109,11 +114,12 @@ export function IdentityDocumentForm({ onSubmitted }: { onSubmitted: () => void 
     if (!f) return;
     try {
       await assertImageFile(f, MAX_BYTES);
-      replacePicked({ file: f, url: URL.createObjectURL(f) });
+      setOriginal(f);
     } catch (e) {
       replacePicked(null);
-      input.value = "";
       toast.error(e instanceof ImageValidationError ? e.message : "Die Datei konnte nicht geprüft werden.");
+    } finally {
+      input.value = ""; // dieselbe Datei soll sich noch einmal wählen lassen
     }
   }
 
@@ -134,7 +140,16 @@ export function IdentityDocumentForm({ onSubmitted }: { onSubmitted: () => void 
 
   return (
     <div className="space-y-4">
-      <IdCheckNotice />
+      <IdCheckNotice code={codeQuery.data?.code} />
+      <RedactionDialog
+        file={original}
+        maxBytes={MAX_BYTES}
+        onCancel={() => setOriginal(null)}
+        onDone={(result) => {
+          setOriginal(null);
+          replacePicked({ file: result, url: URL.createObjectURL(result) });
+        }}
+      />
 
       <div className="flex flex-col items-center gap-3 rounded-xl border border-glass-border p-4">
         <GlassFolder
@@ -171,8 +186,8 @@ export function IdentityDocumentForm({ onSubmitted }: { onSubmitted: () => void 
           onChange={(e) => void pick(e.target)}
         />
         <p className="text-center text-[11px] text-muted-foreground">
-          Nur Bilder (JPG, PNG, WebP), höchstens 10 MB. PDFs und andere Dateien werden abgelehnt. Das Bild wird vor dem
-          Hochladen neu erzeugt, dabei fallen versteckte Zusatzdaten und Standortdaten (EXIF) weg.
+          Nur Bilder (JPG, PNG, WebP), höchstens 10 MB. Nach der Auswahl kannst du alles schwärzen, was wir
+          nicht brauchen. Das Original und Standortdaten (EXIF) verlassen deinen Browser nicht.
         </p>
       </div>
 
@@ -213,7 +228,7 @@ export function IdentityDocumentForm({ onSubmitted }: { onSubmitted: () => void 
 
       <Button
         className="w-full"
-        disabled={!file || !redacted || !consent || submit.isPending}
+        disabled={!codeQuery.data || !file || !redacted || !consent || submit.isPending}
         onClick={() => submit.mutate()}
       >
         {submit.isPending && <Loader2 className="mr-2 size-4 animate-spin" />}

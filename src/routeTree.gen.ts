@@ -11,11 +11,13 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
+import { Route as ArbeitUndVersicherungRouteImport } from './routes/arbeit-und-versicherung'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as DatenschutzRouteImport } from './routes/datenschutz'
 import { Route as EinverstaendniserklaerungRouteImport } from './routes/einverstaendniserklaerung'
 import { Route as ElternInfoRouteImport } from './routes/eltern-info'
 import { Route as FreiburgRouteImport } from './routes/freiburg'
+import { Route as NutzungsbedingungenRouteImport } from './routes/nutzungsbedingungen'
 import { Route as VermittlerRouteImport } from './routes/vermittler'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as AuthenticatedCreateGigRouteImport } from './routes/_authenticated/create-gig'
@@ -44,6 +46,8 @@ import { Route as AuthenticatedSellCreateRouteImport } from './routes/_authentic
 import { Route as AuthenticatedServiceListingsIndexRouteImport } from './routes/_authenticated/service-listings/index'
 import { Route as AuthenticatedServiceListingsIdRouteImport } from './routes/_authenticated/service-listings/$id'
 import { Route as AuthenticatedSellEditIdRouteImport } from './routes/_authenticated/sell/edit/$id'
+import { Route as AuthenticatedSellSellIndexRouteImport } from './routes/_authenticated/sell/sell/index'
+import { Route as AuthenticatedSellSellCreateRouteImport } from './routes/_authenticated/sell/sell/create'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -52,6 +56,11 @@ const IndexRoute = IndexRouteImport.update({
 } as any)
 const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
   id: '/_authenticated',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ArbeitUndVersicherungRoute = ArbeitUndVersicherungRouteImport.update({
+  id: '/arbeit-und-versicherung',
+  path: '/arbeit-und-versicherung',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthRoute = AuthRouteImport.update({
@@ -78,6 +87,11 @@ const ElternInfoRoute = ElternInfoRouteImport.update({
 const FreiburgRoute = FreiburgRouteImport.update({
   id: '/freiburg',
   path: '/freiburg',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const NutzungsbedingungenRoute = NutzungsbedingungenRouteImport.update({
+  id: '/nutzungsbedingungen',
+  path: '/nutzungsbedingungen',
   getParentRoute: () => rootRouteImport,
 } as any)
 const VermittlerRoute = VermittlerRouteImport.update({
@@ -230,14 +244,28 @@ const AuthenticatedSellEditIdRoute = AuthenticatedSellEditIdRouteImport.update({
   path: '/edit/$id',
   getParentRoute: () => AuthenticatedSellRouteRoute,
 } as any)
+const AuthenticatedSellSellIndexRoute =
+  AuthenticatedSellSellIndexRouteImport.update({
+    id: '/sell/',
+    path: '/sell/',
+    getParentRoute: () => AuthenticatedSellRouteRoute,
+  } as any)
+const AuthenticatedSellSellCreateRoute =
+  AuthenticatedSellSellCreateRouteImport.update({
+    id: '/sell/create',
+    path: '/sell/create',
+    getParentRoute: () => AuthenticatedSellRouteRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/arbeit-und-versicherung': typeof ArbeitUndVersicherungRoute
   '/auth': typeof AuthRoute
   '/datenschutz': typeof DatenschutzRoute
   '/einverstaendniserklaerung': typeof EinverstaendniserklaerungRoute
   '/eltern-info': typeof ElternInfoRoute
   '/freiburg': typeof FreiburgRoute
+  '/nutzungsbedingungen': typeof NutzungsbedingungenRoute
   '/vermittler': typeof VermittlerRoute
   '/messages': typeof AuthenticatedMessagesRouteRouteWithChildren
   '/sell': typeof AuthenticatedSellRouteRouteWithChildren
@@ -266,14 +294,18 @@ export interface FileRoutesByFullPath {
   '/sell/': typeof AuthenticatedSellIndexRoute
   '/service-listings/': typeof AuthenticatedServiceListingsIndexRoute
   '/sell/edit/$id': typeof AuthenticatedSellEditIdRoute
+  '/sell/sell/create': typeof AuthenticatedSellSellCreateRoute
+  '/sell/sell/': typeof AuthenticatedSellSellIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/arbeit-und-versicherung': typeof ArbeitUndVersicherungRoute
   '/auth': typeof AuthRoute
   '/datenschutz': typeof DatenschutzRoute
   '/einverstaendniserklaerung': typeof EinverstaendniserklaerungRoute
   '/eltern-info': typeof ElternInfoRoute
   '/freiburg': typeof FreiburgRoute
+  '/nutzungsbedingungen': typeof NutzungsbedingungenRoute
   '/vermittler': typeof VermittlerRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/create-gig': typeof AuthenticatedCreateGigRoute
@@ -300,16 +332,20 @@ export interface FileRoutesByTo {
   '/sell': typeof AuthenticatedSellIndexRoute
   '/service-listings': typeof AuthenticatedServiceListingsIndexRoute
   '/sell/edit/$id': typeof AuthenticatedSellEditIdRoute
+  '/sell/sell/create': typeof AuthenticatedSellSellCreateRoute
+  '/sell/sell': typeof AuthenticatedSellSellIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
+  '/arbeit-und-versicherung': typeof ArbeitUndVersicherungRoute
   '/auth': typeof AuthRoute
   '/datenschutz': typeof DatenschutzRoute
   '/einverstaendniserklaerung': typeof EinverstaendniserklaerungRoute
   '/eltern-info': typeof ElternInfoRoute
   '/freiburg': typeof FreiburgRoute
+  '/nutzungsbedingungen': typeof NutzungsbedingungenRoute
   '/vermittler': typeof VermittlerRoute
   '/_authenticated/messages': typeof AuthenticatedMessagesRouteRouteWithChildren
   '/_authenticated/sell': typeof AuthenticatedSellRouteRouteWithChildren
@@ -338,16 +374,20 @@ export interface FileRoutesById {
   '/_authenticated/sell/': typeof AuthenticatedSellIndexRoute
   '/_authenticated/service-listings/': typeof AuthenticatedServiceListingsIndexRoute
   '/_authenticated/sell/edit/$id': typeof AuthenticatedSellEditIdRoute
+  '/_authenticated/sell/sell/create': typeof AuthenticatedSellSellCreateRoute
+  '/_authenticated/sell/sell/': typeof AuthenticatedSellSellIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/arbeit-und-versicherung'
     | '/auth'
     | '/datenschutz'
     | '/einverstaendniserklaerung'
     | '/eltern-info'
     | '/freiburg'
+    | '/nutzungsbedingungen'
     | '/vermittler'
     | '/messages'
     | '/sell'
@@ -376,14 +416,18 @@ export interface FileRouteTypes {
     | '/sell/'
     | '/service-listings/'
     | '/sell/edit/$id'
+    | '/sell/sell/create'
+    | '/sell/sell/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/arbeit-und-versicherung'
     | '/auth'
     | '/datenschutz'
     | '/einverstaendniserklaerung'
     | '/eltern-info'
     | '/freiburg'
+    | '/nutzungsbedingungen'
     | '/vermittler'
     | '/admin'
     | '/create-gig'
@@ -410,15 +454,19 @@ export interface FileRouteTypes {
     | '/sell'
     | '/service-listings'
     | '/sell/edit/$id'
+    | '/sell/sell/create'
+    | '/sell/sell'
   id:
     | '__root__'
     | '/'
     | '/_authenticated'
+    | '/arbeit-und-versicherung'
     | '/auth'
     | '/datenschutz'
     | '/einverstaendniserklaerung'
     | '/eltern-info'
     | '/freiburg'
+    | '/nutzungsbedingungen'
     | '/vermittler'
     | '/_authenticated/messages'
     | '/_authenticated/sell'
@@ -447,16 +495,20 @@ export interface FileRouteTypes {
     | '/_authenticated/sell/'
     | '/_authenticated/service-listings/'
     | '/_authenticated/sell/edit/$id'
+    | '/_authenticated/sell/sell/create'
+    | '/_authenticated/sell/sell/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
+  ArbeitUndVersicherungRoute: typeof ArbeitUndVersicherungRoute
   AuthRoute: typeof AuthRoute
   DatenschutzRoute: typeof DatenschutzRoute
   EinverstaendniserklaerungRoute: typeof EinverstaendniserklaerungRoute
   ElternInfoRoute: typeof ElternInfoRoute
   FreiburgRoute: typeof FreiburgRoute
+  NutzungsbedingungenRoute: typeof NutzungsbedingungenRoute
   VermittlerRoute: typeof VermittlerRoute
   AuftragFreigabeTokenRoute: typeof AuftragFreigabeTokenRoute
   ElternEinladungTokenRoute: typeof ElternEinladungTokenRoute
@@ -478,6 +530,13 @@ declare module '@tanstack/react-router' {
       path: ''
       fullPath: '/'
       preLoaderRoute: typeof AuthenticatedRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/arbeit-und-versicherung': {
+      id: '/arbeit-und-versicherung'
+      path: '/arbeit-und-versicherung'
+      fullPath: '/arbeit-und-versicherung'
+      preLoaderRoute: typeof ArbeitUndVersicherungRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/auth': {
@@ -513,6 +572,13 @@ declare module '@tanstack/react-router' {
       path: '/freiburg'
       fullPath: '/freiburg'
       preLoaderRoute: typeof FreiburgRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/nutzungsbedingungen': {
+      id: '/nutzungsbedingungen'
+      path: '/nutzungsbedingungen'
+      fullPath: '/nutzungsbedingungen'
+      preLoaderRoute: typeof NutzungsbedingungenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/vermittler': {
@@ -711,6 +777,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSellEditIdRouteImport
       parentRoute: typeof AuthenticatedSellRouteRoute
     }
+    '/_authenticated/sell/sell/': {
+      id: '/_authenticated/sell/sell/'
+      path: '/sell'
+      fullPath: '/sell/sell/'
+      preLoaderRoute: typeof AuthenticatedSellSellIndexRouteImport
+      parentRoute: typeof AuthenticatedSellRouteRoute
+    }
+    '/_authenticated/sell/sell/create': {
+      id: '/_authenticated/sell/sell/create'
+      path: '/sell/create'
+      fullPath: '/sell/sell/create'
+      preLoaderRoute: typeof AuthenticatedSellSellCreateRouteImport
+      parentRoute: typeof AuthenticatedSellRouteRoute
+    }
   }
 }
 
@@ -735,6 +815,8 @@ interface AuthenticatedSellRouteRouteChildren {
   AuthenticatedSellCreateRoute: typeof AuthenticatedSellCreateRoute
   AuthenticatedSellIndexRoute: typeof AuthenticatedSellIndexRoute
   AuthenticatedSellEditIdRoute: typeof AuthenticatedSellEditIdRoute
+  AuthenticatedSellSellCreateRoute: typeof AuthenticatedSellSellCreateRoute
+  AuthenticatedSellSellIndexRoute: typeof AuthenticatedSellSellIndexRoute
 }
 
 const AuthenticatedSellRouteRouteChildren: AuthenticatedSellRouteRouteChildren =
@@ -742,6 +824,8 @@ const AuthenticatedSellRouteRouteChildren: AuthenticatedSellRouteRouteChildren =
     AuthenticatedSellCreateRoute: AuthenticatedSellCreateRoute,
     AuthenticatedSellIndexRoute: AuthenticatedSellIndexRoute,
     AuthenticatedSellEditIdRoute: AuthenticatedSellEditIdRoute,
+    AuthenticatedSellSellCreateRoute: AuthenticatedSellSellCreateRoute,
+    AuthenticatedSellSellIndexRoute: AuthenticatedSellSellIndexRoute,
   }
 
 const AuthenticatedSellRouteRouteWithChildren =
@@ -798,11 +882,13 @@ const AuthenticatedRouteRouteWithChildren =
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
+  ArbeitUndVersicherungRoute: ArbeitUndVersicherungRoute,
   AuthRoute: AuthRoute,
   DatenschutzRoute: DatenschutzRoute,
   EinverstaendniserklaerungRoute: EinverstaendniserklaerungRoute,
   ElternInfoRoute: ElternInfoRoute,
   FreiburgRoute: FreiburgRoute,
+  NutzungsbedingungenRoute: NutzungsbedingungenRoute,
   VermittlerRoute: VermittlerRoute,
   AuftragFreigabeTokenRoute: AuftragFreigabeTokenRoute,
   ElternEinladungTokenRoute: ElternEinladungTokenRoute,
@@ -812,3 +898,13 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
+
+import type { getRouter } from './router.tsx'
+import type { startInstance } from './start.ts'
+declare module '@tanstack/react-start' {
+  interface Register {
+    ssr: true
+    router: Awaited<ReturnType<typeof getRouter>>
+    config: Awaited<ReturnType<typeof startInstance.getOptions>>
+  }
+}

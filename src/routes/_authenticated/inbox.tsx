@@ -1,5 +1,5 @@
 import { createFileRoute, redirect, Link } from "@tanstack/react-router";
-import { createServerFn } from "@tanstack/react-start";
+import { createServerFn, useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
@@ -7,6 +7,9 @@ import { DashboardShell } from "@/components/dashboard/dashboard-shell";
 import { useAppNavItems } from "@/lib/use-app-nav";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Bell, Calendar, MessageSquare, Tag, Banknote, Info, Check, Circle } from "lucide-react";
+import { toast } from "sonner";
+import { ContractNotice } from "@/components/contract-notice";
+import { respondToBooking } from "@/lib/service-listings.functions";
 import { cn } from "@/lib/utils";
 import { ADDRESS_AFTER_ACCEPTANCE_NOTE, fetchGigLocations, publicLocationLabel } from "@/lib/gig-location";
 
@@ -85,32 +88,6 @@ export const getInboxDataFn = createServerFn({ method: "GET" })
     return { bookingRequests, notifications: (notifications as Notification[]) || [] };
   });
 
-export const respondToBookingFn = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .validator(
-    z.object({
-      bookingId: z.string().uuid(),
-      action: z.enum(["accept", "decline"]),
-    }),
-  )
-  .handler(async ({ data, context }) => {
-    const { supabase, userId } = context;
-
-    if (data.action === "accept") {
-      await supabase
-        .from("gigs")
-        .update({ status: "assigned" })
-        .eq("id", data.bookingId)
-        .eq("assigned_helper_id", userId);
-    } else {
-      await supabase
-        .from("gigs")
-        .update({ status: "open", assigned_helper_id: null })
-        .eq("id", data.bookingId)
-        .eq("assigned_helper_id", userId);
-    }
-  });
-
 export const markNotificationReadFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator(z.object({ notificationId: z.string().uuid() }))
@@ -150,6 +127,15 @@ export const Route = createFileRoute("/_authenticated/inbox")({
 });
 
 function InboxPage() {
+  const respondFn = useServerFn(respondToBooking);
+  const respond = async (gigId: string, accept: boolean) => {
+    try {
+      await respondFn({ data: { gigId, accept } });
+      window.location.reload();
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+  };
   // Typ von Hand festgelegt: Die Seitenleiste ist in fast jeder Seite eingebunden und hängt so am gesamten Routenbaum.
   // Je nach Größe des Baums verliert Route.useLoaderData() dadurch ihren Typ (Zirkelbezug in der Typ-Auflösung).
   const loaderData = Route.useLoaderData() as { bookingRequests: BookingRequest[]; notifications: Notification[] };
@@ -361,14 +347,12 @@ function InboxPage() {
                     </div>
                   </div>
 
+                  <ContractNotice partner="customer" />
                   <div className="flex gap-3 pt-2">
                     <button
                       className="flex-1 py-2 px-4 rounded-lg bg-secondary text-secondary-foreground hover:bg-secondary/80 transition-colors font-medium border border-border/50 shadow-sm"
                       onClick={async () => {
-                        await respondToBookingFn({
-                          data: { bookingId: booking.id, action: "decline" },
-                        });
-                        window.location.reload();
+                        await respond(booking.id, false);
                       }}
                     >
                       Ablehnen
@@ -376,10 +360,7 @@ function InboxPage() {
                     <button
                       className="flex-1 py-2 px-4 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 transition-colors font-medium shadow-sm"
                       onClick={async () => {
-                        await respondToBookingFn({
-                          data: { bookingId: booking.id, action: "accept" },
-                        });
-                        window.location.reload();
+                        await respond(booking.id, true);
                       }}
                     >
                       Annehmen

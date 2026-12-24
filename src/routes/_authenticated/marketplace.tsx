@@ -16,6 +16,7 @@ import { DashboardShell } from "@/components/dashboard/dashboard-shell";
 import { useAppNavItems } from "@/lib/use-app-nav";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { ContractNotice } from "@/components/contract-notice";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -511,6 +512,7 @@ function MarketplacePage() {
                         </div>
                       ) : (
                         <div className="flex flex-wrap gap-2">
+                          <ContractNotice partner="customer" />
                           <Button
                             size="sm"
                             disabled={acceptCounterMutation.isPending}

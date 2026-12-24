@@ -19,7 +19,7 @@ describe("Heckenschnitt-Banner im Eltern-Konto", () => {
 
   it("Version der Auftrags-Freigabe wurde mit dem neuen Text erhöht", () => {
     expect(JOB_CONSENT_VERSION).not.toBe("auftrags-freigabe-2026-10-v1");
-    expect(JOB_CONSENT_VERSION).toBe("auftrags-freigabe-2026-11-v2");
+    expect(JOB_CONSENT_VERSION).toBe("auftrags-freigabe-2026-12-v3");
   });
 
   it("normaler Heckenschnitt ist für Jugendliche möglich (Freigabe der Eltern folgt)", () => {

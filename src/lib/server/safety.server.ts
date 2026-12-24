@@ -3,6 +3,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { emailTemplate, sendEmail } from "@/lib/server/email.server";
 import { notifyUserByEmail } from "@/lib/server/notifications.server";
 import { escapeHtml } from "@/lib/server/verification.server";
+import { OPERATOR } from "@/lib/operator";
 
 const KIND_LABEL: Record<string, string> = {
   review_hold: "vorübergehend gesperrt, solange eine Prüfung läuft",
@@ -27,13 +28,19 @@ async function guardianEmailsOf(childId: string): Promise<string[]> {
 
 /**
  * Verhängt eine Sperre. Die betroffene Person erhält eine verständliche Information; bei
- * Minderjährigenprofilen werden auch die Eltern informiert. Den internen Grund nennen wir nicht,
- * damit keine Untersuchung gefährdet wird.
+ * Minderjährigenprofilen werden auch die Eltern informiert. Die Mitteilung enthält Art der Sperre, Grund, verletzte Regel,
+ * Hinweis auf menschliche Entscheidung und Widerspruchsweg (Art. 17 DSA). Interne Notizen und die Identität der
+ * meldenden Person gehen nicht hinaus.
  */
 export async function applyRestriction(input: {
   userId: string;
   kind: string;
+  /** interne Notiz, wird nicht verschickt */
   reason?: string;
+  /** Grund, den die betroffene Person erfährt (Kategorie, ohne Hinweis auf die meldende Person) */
+  publicReason?: string;
+  /** true, wenn eine Meldung den Anstoß gab */
+  fromReport?: boolean;
   actorId: string;
 }) {
   const { error } = await supabaseAdmin.from("account_restrictions").insert({
@@ -46,6 +53,7 @@ export async function applyRestriction(input: {
   if (error) throw error;
 
   const label = KIND_LABEL[input.kind] ?? "eingeschränkt";
+  const why = input.publicReason?.trim() || "Verstoß gegen die Regeln zum Umgang miteinander und zum Jugendschutz.";
   await notifyUserByEmail({
     userId: input.userId,
     category: "gig_updates",
@@ -54,10 +62,17 @@ export async function applyRestriction(input: {
       heading: "Dein Konto wurde eingeschränkt",
       bodyLines: [
         `Dein Konto ist derzeit ${label}.`,
-        "Aus Sicherheitsgründen nennen wir hier keine Einzelheiten. Wenn du Fragen hast oder die Einschränkung für einen Irrtum hältst, melde dich bitte beim GreenMatch-Team.",
+        `Grund: ${escapeHtml(why)}`,
+        `Das verstößt gegen Abschnitt 7 unserer Nutzungsbedingungen. ${input.fromReport ? "Anlass war eine Meldung, die wir geprüft haben." : "Anlass war eine eigene Prüfung."} Entschieden hat ein Mensch aus unserem Team, kein automatisches System.`,
+        "Die Einschränkung gilt, bis wir sie aufheben, für die gesamte Plattform.",
+        `Du hältst das für falsch? Dann antworte innerhalb von 6 Monaten auf diese E-Mail oder schreib an ${OPERATOR.email}. Der Widerspruch ist kostenlos, und wir entscheiden neu. Du kannst dich auch an ein Gericht wenden.`,
       ],
     }),
-    inApp: { title: "Dein Konto wurde eingeschränkt", body: `Dein Konto ist derzeit ${label}.` },
+    inApp: {
+      title: "Dein Konto wurde eingeschränkt",
+      body: `Dein Konto ist derzeit ${label}. Grund: ${why} Du kannst innerhalb von 6 Monaten kostenlos widersprechen.`,
+      link: "/nutzungsbedingungen#widerspruch",
+    },
   });
 
   const { data: roles } = await supabaseAdmin.from("user_roles").select("role").eq("user_id", input.userId);

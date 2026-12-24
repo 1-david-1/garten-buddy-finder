@@ -307,7 +307,7 @@ function GettingStartedWidget({ gigsQuery, profileName }: { gigsQuery: GigsQuery
     {
       done: false,
       title: "Termin bestätigen und nach der Arbeit bewerten",
-      body: "Das Geld liegt bis zur erledigten Arbeit auf Treuhand – du gibst es nach der Arbeit frei. Der Dienst ist derzeit kostenlos.",
+      body: "Du bezahlst den Helfer nach der Arbeit direkt. GreenMatch nimmt kein Geld entgegen und kostet derzeit nichts.",
       to: "/my-gigs" as const,
       cta: "Meine Aufträge",
     },

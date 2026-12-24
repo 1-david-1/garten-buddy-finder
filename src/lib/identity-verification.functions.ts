@@ -1,6 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireAdminAuth } from "@/lib/admin-middleware";
+import { berlinDateKey } from "@/lib/berlin-time";
+import { idFactsProblem } from "@/lib/id-check";
 
 /**
  * Admin: Ausweisprüfung (Erwachsene, Profis, Auftraggeber).
@@ -11,17 +13,27 @@ import { requireAdminAuth } from "@/lib/admin-middleware";
 
 const BUCKET = "verification-docs";
 
-type StoredDocuments = { files?: Record<string, string>; deletedAt?: string };
+type StoredDocuments = {
+  files?: Record<string, string>;
+  deletedAt?: string;
+  consent?: { version: string; acceptedAt: string };
+  code?: string;
+};
 
 export interface IdentityVerificationItem {
   requestId: string;
   userId: string;
   displayName: string;
   city: string | null;
+  /** Geburtsdatum aus dem Profil, zum Abgleich (Auftraggeber geben keins an) */
+  birthdate: string | null;
+  /** Prüfcode, der auf dem Foto zu sehen sein muss (null bei älteren Anfragen) */
+  expectedCode: string | null;
   roles: string[];
   note: string | null;
   submittedAt: string;
-  document: { url: string | null; isPdf: boolean } | null;
+  /** Das Bild wird erst beim Öffnen geladen und jeder Zugriff protokolliert (openVerificationDocument) */
+  hasDocument: boolean;
 }
 
 export const listIdentityVerifications = createServerFn({ method: "GET" })
@@ -40,25 +52,107 @@ export const listIdentityVerifications = createServerFn({ method: "GET" })
     for (const r of requests ?? []) {
       const docs = (r.documents ?? {}) as StoredDocuments;
       const path = docs.files?.identity_id;
-      const [{ data: profile }, { data: roles }, signed] = await Promise.all([
+      const [{ data: profile }, { data: priv }, { data: roles }] = await Promise.all([
         supabaseAdmin.from("profiles").select("display_name, city").eq("id", r.user_id).maybeSingle(),
+        supabaseAdmin.from("profile_private").select("birthdate").eq("id", r.user_id).maybeSingle(),
         supabaseAdmin.from("user_roles").select("role").eq("user_id", r.user_id),
-        path ? supabaseAdmin.storage.from(BUCKET).createSignedUrl(path, 600) : Promise.resolve(null),
       ]);
       items.push({
         requestId: r.id,
         userId: r.user_id,
         displayName: profile?.display_name?.trim() || "—",
         city: profile?.city ?? null,
+        birthdate: priv?.birthdate ?? null,
+        expectedCode: docs.code ?? null,
         roles: (roles ?? []).map((x) => x.role),
         note: r.note,
         submittedAt: r.created_at,
-        document: path
-          ? { url: signed?.data?.signedUrl ?? null, isPdf: path.toLowerCase().endsWith(".pdf") }
-          : null,
+        hasDocument: !!path,
       });
     }
     return { items };
+  });
+
+/**
+ * Admin: eine Ausweiskopie oder Unterlage ansehen. Der Link gilt 60 Sekunden, und jeder Zugriff steht mit Person und
+ * Zeitpunkt im Protokoll. Ohne Protokolleintrag kein Bild.
+ */
+export const openVerificationDocument = createServerFn({ method: "POST" })
+  .middleware([requireAdminAuth])
+  .inputValidator((input: unknown) =>
+    z.object({ requestId: z.string().uuid(), key: z.string().regex(/^[a-z_]{3,30}$/) }).parse(input),
+  )
+  .handler(async ({ data, context }): Promise<{ url: string; isPdf: boolean }> => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { logAdminAction } = await import("@/lib/admin-audit");
+    const { data: request } = await supabaseAdmin
+      .from("verification_requests")
+      .select("id, user_id, status, documents")
+      .eq("id", data.requestId)
+      .maybeSingle();
+    const path = ((request?.documents ?? {}) as StoredDocuments).files?.[data.key];
+    if (!request || request.status !== "pending" || !path) throw new Error("not_found");
+    await logAdminAction(context.supabase, "id_document.viewed", "user", request.user_id, { document: data.key });
+    const { data: signed, error } = await supabaseAdmin.storage.from(BUCKET).createSignedUrl(path, 60);
+    if (error || !signed) throw error ?? new Error("not_found");
+    return { url: signed.signedUrl, isPdf: path.toLowerCase().endsWith(".pdf") };
+  });
+
+export interface LiveCheckCandidate {
+  userId: string;
+  displayName: string;
+  email: string | null;
+  /** "guardian" = Elternteil, "customer" = Auftraggeber */
+  role: "guardian" | "customer";
+}
+
+/** Admin: geprüfte Eltern und Auftraggeber, die sich noch nicht persönlich ausgewiesen haben. */
+export const listMissingLiveChecks = createServerFn({ method: "GET" })
+  .middleware([requireAdminAuth])
+  .handler(async (): Promise<{ items: LiveCheckCandidate[] }> => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    // Die Rolle kann sich nach der Prüfung ändern (ein Helfer wird Elternteil oder Auftraggeber), deshalb zählt die aktuelle.
+    const [{ data: links }, { data: customers }] = await Promise.all([
+      supabaseAdmin.from("guardian_links").select("guardian_user_id").eq("status", "active"),
+      supabaseAdmin.from("user_roles").select("user_id").eq("role", "customer"),
+    ]);
+    const guardianIds = new Set((links ?? []).map((l) => l.guardian_user_id));
+    const customerIds = new Set((customers ?? []).map((c) => c.user_id));
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { data: rows, error } = await (supabaseAdmin as any)
+      .from("verification_results")
+      .select("user_id")
+      .eq("status", "verified")
+      .is("live_checked_at", null)
+      .order("checked_at", { ascending: false });
+    if (error) throw error;
+    const open = ((rows ?? []) as { user_id: string }[])
+      .filter((r) => guardianIds.has(r.user_id) || customerIds.has(r.user_id))
+      // Eltern zuerst: Ohne sie kann kein Jugendlicher freigegeben werden.
+      .sort((a, b) => Number(guardianIds.has(b.user_id)) - Number(guardianIds.has(a.user_id)))
+      .slice(0, 50);
+    const items = await Promise.all(
+      open.map(async (r) => {
+        const [{ data: p }, { data: a }] = await Promise.all([
+          supabaseAdmin.from("profiles").select("display_name").eq("id", r.user_id).maybeSingle(),
+          supabaseAdmin.auth.admin.getUserById(r.user_id),
+        ]);
+        return { userId: r.user_id, displayName: p?.display_name ?? "—", email: a?.user?.email ?? null, role: guardianIds.has(r.user_id) ? ("guardian" as const) : ("customer" as const) };
+      }),
+    );
+    return { items };
+  });
+
+/** Admin: persönlichen Abgleich bestätigen (Videogespräch oder vor Ort). */
+export const confirmLiveCheck = createServerFn({ method: "POST" })
+  .middleware([requireAdminAuth])
+  .inputValidator((input: unknown) => z.object({ userId: z.string().uuid(), how: z.enum(["video", "in_person"]) }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { logAdminAction } = await import("@/lib/admin-audit");
+    const { saveLiveCheck } = await import("@/lib/server/id-check.server");
+    await saveLiveCheck(data.userId);
+    await logAdminAction(context.supabase, "user.live_check", "user", data.userId, { how: data.how });
+    return { ok: true as const };
   });
 
 export const decideIdentityVerification = createServerFn({ method: "POST" })
@@ -71,6 +165,17 @@ export const decideIdentityVerification = createServerFn({ method: "POST" })
         reason: z.string().trim().max(300).optional(),
         /** Prüfer bestätigt: keine Ausweisnummer/MRZ/Anschrift sichtbar (Pflicht bei Freigabe) */
         redactionChecked: z.boolean().optional(),
+        /** Prüfer bestätigt: Name stimmt, volljährig, Ausweis gültig, Prüfcode sichtbar (Pflicht bei Freigabe) */
+        identityChecked: z.boolean().optional(),
+        /** Vom Ausweis abgetippt; der Server rechnet damit Alter, Gültigkeit und Übereinstimmung nach */
+        facts: z
+          .object({
+            name: z.string().trim().min(3).max(120),
+            birthdate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+            expires: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+          })
+          .optional(),
+        allowDuplicate: z.boolean().optional(),
         /** Ausweisnummer, MRZ o. ä. sichtbar -> Ablehnung mit Standardgrund, Kopie wird gelöscht */
         unredacted: z.boolean().optional(),
       })
@@ -89,18 +194,36 @@ export const decideIdentityVerification = createServerFn({ method: "POST" })
       .maybeSingle();
     if (!request || request.status !== "pending") throw new Error("not_pending");
     if (data.decision === "approve" && !data.redactionChecked) throw new Error("redaction_not_checked");
+    if (data.decision === "approve" && !data.identityChecked) throw new Error("identity_not_checked");
     if (data.decision === "reject" && data.unredacted) {
       data.reason =
-        "Auf der Kopie sind nicht benötigte Angaben sichtbar (z. B. Ausweisnummer, Seriennummer, maschinenlesbare Zone oder Anschrift). Bitte schwärze sie dauerhaft und lade die Kopie erneut hoch.";
+        "Auf der Kopie sind nicht benötigte Angaben sichtbar (z. B. Ausweisnummer, Seriennummer, CAN, Lichtbild oder Unterschrift). Bitte schwärze sie dauerhaft und lade die Kopie erneut hoch.";
     }
     if (data.decision === "reject" && !data.reason) throw new Error("reason_required");
 
     const nowIso = new Date().toISOString();
     if (data.decision === "approve") {
+      if (!data.facts) throw new Error("facts_missing");
+      const { assertUniqueIdentity, saveFingerprint } = await import("@/lib/server/id-check.server");
+      const [{ data: profile }, { data: priv }] = await Promise.all([
+        supabaseAdmin.from("profiles").select("display_name").eq("id", request.user_id).maybeSingle(),
+        supabaseAdmin.from("profile_private").select("birthdate").eq("id", request.user_id).maybeSingle(),
+      ]);
+      const problem = idFactsProblem(
+        data.facts,
+        { name: profile?.display_name ?? "", birthdate: priv?.birthdate ?? null },
+        "adult",
+        berlinDateKey(new Date()),
+      );
+      if (problem) throw new Error(`id_mismatch: ${problem}`);
+      await saveFingerprint(
+        request.user_id,
+        await assertUniqueIdentity(request.user_id, data.facts, data.allowDuplicate === true),
+      );
       // Prüfergebnis, Prüfdatum und Prüfverfahren - mehr bleibt nicht gespeichert.
       const { error } = await supabaseAdmin
         .from("profiles")
-        .update({ verified_at: nowIso, verification_method: "admin_review" })
+        .update({ verified_at: nowIso, verification_method: "admin_review", reverification_required_at: null })
         .eq("id", request.user_id);
       if (error) throw error;
     }
@@ -126,7 +249,8 @@ export const decideIdentityVerification = createServerFn({ method: "POST" })
         .limit(1)
         .maybeSingle(),
     ]);
-    const checkedRole = guardianRow ? "guardian" : ((roleRows ?? [])[0]?.role ?? null);
+    const roles = (roleRows ?? []).map((r) => r.role);
+    const checkedRole = guardianRow ? "guardian" : roles.includes("customer") ? "customer" : (roles[0] ?? null);
     await supabaseAdmin.from("verification_results").upsert(
       {
         user_id: request.user_id,
@@ -148,7 +272,7 @@ export const decideIdentityVerification = createServerFn({ method: "POST" })
       if (!removeError) {
         await supabaseAdmin
           .from("verification_requests")
-          .update({ documents: { deletedAt: nowIso } })
+          .update({ documents: { deletedAt: nowIso, ...(docs.consent ? { consent: docs.consent } : {}) } })
           .eq("id", request.id);
       }
     }
@@ -170,6 +294,13 @@ export const decideIdentityVerification = createServerFn({ method: "POST" })
         bodyLines: approved
           ? [
               "Wir haben deine Identitäts- und Altersdaten anhand deines Ausweises geprüft. Die hochgeladene Kopie wurde gelöscht; gespeichert bleiben nur Ergebnis, Prüfdatum und Prüfverfahren.",
+              ...(checkedRole === "guardian" || checkedRole === "customer"
+                ? [
+                    checkedRole === "guardian"
+                      ? "Ein Schritt fehlt noch, bevor dein Kind Aufträge annehmen kann: Zeig uns deinen Ausweis einmal kurz per Videogespräch oder vor Ort. Wir melden uns bei dir mit einem Termin."
+                      : "Möchtest du Jugendliche beauftragen? Dann zeig uns deinen Ausweis einmal kurz per Videogespräch oder vor Ort. Schreib uns dafür eine E-Mail.",
+                  ]
+                : []),
               "Wichtig: Die Ausweisprüfung bedeutet nicht, dass eine Person vollständig auf ihre Zuverlässigkeit oder persönliche Eignung geprüft wurde.",
             ]
           : [

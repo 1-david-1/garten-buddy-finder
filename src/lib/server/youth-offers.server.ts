@@ -9,7 +9,8 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { emailTemplate, escapeHtml, getSiteUrl, sendEmail } from "@/lib/server/email.server";
 import { activityConditionsText } from "@/lib/consent-texts";
-import { mentionsDangerousEquipment, requiresParentAcknowledgement, YOUTH_BLOCKED_SERVICE_TYPES } from "@/lib/hedge-rules";
+import { ageOn, requiresParentAcknowledgement, youthActivityProblem } from "@/lib/hedge-rules";
+import { berlinDateKey } from "@/lib/berlin-time";
 import { bidCoverageReason, COVERAGE_TEXT, type BidCoverageReason, type FirstApproval } from "@/lib/approval-coverage";
 import { findStandingApproval, rememberDecision, type RememberChoice } from "@/lib/server/standing-approvals.server";
 import { notifyUserByEmail } from "@/lib/server/notifications.server";
@@ -203,14 +204,8 @@ export async function ensureListingApproval(userId: string, listingId: string): 
   const l = listing as unknown as ListingRowLite;
 
   // Jugendschutz: nicht vermittelbare Tätigkeiten und gefährlicher Heckenschnitt gehen gar nicht erst an die Eltern.
-  if ((YOUTH_BLOCKED_SERVICE_TYPES as readonly string[]).includes(l.service_type)) {
-    throw new OfferApprovalRequired("Diese Tätigkeit wird Jugendlichen nicht vermittelt und kann nicht angeboten werden.");
-  }
-  if (requiresParentAcknowledgement(l.service_type) && mentionsDangerousEquipment(l.title, l.description)) {
-    throw new OfferApprovalRequired(
-      "Diese Tätigkeit ist für Jugendliche nur ohne sehr gefährliche Geräte (z. B. Motor-/Kettensäge, Benzin- oder Stangenheckenschere, Bagger) und ohne Leiter oder Gerüst möglich. Bitte ändere Titel und Beschreibung entsprechend.",
-    );
-  }
+  const problem = youthActivityProblem(l.service_type, await childAge(userId), l.title, l.description);
+  if (problem) throw new OfferApprovalRequired(problem);
 
   const { data: existing } = await supabaseAdmin
     .from("youth_offer_approvals")
@@ -281,15 +276,15 @@ export async function ensureListingApproval(userId: string, listingId: string): 
 // ---------------------------------------------------------------------------
 
 /** Auftrag ist für das Gebot eines Jugendlichen nicht zulässig (nie vermittelte Tätigkeit oder gefährliches Gerät). */
-function assertBidAllowed(job: { serviceType: string; title: string; description: string | null }) {
-  if ((YOUTH_BLOCKED_SERVICE_TYPES as readonly string[]).includes(job.serviceType)) {
-    throw new OfferApprovalRequired("Diese Tätigkeit wird Jugendlichen nicht vermittelt.");
-  }
-  if (requiresParentAcknowledgement(job.serviceType) && mentionsDangerousEquipment(job.title, job.description)) {
-    throw new OfferApprovalRequired(
-      "Dieser Auftrag ist für Jugendliche nicht geeignet (sehr gefährliches Gerät oder große Höhe).",
-    );
-  }
+async function assertBidAllowed(userId: string, job: { serviceType: string; title: string; description: string | null }) {
+  const problem = youthActivityProblem(job.serviceType, await childAge(userId), job.title, job.description);
+  if (problem) throw new OfferApprovalRequired(problem);
+}
+
+/** Alter heute (deutsche Ortszeit). Am Einsatztag prüft die Datenbank noch einmal mit dem echten Termin. */
+async function childAge(userId: string): Promise<number | null> {
+  const { data } = await supabaseAdmin.from("profile_private").select("birthdate").eq("id", userId).maybeSingle();
+  return ageOn(data?.birthdate, berlinDateKey(new Date()));
 }
 
 /** Das zuletzt von den Eltern freigegebene Gebot des Kindes für diesen Auftrag = der Stand, den sie gesehen haben. */
@@ -353,7 +348,7 @@ export async function tryAutoApproveBid(
   const job = await loadJobDetails(input.gigId);
   if (!job || !["open", "negotiating"].includes(job.gigStatus)) return null;
   try {
-    assertBidAllowed(job);
+    await assertBidAllowed(userId, job);
   } catch {
     return null; // requestBidApproval meldet den passenden Grund
   }
@@ -442,7 +437,7 @@ export async function requestBidApproval(
     throw new OfferApprovalRequired("Auf diesen Auftrag kann nicht mehr geboten werden.");
   }
 
-  assertBidAllowed(job);
+  await assertBidAllowed(userId, job);
 
   const { data: dup } = await supabaseAdmin
     .from("youth_offer_approvals")

@@ -1,11 +1,16 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { YOUTH_ID_CONSENT_VERSION } from "@/lib/consent-texts";
+import { berlinDateKey } from "@/lib/berlin-time";
+import { idFactsProblem } from "@/lib/id-check";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requireAdminAuth } from "@/lib/admin-middleware";
 
 /**
  * Verifizierung Jugendlicher (13-17) über Unterlagen:
- * Einverständniserklärung der Eltern + Ausweise (Eltern und Kind, je Vorder-/Rückseite).
+ * Einverständniserklärung der Eltern + eigener Ausweis des Kindes (nur Vorderseite, geschwärzt).
+ * Der Elternteil weist sich im eigenen Eltern-Konto aus: Eine Ausweiskopie darf nur die Person selbst weitergeben
+ * (§ 20 Abs. 2 PAuswG), deshalb nimmt der Server vom Kind keinen Eltern-Ausweis mehr an.
  * Das Team prüft und verifiziert; erst dann gelten die Sperren für Jugendliche als aufgehoben.
  * Zusätzlich ist ein verknüpftes Eltern-Konto Pflicht (siehe guardian.functions.ts): ohne aktive
  * Verknüpfung kann nicht freigegeben werden.
@@ -21,7 +26,11 @@ export const YOUTH_DOC_KEYS = [
 ] as const;
 export type YouthDocKey = (typeof YOUTH_DOC_KEYS)[number];
 
-/** Ausweis des Elternteils: wird nicht vom Kind verlangt, wenn er im Eltern-Konto schon eingereicht/geprüft ist. */
+/** Das reicht das Kind ein. Die übrigen Schlüssel gibt es nur noch für Anfragen, die vor dem 24.12.2026 eingereicht wurden. */
+export const YOUTH_SUBMIT_KEYS = ["consent", "child_id_front"] as const satisfies readonly YouthDocKey[];
+export type YouthSubmitKey = (typeof YOUTH_SUBMIT_KEYS)[number];
+
+/** Ausweis des Elternteils in alten Anfragen. */
 export const PARENT_ID_KEYS: readonly YouthDocKey[] = ["parent_id_front", "parent_id_back"];
 
 /**
@@ -39,6 +48,10 @@ type StoredDocuments = {
   guardianEmail?: string;
   guardianAccount?: { name: string | null; email: string | null } | null;
   submissionId?: string;
+  /** Einwilligung in die Ausweisprüfung (Textversion + Zeitpunkt), bleibt als Nachweis erhalten */
+  consent?: { version: string; acceptedAt: string };
+  /** Prüfcode, der neben dem Ausweis zu sehen sein muss */
+  code?: string;
   files?: Partial<Record<YouthDocKey, string>>;
   /** Ausweis des Elternteils kam aus dem Eltern-Konto (nicht nochmal vom Kind hochgeladen) */
   parentIdFromGuardianAccount?: boolean;
@@ -81,6 +94,7 @@ export const submitYouthVerification = createServerFn({ method: "POST" })
       .object({
         submissionId: z.string().uuid(),
         guardianName: z.string().trim().min(2).max(100),
+        consentVersion: z.literal(YOUTH_ID_CONSENT_VERSION),
       })
       .parse(input),
   )
@@ -96,7 +110,7 @@ export const submitYouthVerification = createServerFn({ method: "POST" })
       supabase.from("user_roles").select("role").eq("user_id", userId),
       supabase
         .from("profiles")
-        .select("verified_at, display_name")
+        .select("verified_at, reverification_required_at, display_name")
         .eq("id", userId)
         .maybeSingle(),
       supabaseAdmin
@@ -114,7 +128,9 @@ export const submitYouthVerification = createServerFn({ method: "POST" })
         .maybeSingle(),
     ]);
     if (!(roles ?? []).some((r) => r.role === "helper_youth")) throw new Error("not_youth");
-    if (profile?.verified_at) throw new Error("already_verified");
+    if (profile?.verified_at && !profile.reverification_required_at) throw new Error("already_verified");
+    const { assertAttemptsLeft, redeemIdCode } = await import("@/lib/server/id-check.server");
+    await assertAttemptsLeft(userId, "youth_documents");
 
     const { data: pending } = await supabaseAdmin
       .from("verification_requests")
@@ -132,16 +148,16 @@ export const submitYouthVerification = createServerFn({ method: "POST" })
     if (listError) throw listError;
 
     const files: Partial<Record<YouthDocKey, string>> = {};
-    for (const key of YOUTH_DOC_KEYS) {
+    for (const key of YOUTH_SUBMIT_KEYS) {
       // Nur Bild-Dateien akzeptieren (zusätzlich zur MIME-Beschränkung des Buckets).
       const match = (listed ?? []).find((f) => new RegExp(`^${key}\\.(jpg|jpeg|png|webp)$`).test(f.name));
       if (match) files[key] = `${folder}/${match.name}`;
     }
-    // Ausweis des Elternteils schon im Eltern-Konto? Dann nicht nochmal vom Kind verlangen.
-    const parentIdCovered =
-      (await guardianIdentityState(supabaseAdmin, guardianLink?.guardian_user_id)) !== "none";
-    const required = YOUTH_DOC_KEYS.filter((k) => !(parentIdCovered && PARENT_ID_KEYS.includes(k)));
-    const missing = required.filter((k) => !files[k]);
+    // Der Elternteil muss sich vorher im eigenen Konto ausgewiesen haben (eingereicht oder geprüft).
+    if ((await guardianIdentityState(supabaseAdmin, guardianLink?.guardian_user_id)) === "none") {
+      throw new Error("guardian_id_missing");
+    }
+    const missing = YOUTH_SUBMIT_KEYS.filter((k) => !files[k]);
     if (missing.length > 0) throw new Error(`missing_documents:${missing.join(",")}`);
 
     const guardianEmail = privateProfile?.guardian_email ?? guardianLink?.invited_email ?? null;
@@ -169,7 +185,9 @@ export const submitYouthVerification = createServerFn({ method: "POST" })
       guardianAccount,
       submissionId: data.submissionId,
       files,
-      parentIdFromGuardianAccount: parentIdCovered && !files.parent_id_front && !files.parent_id_back,
+      parentIdFromGuardianAccount: true,
+      consent: { version: data.consentVersion, acceptedAt: new Date().toISOString() },
+      code: await redeemIdCode(userId),
     };
     const { error } = await supabaseAdmin.from("verification_requests").insert({
       user_id: userId,
@@ -231,8 +249,12 @@ export interface YouthVerificationItem {
   /** Verknüpftes Eltern-Konto (Name und Login-E-Mail) - zum Abgleich mit den Ausweisen */
   guardianAccount: { name: string; email: string | null } | null;
   submittedAt: string;
-  documents: { key: YouthDocKey; url: string | null; isPdf: boolean }[];
+  documents: { key: YouthDocKey; available: boolean; isPdf: boolean }[];
   /** Ausweis des Elternteils liegt im Eltern-Konto (nicht hier): "pending" = dort in Prüfung, "verified" = geprüft */
+  /** Elternteil hat sich persönlich ausgewiesen (Pflicht für die Freigabe) */
+  guardianLiveChecked: boolean;
+  /** Prüfcode, der auf dem Foto zu sehen sein muss (null bei älteren Anfragen) */
+  expectedCode: string | null;
   parentIdInGuardianAccount: "pending" | "verified" | null;
 }
 
@@ -249,6 +271,7 @@ export const listYouthVerifications = createServerFn({ method: "GET" })
       .order("created_at", { ascending: true });
     if (error) throw error;
 
+    const { hasLiveCheck } = await import("@/lib/server/id-check.server");
     const items: YouthVerificationItem[] = [];
     for (const r of requests ?? []) {
       const docs = (r.documents ?? {}) as StoredDocuments;
@@ -291,11 +314,6 @@ export const listYouthVerifications = createServerFn({ method: "GET" })
         parentIdInGuardianAccount = gState === "none" ? null : gState;
       }
 
-      const paths = YOUTH_DOC_KEYS.map((k) => docs.files?.[k]).filter((p): p is string => !!p);
-      const { data: signed } = await supabaseAdmin.storage
-        .from(YOUTH_DOC_BUCKET)
-        .createSignedUrls(paths, 600);
-      const urlByPath = new Map((signed ?? []).map((s) => [s.path, s.signedUrl]));
 
       items.push({
         requestId: r.id,
@@ -308,13 +326,15 @@ export const listYouthVerifications = createServerFn({ method: "GET" })
         guardianAccount,
         submittedAt: r.created_at,
         parentIdInGuardianAccount,
+        guardianLiveChecked: link?.guardian_user_id ? await hasLiveCheck(link.guardian_user_id) : false,
+        expectedCode: docs.code ?? null,
         documents: YOUTH_DOC_KEYS.filter(
-          (key) => hasParentIdHere || !PARENT_ID_KEYS.includes(key) || parentIdInGuardianAccount === null,
+          (key) => !!docs.files?.[key] || (YOUTH_SUBMIT_KEYS as readonly string[]).includes(key),
         ).map((key) => {
           const path = docs.files?.[key];
           return {
             key,
-            url: path ? (urlByPath.get(path) ?? null) : null,
+            available: !!path,
             isPdf: !!path && path.toLowerCase().endsWith(".pdf"),
           };
         }),
@@ -322,6 +342,12 @@ export const listYouthVerifications = createServerFn({ method: "GET" })
     }
     return { items };
   });
+
+const idFactsSchema = z.object({
+  name: z.string().trim().min(3).max(120),
+  birthdate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  expires: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+});
 
 export const decideYouthVerification = createServerFn({ method: "POST" })
   .middleware([requireAdminAuth])
@@ -331,6 +357,11 @@ export const decideYouthVerification = createServerFn({ method: "POST" })
         requestId: z.string().uuid(),
         decision: z.enum(["approve", "reject"]),
         reason: z.string().trim().max(300).optional(),
+        /** Pflicht bei Freigabe: Name, Geburtsdatum, Unterschrift und (falls verlangt) Prüfcode stimmen */
+        identityChecked: z.boolean().optional(),
+        /** Vom Ausweis abgetippt; der Server rechnet damit Alter, Gültigkeit und Übereinstimmung nach */
+        facts: idFactsSchema.optional(),
+        allowDuplicate: z.boolean().optional(),
       })
       .parse(input),
   )
@@ -348,16 +379,41 @@ export const decideYouthVerification = createServerFn({ method: "POST" })
     if (!request) throw new Error("not_found");
     if (request.status !== "pending") throw new Error("already_decided");
     if (data.decision === "reject" && !data.reason) throw new Error("reason_required");
+    if (data.decision === "approve" && !data.identityChecked) throw new Error("identity_not_checked");
 
+    let fingerprint: string | null = null;
     // Pflicht: Eltern-Zusatzkonto muss verknüpft sein, sonst keine Freigabe.
     if (data.decision === "approve") {
       const { data: link } = await supabaseAdmin
         .from("guardian_links")
-        .select("id")
+        .select("id, guardian_user_id")
         .eq("child_id", request.user_id)
         .eq("status", "active")
         .maybeSingle();
       if (!link) throw new Error("guardian_account_missing");
+      // Ohne geprüften Ausweis des Elternteils ist die Unterschrift nichts wert.
+      const files = ((request.documents ?? {}) as StoredDocuments).files ?? {};
+      const parentIdHere = PARENT_ID_KEYS.some((k) => !!files[k]);
+      if (!parentIdHere && (await guardianIdentityState(supabaseAdmin, link.guardian_user_id)) !== "verified") {
+        throw new Error("guardian_id_not_verified");
+      }
+      // Ein Kind kommt leicht an den Ausweis der Eltern. Nur der persönliche Abgleich zeigt, dass wirklich der
+      // Elternteil hinter dem Eltern-Konto steht.
+      const { assertUniqueIdentity, hasLiveCheck } = await import("@/lib/server/id-check.server");
+      if (!link.guardian_user_id || !(await hasLiveCheck(link.guardian_user_id))) throw new Error("guardian_live_check_missing");
+      if (!data.facts) throw new Error("facts_missing");
+      const [{ data: childProfile }, { data: childPrivate }] = await Promise.all([
+        supabaseAdmin.from("profiles").select("display_name").eq("id", request.user_id).maybeSingle(),
+        supabaseAdmin.from("profile_private").select("birthdate").eq("id", request.user_id).maybeSingle(),
+      ]);
+      const problem = idFactsProblem(
+        data.facts,
+        { name: childProfile?.display_name ?? "", birthdate: childPrivate?.birthdate ?? null },
+        "youth",
+        berlinDateKey(new Date()),
+      );
+      if (problem) throw new Error(`id_mismatch: ${problem}`);
+      fingerprint = await assertUniqueIdentity(request.user_id, data.facts, data.allowDuplicate === true);
     }
 
     const nowIso = new Date().toISOString();
@@ -367,9 +423,11 @@ export const decideYouthVerification = createServerFn({ method: "POST" })
     if (approved) {
       const { error } = await supabaseAdmin
         .from("profiles")
-        .update({ verified_at: nowIso, verification_method: "guardian_consent" })
+        .update({ verified_at: nowIso, verification_method: "guardian_consent", reverification_required_at: null })
         .eq("id", request.user_id);
       if (error) throw error;
+      const { saveFingerprint } = await import("@/lib/server/id-check.server");
+      await saveFingerprint(request.user_id, fingerprint);
     }
 
     // Datensparsam: nur Ergebnis, geprüfte Rolle, Altersstatus, Datum und Verfahren bleiben.
@@ -393,7 +451,7 @@ export const decideYouthVerification = createServerFn({ method: "POST" })
         const { error } = await supabaseAdmin.storage.from(YOUTH_DOC_BUCKET).remove(paths);
         if (error) throw error;
       }
-      remaining = { guardianName: docs.guardianName, deletedAt: nowIso };
+      remaining = { guardianName: docs.guardianName, consent: docs.consent, deletedAt: nowIso };
     }
 
     await supabaseAdmin

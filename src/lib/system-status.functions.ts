@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireAdminAuth } from "@/lib/admin-middleware";
+import { missingOperatorFields, OPERATOR } from "@/lib/operator";
 
 /**
  * Admin: Systemstatus. Zeigt, ob Server-Einstellungen und Datenbank-Migrationen vorhanden sind.
@@ -63,6 +64,33 @@ export const getSystemStatus = createServerFn({ method: "GET" })
       fix: mail.siteUrlConfigured ? undefined : "PUBLIC_SITE_URL auf die echte Adresse setzen, z. B. https://deine-domain.de",
     });
 
+    const missing = missingOperatorFields();
+    checks.push({
+      key: "operator",
+      label: "Betreiberangaben in Datenschutzerklärung und Nutzungsbedingungen",
+      ok: missing.length === 0,
+      detail: missing.length === 0 ? `Betreiber: ${OPERATOR.name}` : `Es fehlt: ${missing.join(", ")}.`,
+      fix: missing.length === 0 ? undefined : "In src/lib/operator.ts eintragen und neu deployen. Vorher nicht öffentlich starten.",
+    });
+
+    const { fingerprintConfigured } = await import("@/lib/server/id-check.server");
+    checks.push({
+      key: "id_fingerprint",
+      label: "Erkennung von Doppelkonten und gesperrten Personen",
+      ok: fingerprintConfigured(),
+      detail: fingerprintConfigured() ? "aktiv" : "ID_FINGERPRINT_SECRET fehlt – gesperrte Personen könnten sich neu anmelden.",
+      fix: fingerprintConfigured()
+        ? undefined
+        : "ID_FINGERPRINT_SECRET als Secret beim Hoster setzen (mindestens 32 zufällige Zeichen, z. B. mit: openssl rand -hex 32). Danach nie mehr ändern.",
+    });
+    checks.push({
+      key: "alert_webhook",
+      label: "Sofort-Alarm bei schweren Meldungen",
+      ok: Boolean(process.env.SECURITY_ALERT_WEBHOOK_URL),
+      detail: process.env.SECURITY_ALERT_WEBHOOK_URL ? "aktiv" : "SECURITY_ALERT_WEBHOOK_URL fehlt – schwere Meldungen siehst du nur, wenn du ins Dashboard schaust.",
+      fix: process.env.SECURITY_ALERT_WEBHOOK_URL ? undefined : "Webhook-Adresse aus Discord oder Slack als SECURITY_ALERT_WEBHOOK_URL hinterlegen. Wer von einer Gefahr weiß, muss schnell handeln.",
+    });
+
     // 3. Speicher für Ausweise/Unterlagen
     try {
       const { data, error } = await supabaseAdmin.storage.getBucket("verification-docs");
@@ -93,6 +121,9 @@ export const getSystemStatus = createServerFn({ method: "GET" })
       { table: "profiles", column: "reverification_required_at", migration: "20261009" },
       { table: "profiles", column: "suspended_at", migration: "20261008" },
       { table: "rate_limit_hits", column: "bucket", migration: "20261021 (Rate-Limits)" },
+      { table: "legal_evidence_archive", column: "delete_after", migration: "20261224000000_legal_protection.sql" },
+      { table: "identity_fingerprints", column: "blocked", migration: "20261224000100_liability_and_identity.sql" },
+      { table: "verification_results", column: "live_checked_at", migration: "20261224000100_liability_and_identity.sql" },
     ];
     for (const p of probes) {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any

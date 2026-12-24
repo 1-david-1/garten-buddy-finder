@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { ContractNotice } from "@/components/contract-notice";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -205,6 +206,7 @@ function GigsPage() {
                       {formatEuros(booking.budgetCents, intlLocale)}
                     </p>
                   </div>
+                  <ContractNotice partner="customer" />
                   <div className="flex gap-2">
                     <Button
                       size="sm"
@@ -335,6 +337,7 @@ function GigsPage() {
                           <>
                             {/* Annehmen gibt es nur bei einer offenen Anfrage - bei einem bestätigten Auftrag wäre der Knopf wirkungslos */}
                             {gig.status === "pending_helper" && (
+                            // Vermittlerhinweis steht in der Karte „Anfragen“ darüber und in der Auftragsbestätigung
                             <Button
                               size="sm"
                               variant="outline"

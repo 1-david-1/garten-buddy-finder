@@ -22,7 +22,7 @@ export function PublicPage({ title, children }: { title: string; children: React
       </header>
 
       <main className="mx-auto max-w-3xl space-y-5 px-4 py-12 leading-relaxed">
-        <h1 className="font-brand text-4xl leading-tight md:text-5xl">{title}</h1>
+        <h1 className="font-brand text-[2rem] leading-tight sm:text-4xl md:text-5xl">{title}</h1>
         {children}
       </main>
 

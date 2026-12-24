@@ -6,32 +6,34 @@
  */
 
 /** Einwilligung der Eltern zur Nutzung der Plattform durch das Kind */
-export const GUARDIAN_CONSENT_VERSION = "eltern-einwilligung-2026-10-v1";
+export const GUARDIAN_CONSENT_VERSION = "eltern-einwilligung-2026-12-v2";
 export const GUARDIAN_CONSENT_TEXT =
-  "Ich bin gesetzliche Vertretung der minderjährigen Person und willige in die Nutzung von GreenMatch für leichte, geeignete und ungefährliche Gartenarbeiten ein. Ich weiß, dass ich jeden einzelnen Auftrag gesondert freigeben muss und dass eine allgemeine Zustimmung für künftige Aufträge nicht ausreicht. Ich kann die Einwilligung und einzelne Freigaben jederzeit widerrufen, soweit der Auftrag noch nicht begonnen hat.";
+  "Ich bin gesetzliche Vertretung der minderjährigen Person und willige in die Nutzung von GreenMatch für leichte, geeignete und ungefährliche Gartenarbeiten ein. Ich weiß, dass mein Kind jeden Auftrag erst annehmen kann, wenn ich ihn freigegeben habe. Im Eltern-Konto kann ich ausdrücklich festlegen, dass ich für einen bestimmten Auftrag oder Auftraggeber nicht erneut gefragt werde; über jeden Auftrag werde ich trotzdem informiert und kann das jederzeit ändern. Meine Zustimmung erlaubt nichts, was das Jugendarbeitsschutzgesetz verbietet. Ich kann die Einwilligung und einzelne Freigaben jederzeit widerrufen, soweit der Auftrag noch nicht begonnen hat.";
 
 /** Zustimmung zu einem einzelnen Auftrag (Eltern) */
-// v2 (2026-11): Info-Banner mit "Trotzdem erlauben" bei Tätigkeiten mit erhöhtem Risiko, Dauerfreigaben (ACTIVITY_BANNERS)
-export const JOB_CONSENT_VERSION = "auftrags-freigabe-2026-11-v2";
+// v3 (2026-12): Maschinen erst ab 16. v2 (2026-11): Info-Banner mit "Trotzdem erlauben" bei Tätigkeiten mit erhöhtem Risiko, Dauerfreigaben (ACTIVITY_BANNERS)
+export const JOB_CONSENT_VERSION = "auftrags-freigabe-2026-12-v3";
 
 /** Bestätigung des Auftraggebers vor JEDER Veröffentlichung eines Auftrags */
-export const GIG_SAFETY_VERSION = "auftrag-geeignet-2026-10-v1";
+export const GIG_SAFETY_VERSION = "auftrag-geeignet-2026-12-v2";
 export const GIG_SAFETY_TEXT =
-  "Ich bestätige, dass die angebotene Tätigkeit für die angegebene Altersgruppe geeignet, leicht und ungefährlich ist. Ich werde keine gefährlichen Maschinen, Chemikalien, Pflanzenschutzmittel, Arbeiten in großer Höhe, schweren Lasten oder sonstigen verbotenen Tätigkeiten verlangen.";
+  "Ich bestätige, dass die angebotene Tätigkeit für die angegebene Altersgruppe geeignet, leicht und ungefährlich ist. Ich werde keine gefährlichen Maschinen, Chemikalien, Pflanzenschutzmittel, Arbeiten in großer Höhe, schweren Lasten oder sonstigen verbotenen Tätigkeiten verlangen. Den Auftrag schließe ich direkt mit der helfenden Person, nicht mit GreenMatch. Ich bin selbst dafür verantwortlich, dass Garten und gestellte Geräte sicher sind, dass ich in die Arbeit einweise und dass ich eine Beschäftigung anmelde, falls das nötig ist (zum Beispiel per Haushaltsscheck bei der Minijob-Zentrale).";
 
 /** Auftraggeber: Kinderschutzregeln und verbotene Tätigkeiten (einmalig, je Version) */
-export const CUSTOMER_RULES_VERSION = "auftraggeber-regeln-2026-10-v1";
+export const CUSTOMER_RULES_VERSION = "auftraggeber-regeln-2026-12-v2";
 export const CUSTOMER_RULES_TEXT =
-  "Ich habe die Kinderschutzregeln gelesen und akzeptiere sie, auch die Liste der verbotenen Tätigkeiten: gefährliche Maschinen, Chemikalien, Pflanzenschutzmittel, schwere Lasten, große Höhe, Baustellen, Gewässer und sonstige erhebliche Risiken. Minderjährige dürfen nur ab dem vollendeten 13. Lebensjahr, höchstens zwei Stunden täglich, nur zwischen 08:00 und 18:00 Uhr und nicht während des Schulunterrichts beschäftigt werden.";
+  "Ich habe die Kinderschutzregeln gelesen und akzeptiere sie, auch die Liste der verbotenen Tätigkeiten: gefährliche Maschinen, Chemikalien, Pflanzenschutzmittel, schwere Lasten, große Höhe, Baustellen, Gewässer und sonstige erhebliche Risiken. Minderjährige dürfen nur ab dem vollendeten 13. Lebensjahr, höchstens zwei Stunden täglich, nur zwischen 08:00 und 18:00 Uhr, an höchstens fünf Tagen pro Woche, nicht vor oder während des Schulunterrichts und nicht an Sonn- und Feiertagen beschäftigt werden. Rasenmäher sowie Akku- und Elektrogeräte sind für unter 16-Jährige verboten. Ich beaufsichtige Minderjährige während der Arbeit oder bin jederzeit erreichbar.";
 
 /** Helfer: Sicherheitsinformationen */
-export const HELPER_SAFETY_VERSION = "helfer-sicherheit-2026-10-v1";
+export const HELPER_SAFETY_VERSION = "helfer-sicherheit-2026-12-v2";
 export const HELPER_SAFETY_POINTS = [
   "Bei akuter Gefahr rufst du sofort den Notruf 112.",
   "Du kannst jeden Auftrag jederzeit sofort abbrechen, wenn du dich unsicher fühlst. Das hat keine negativen Folgen für deine Bewertung.",
   "Tausche keine privaten Kontaktdaten (Telefonnummer, E-Mail, Messenger) aus – schreibe nur über die Plattform.",
   "Melde unangemessene Nachrichten, Druck, gefährliche oder verbotene Tätigkeiten sofort über die Plattform.",
   "Du darfst nicht mit gefährlichen Maschinen, Chemikalien, Pflanzenschutzmitteln, schweren Lasten oder in großer Höhe arbeiten.",
+  "Bist du unter 16, arbeitest du nur mit Handwerkzeug: kein Rasenmäher, keine Akku- oder Elektrogeräte.",
+  "Hast du dich verletzt oder ist etwas kaputtgegangen, brich ab, mach Fotos und sag es dem Auftraggeber sofort. Unter „Arbeit, Versicherung, Schaden“ steht, was dann zu tun ist.",
   "Sprich bei Unsicherheit mit deinen Eltern. Sie sehen alle Auftragsdaten in ihrem Eltern-Konto.",
 ] as const;
 
@@ -44,9 +46,23 @@ export const ID_REDACTION_CONFIRMATION =
  * Die Version wird bei der Einreichung in verification_requests.documents.consent gespeichert.
  * Bei Textänderung die Version erhöhen.
  */
-export const ID_CONSENT_VERSION = "ausweis-einwilligung-2026-10-v1";
+export const ID_CONSENT_VERSION = "ausweis-einwilligung-2026-12-v3";
 export const ID_CONSENT_TEXT =
-  "Ich willige ein, dass GreenMatch die von mir hochgeladene Ausweiskopie einmalig zur Prüfung meiner Identität und meines Alters verarbeitet. Die Kopie wird nach der Prüfung gelöscht, gespeichert bleiben nur Ergebnis, Prüfdatum und Prüfverfahren. Ich kann meine Einwilligung jederzeit mit Wirkung für die Zukunft widerrufen. Hinweise dazu stehen in der";
+  "Es ist mein eigener Ausweis. Ich stimme zu, dass davon eine als Kopie gekennzeichnete Aufnahme erstellt wird, und willige ein, dass GreenMatch sie einmalig zur Prüfung meiner Identität und meines Alters verarbeitet. Die Kopie wird nach der Prüfung gelöscht, spätestens 14 Tage nach dem Hochladen, gespeichert bleiben nur Ergebnis, Prüfdatum, Prüfverfahren und ein nicht lesbarer Fingerabdruck aus Name und Geburtsdatum, der Doppelkonten und gesperrte Personen erkennt. Ich kann meine Einwilligung jederzeit mit Wirkung für die Zukunft widerrufen. Eine andere Art der Prüfung kann ich per E-Mail erfragen. Hinweise dazu stehen in der";
+
+/** Einwilligung Jugendlicher in die Prüfung des eigenen Ausweises (die Eltern willigen in der Einverständniserklärung ein). */
+export const YOUTH_ID_CONSENT_VERSION = "ausweis-einwilligung-jugend-2026-12-v2";
+export const YOUTH_ID_CONSENT_TEXT =
+  "Es ist mein eigener Ausweis, und meine Eltern wissen, dass ich ihn hochlade. Ich stimme zu, dass davon eine als Kopie gekennzeichnete Aufnahme erstellt wird und GreenMatch sie einmalig nutzt, um Name und Alter zu prüfen. Die Kopie wird danach gelöscht, spätestens nach 14 Tagen. Es bleibt nur ein nicht lesbarer Fingerabdruck aus Name und Geburtsdatum, der Doppelkonten erkennt. Ich kann das jederzeit widerrufen. Mehr dazu steht in der";
+
+/**
+ * Zustimmung zu den Nutzungsbedingungen (alle Konten). Wird der Text unter /nutzungsbedingungen inhaltlich geändert,
+ * diese Version erhöhen: Dann fragt die App jede Person beim nächsten Login erneut.
+ */
+export const TERMS_VERSION = "nutzungsbedingungen-2026-12-v2";
+
+/** Vermittlerhinweis am Annahme-Knopf (src/components/contract-notice.tsx). Bei Textänderung erhöhen. */
+export const CONTRACT_NOTICE_VERSION = "vermittlerhinweis-2026-12-v1";
 
 /** Auswahltext, wenn die E-Mail der Eltern nicht eingegeben wird */
 export const NO_PARENT_EMAIL_OPTION =
@@ -55,9 +71,9 @@ export const NO_PARENT_EMAIL_OPTION =
 /** Erkennbare Risiken je Tätigkeit - für die Eltern-Mail und die Freigabeseite */
 export const ACTIVITY_RISK_NOTES: Record<string, string> = {
   rasenmähen:
-    "Rasenmäher sind Maschinen mit scharfen, schnell drehenden Teilen und grundsätzlich erst ab 15 Jahren vorgesehen. Für jüngere oder vollzeitschulpflichtige Jugendliche kann die Tätigkeit wegen der Unfallgefahr unzulässig sein. Bitte nur nach Absprache mit den Erziehungsberechtigten freigeben und genau prüfen, ob sie für das Alter geeignet ist.",
+    "Rasenmäher sind Maschinen mit scharfen, schnell drehenden Teilen. Wir vermitteln sie deshalb erst ab 16 Jahren. Bitte prüfen Sie, ob Ihr Kind mit dem Gerät vertraut ist und ob der Auftraggeber es einweist. Feste Schuhe und lange Hosen sind Pflicht.",
   heckenschnitt:
-    "Heckenschnitt ist für Jugendliche nur mit Ihrer Zustimmung möglich und nur, wenn die Hecke niedrig ist (ohne Leiter erreichbar, ca. bis 1,5 m) und kein sehr gefährliches Gerät genutzt wird. Nicht erlaubt sind Motor- oder Kettensägen, Benzin- oder Stangenheckenscheren und Häcksler. Handschere oder eine leichte Akku-/Elektro-Heckenschere sind möglich; Handschuhe und Schutzbrille werden empfohlen. Heckenscheren haben scharfe, schnell bewegte Schneiden und sind grundsätzlich erst ab 15 Jahren vorgesehen. Für jüngere oder vollzeitschulpflichtige Jugendliche kann die Tätigkeit wegen der Unfallgefahr unzulässig sein.",
+    "Heckenschnitt ist für Jugendliche nur mit Ihrer Zustimmung möglich und nur, wenn die Hecke niedrig ist (ohne Leiter erreichbar, ca. bis 1,5 m) und kein sehr gefährliches Gerät genutzt wird. Nicht erlaubt sind Motor- oder Kettensägen, Benzin- oder Stangenheckenscheren und Häcksler. Unter 16 Jahren ist nur die Handschere erlaubt, ab 16 auch eine leichte Akku- oder Elektro-Heckenschere. Handschuhe und Schutzbrille werden empfohlen.",
   gartendesign:
     "Gartenumgestaltung kann Graben, Heben und den Einsatz von Werkzeug umfassen. Für Jugendliche ist nur leichte Handarbeit möglich (planen, Beete anlegen, pflanzen, Mulch verteilen) - ohne schwere Lasten und ohne Maschinen wie Bagger, Rüttelplatte oder Motorhacke. Die Tätigkeit kann für jüngere Jugendliche unzulässig sein.",
   bewässerung:
@@ -70,7 +86,7 @@ export const ACTIVITY_RISK_NOTES: Record<string, string> = {
 };
 /** Bedingungen für Heckenschnitt durch Jugendliche - die Eltern bestätigen sie bei der Freigabe ausdrücklich */
 export const HEDGE_YOUTH_CONDITIONS =
-  "Die Hecke ist niedrig (ohne Leiter erreichbar, ca. bis 1,5 m), und es wird kein sehr gefährliches Gerät genutzt (keine Motor-/Kettensäge, keine Benzin- oder Stangenheckenschere, kein Häcksler). Handschere oder leichte Akku-/Elektro-Heckenschere sind in Ordnung.";
+  "Die Hecke ist niedrig (ohne Leiter erreichbar, ca. bis 1,5 m), und es wird kein sehr gefährliches Gerät genutzt (keine Motor-/Kettensäge, keine Benzin- oder Stangenheckenschere, kein Häcksler). Unter 16 Jahren wird nur die Handschere benutzt, ab 16 ist auch eine leichte Akku-/Elektro-Heckenschere in Ordnung.";
 
 /**
  * Kurzer Info-Banner im Eltern-Konto, wenn ein Jugendlicher Heckenschnitt machen möchte.
@@ -82,10 +98,10 @@ export const HEDGE_BANNER = {
   intro: "Heckenscheren haben scharfe, schnell bewegte Schneiden. Für Jugendliche gilt deshalb:",
   rules: [
     "Nur niedrige Hecken (ohne Leiter erreichbar, ca. bis 1,5 m)",
-    "Nur Handschere oder leichte Akku-/Elektro-Heckenschere",
+    "Unter 16 nur Handschere, ab 16 auch leichte Akku-/Elektro-Heckenschere",
     "Nie Motor-/Kettensäge, Benzin- oder Stangenheckenschere, Häcksler",
   ],
-  note: "Unter 15 Jahren kann Heckenschnitt unzulässig sein, Ihre Zustimmung ersetzt keine gesetzliche Vorgabe. Höhe und Gerät können wir vor Ort nicht prüfen – bitte klären Sie beides vorab mit dem Auftraggeber.",
+  note: "Ihre Zustimmung ersetzt keine gesetzliche Vorgabe. Höhe und Gerät können wir vor Ort nicht prüfen – bitte klären Sie beides vorab mit dem Auftraggeber.",
   confirm: "Mit „Trotzdem erlauben“ bestätigen Sie, dass diese Bedingungen für genau diesen Auftrag gelten.",
   needsCheckHint: "Setzen Sie zuerst oben den Haken zur Prüfung, dann ist „Trotzdem erlauben“ aktiv.",
   allowButton: "Trotzdem erlauben",
@@ -118,10 +134,10 @@ export const ACTIVITY_BANNERS: Record<"heckenschnitt" | "gartendesign" | "bewäs
     intro: "Umgestalten heißt oft graben, heben und Werkzeug benutzen. Für Jugendliche gilt deshalb:",
     rules: [
       "Nur leichte Handarbeit: planen, Beete anlegen, pflanzen, Mulch verteilen",
-      "Keine schweren Lasten (z. B. Steine oder Erdsäcke über ca. 10 kg)",
+      "Keine schweren Lasten (z. B. Steine oder Erdsäcke über 7,5 kg)",
       "Nie Bagger, Rüttelplatte, Motorhacke oder andere Maschinen",
     ],
-    note: "Unter 15 Jahren kann diese Tätigkeit unzulässig sein, Ihre Zustimmung ersetzt keine gesetzliche Vorgabe. Umfang und Geräte können wir vor Ort nicht prüfen – bitte klären Sie beides vorab mit dem Auftraggeber.",
+    note: "Ihre Zustimmung ersetzt keine gesetzliche Vorgabe. Umfang und Geräte können wir vor Ort nicht prüfen – bitte klären Sie beides vorab mit dem Auftraggeber.",
     ...SHARED_BANNER_TEXT,
   },
   bewässerung: {
@@ -132,7 +148,7 @@ export const ACTIVITY_BANNERS: Record<"heckenschnitt" | "gartendesign" | "bewäs
       "Keine Elektro- oder Druckanlagen, keine Pumpen am Stromnetz",
       "Nie Graben mit Maschinen (Bagger, Motorhacke)",
     ],
-    note: "Unter 15 Jahren kann diese Tätigkeit unzulässig sein, Ihre Zustimmung ersetzt keine gesetzliche Vorgabe. Umfang und Geräte können wir vor Ort nicht prüfen – bitte klären Sie beides vorab mit dem Auftraggeber.",
+    note: "Ihre Zustimmung ersetzt keine gesetzliche Vorgabe. Umfang und Geräte können wir vor Ort nicht prüfen – bitte klären Sie beides vorab mit dem Auftraggeber.",
     ...SHARED_BANNER_TEXT,
   },
 };

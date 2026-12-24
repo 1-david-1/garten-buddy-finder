@@ -55,8 +55,8 @@ export function SiteFooter() {
       title: locale === "de" ? "Vertrauen" : "Trust",
       links: [
         { label: t("lp.footer.verm"), href: "/vermittler" },
+        { label: t("lp.footer.work"), href: "/arbeit-und-versicherung" },
         { label: t("lp.footer.parents"), href: "/eltern-info" },
-        { label: t("lp.footer.privacy"), href: "/datenschutz" },
       ],
     },
     {
@@ -75,8 +75,8 @@ export function SiteFooter() {
       actions={[]}
       copyright={`© ${new Date().getFullYear()} GreenMatch`}
       legal={[
+        { label: t("lp.footer.terms"), href: "/nutzungsbedingungen" },
         { label: t("lp.footer.privacy"), href: "/datenschutz" },
-        { label: t("lp.footer.verm"), href: "/vermittler" },
       ]}
       socials={[]}
       backToTopLabel={locale === "de" ? "Nach oben" : "Back to top"}

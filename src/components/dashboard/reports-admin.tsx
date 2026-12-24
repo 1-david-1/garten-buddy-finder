@@ -74,6 +74,7 @@ function ReportCard({ item, onDone }: { item: AdminReportItem; onDone: () => voi
   const liftFn = useServerFn(liftRestriction);
   const reverifyFn = useServerFn(setReverificationRequired);
   const [note, setNote] = useState("");
+  const [publicReason, setPublicReason] = useState("");
   const [kind, setKind] = useState<string>(RESTRICTION_KINDS[1].value);
 
   const onError = () => toast.error("Das hat nicht geklappt.");
@@ -91,7 +92,12 @@ function ReportCard({ item, onDone }: { item: AdminReportItem; onDone: () => voi
   });
   const restrict = useMutation({
     mutationFn: () =>
-      restrictFn({ data: { userId: item.reportedUserId, kind, reason: note.trim() || undefined } }),
+      restrictFn({ data: { userId: item.reportedUserId, kind,
+          reason: note.trim() || undefined,
+          publicReason: publicReason.trim(),
+          fromReport: true,
+        },
+      }),
     onSuccess: () => {
       toast.success("Sperre verhängt. Die Person wurde informiert.");
       onDone();
@@ -185,6 +191,13 @@ function ReportCard({ item, onDone }: { item: AdminReportItem; onDone: () => voi
               placeholder="Interne Notiz (wird protokolliert; bei Sperren nicht an die Person weitergegeben)"
               className="min-h-16 text-sm"
             />
+            <Textarea
+              value={publicReason}
+              maxLength={400}
+              onChange={(e) => setPublicReason(e.target.value)}
+              placeholder="Begründung für die gesperrte Person: Was ist passiert, und wann? Nicht nennen, wer gemeldet hat. (Pflicht bei Sperren)"
+              className="min-h-16 text-sm"
+            />
             <div className="flex flex-wrap items-center gap-2">
               <select
                 value={kind}
@@ -197,7 +210,7 @@ function ReportCard({ item, onDone }: { item: AdminReportItem; onDone: () => voi
                   </option>
                 ))}
               </select>
-              <Button size="sm" variant="destructive" disabled={busy} onClick={() => restrict.mutate()}>
+              <Button size="sm" variant="destructive" disabled={busy || publicReason.trim().length < 10} onClick={() => restrict.mutate()}>
                 {restrict.isPending && <Loader2 className="mr-2 size-4 animate-spin" />}
                 Sperre verhängen
               </Button>

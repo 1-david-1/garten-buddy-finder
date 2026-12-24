@@ -78,13 +78,14 @@ function ConsentTemplatePage() {
             </li>
             <li>
               dabei die Regeln für Jugendliche einhält: höchstens 2 Stunden pro Tag, nur zwischen
-              08:00 und 18:00 Uhr, nicht während des Schulunterrichts, nur leichte, geeignete und
-              ungefährliche Tätigkeiten (keine schweren oder gefährlichen Maschinen);
+              08:00 und 18:00 Uhr, nicht vor oder während des Schulunterrichts, nicht an Sonn- und
+              Feiertagen, nur leichte, geeignete und ungefährliche Tätigkeiten, unter 16 Jahren nur mit
+              Handwerkzeug;
             </li>
             <li>
               Aufträge erst annehmen kann, nachdem ich den jeweiligen Auftrag in meinem
-              Eltern-Konto freigegeben habe. Mir ist bewusst, dass ich jeden Auftrag einzeln
-              freigeben muss. Die Anfrage enthält Ort, Zeit, Auftraggeber und Art der Tätigkeit.
+              Eltern-Konto freigegeben habe. Ich werde zu jedem Auftrag gefragt, außer ich lege dort
+              ausdrücklich etwas anderes fest. Die Anfrage enthält Ort, Zeit, Auftraggeber und Art der Tätigkeit.
             </li>
             <li>
               nur mit einem verknüpften Eltern-Konto aktiv sein kann. Ich lege dieses
@@ -93,10 +94,15 @@ function ConsentTemplatePage() {
             </li>
           </ol>
           <p>
-            Zur Prüfung dieser Erklärung reiche ich zusammen mit meinem Kind Kopien der Ausweise
-            (Vorder- und Rückseite) von mir und meinem Kind ein. Ich weiß, dass ich Zugangs- und
-            Seriennummer schwärzen darf, dass die Unterlagen nur zur Prüfung durch das
-            GreenMatch-Team verwendet und nach der Entscheidung gelöscht werden.
+            Ich weise mich in meinem eigenen Eltern-Konto aus. Ich willige ein, dass mein Kind eine
+            geschwärzte Kopie der Vorderseite des eigenen Ausweises einreicht und GreenMatch damit einmalig
+            Name und Alter prüft. Die Kopie wird danach gelöscht, spätestens nach 14 Tagen.
+          </p>
+          <p>
+            Ich habe die Nutzungsbedingungen und die Datenschutzerklärung gelesen und stimme der Nutzung
+            durch mein Kind auf dieser Grundlage zu. Mir ist bekannt, dass GreenMatch nicht Arbeitgeber ist
+            und keine Versicherung anbietet. Ich habe geklärt, ob unsere Privathaftpflicht bezahlte
+            Gartenhilfe abdeckt.
           </p>
           <p>
             Ich kann diese Einverständniserklärung jederzeit mit Wirkung für die Zukunft

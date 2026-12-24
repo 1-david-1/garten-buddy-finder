@@ -7,6 +7,7 @@
 // Server. Der Server läuft in UTC; mit den Date-Methoden des Rechners (getHours, getDay ...) wurden dort im Sommer
 // Termine um 09:00 Uhr fälschlich als "vor 08:00" abgelehnt und kurz nach Mitternacht galt noch der Vortag als heute.
 import { berlinDateKey, berlinParts, berlinWallTimeToDate } from "@/lib/berlin-time";
+import { youthRestDayProblem } from "@/lib/youth-calendar";
 
 export interface BusyInterval {
   /** ISO-Zeitstempel */
@@ -85,6 +86,10 @@ export function slotProblem(
   const hour = local.hour + local.minute / 60;
   const endHour = hour + minutes / 60;
   if (local.isoWeekday === 7) return "Sonntags sind keine Termine möglich.";
+  if (info.isYouth) {
+    const restDay = youthRestDayProblem(localDateKey(start));
+    if (restDay) return restDay;
+  }
   if (info.isYouth && (hour < 8 || endHour > 18)) {
     return "Jugendliche Helfer arbeiten nur zwischen 08:00 und 18:00 Uhr.";
   }

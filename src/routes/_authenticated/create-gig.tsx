@@ -607,7 +607,7 @@ function CreateGigPage() {
                 </li>
                 <li className="flex items-start gap-1.5">
                   <span className="text-primary mt-0.5">⏳</span>
-                  Bald: Geld auf Treuhand, Freigabe nach getaner Arbeit
+                  Geplant: Bezahlung über einen zugelassenen Zahlungsdienst
                 </li>
                 <li className="flex items-start gap-1.5">
                   <span className="text-primary mt-0.5">⏳</span>
