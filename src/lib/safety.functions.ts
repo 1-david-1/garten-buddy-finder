@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { rpcError } from "@/lib/rpc-errors";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requireAdminAuth } from "@/lib/admin-middleware";
 
@@ -63,7 +64,7 @@ const restrictionValues = RESTRICTION_KINDS.map((r) => r.value) as [string, ...s
 
 export const reportUser = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) =>
+  .validator((input: unknown) =>
     z
       .object({
         reportedUserId: z.string().uuid(),
@@ -96,12 +97,11 @@ export const reportUser = createServerFn({ method: "POST" })
         message_id: data.messageId ?? null,
         context_child_id: data.onBehalfOfChildId ?? null,
         reason: data.reason,
-        severity: severe ? "severe" : "normal",
         details: data.details || null,
       })
       .select("id")
       .single();
-    if (error || !report) throw error ?? new Error("report_failed");
+    if (error || !report) throw rpcError(error);
 
     // Die Meldung ist gespeichert. Protokoll und automatische Schutzmaßnahmen laufen danach; scheitern
     // sie (z. B. Server-Konfiguration), bekommt die meldende Person trotzdem eine Bestätigung - der
@@ -113,30 +113,42 @@ export const reportUser = createServerFn({ method: "POST" })
       .from("user_report_events")
       .insert({ report_id: report.id, actor_id: userId, action: "created", note: severe ? "schwere Meldung" : null });
 
-    // Schwere Meldung: beteiligte Jugendliche automatisch pausieren, Eltern informieren, eskalieren.
+    // Schwere Meldung: Team alarmieren. Automatisch pausiert wird nur, wenn beide Seiten wirklich miteinander zu tun
+    // hatten (das stellt die Datenbank fest: automatic_hold). Sonst könnte jeder per Knopfdruck Konten lahmlegen.
+    const { data: classified } = await supabaseAdmin
+      .from("user_reports")
+      .select("automatic_hold")
+      .eq("id", report.id)
+      .maybeSingle();
+    const hold = severe && classified?.automatic_hold === true;
     if (severe) {
       const { pauseChildrenAndNotifyGuardians } = await import("@/lib/server/guardian.server");
       // Pausiert werden: die gemeldete Person (falls minderjährig), die/der minderjährige Helfer/in des
       // gemeldeten Auftrags und das Kind, für das Eltern melden. Ein Kind, das selbst meldet, wird nicht
       // pauschal pausiert (sonst würde Melden bestraft) - stattdessen wird die gemeldete Person automatisch
       // für dieses Kind blockiert.
-      const candidates = new Set<string>([data.reportedUserId]);
+      const candidates = new Set<string>();
       if (data.onBehalfOfChildId) candidates.add(data.onBehalfOfChildId);
-      if (data.gigId) {
+      if (hold) candidates.add(data.reportedUserId);
+      if (hold && data.gigId) {
         const { data: gig } = await supabaseAdmin
           .from("gigs")
-          .select("assigned_helper_id")
+          .select("customer_id, assigned_helper_id")
           .eq("id", data.gigId)
           .maybeSingle();
-        if (gig?.assigned_helper_id) candidates.add(gig.assigned_helper_id);
+        const reporterSide = [userId, data.onBehalfOfChildId];
+        const involved = !!gig && (reporterSide.includes(gig.customer_id) || reporterSide.includes(gig.assigned_helper_id ?? undefined));
+        if (involved && gig.assigned_helper_id) candidates.add(gig.assigned_helper_id);
       }
       // Andere Jugendliche mit laufenden Aufträgen bei der gemeldeten Person: Ab jetzt wissen wir von der möglichen Gefahr.
-      const { data: otherGigs } = await supabaseAdmin
-        .from("gigs")
-        .select("assigned_helper_id")
-        .eq("customer_id", data.reportedUserId)
-        .in("status", ["pending_helper", "assigned", "in_progress"])
-        .not("assigned_helper_id", "is", null);
+      const { data: otherGigs } = hold
+        ? await supabaseAdmin
+            .from("gigs")
+            .select("assigned_helper_id")
+            .eq("customer_id", data.reportedUserId)
+            .in("status", ["pending_helper", "assigned", "in_progress"])
+            .not("assigned_helper_id", "is", null)
+        : { data: [] };
       for (const g of otherGigs ?? []) if (g.assigned_helper_id) candidates.add(g.assigned_helper_id);
       const { data: youthRoles } = await supabaseAdmin
         .from("user_roles")
@@ -189,7 +201,7 @@ export const reportUser = createServerFn({ method: "POST" })
 
 export const blockUser = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) =>
+  .validator((input: unknown) =>
     z
       .object({
         userId: z.string().uuid(),
@@ -288,7 +300,7 @@ export const listReports = createServerFn({ method: "GET" })
     const ids = new Set<string>();
     const gigIds = new Set<string>();
     for (const r of reports ?? []) {
-      ids.add(r.reporter_id);
+      if (r.reporter_id) ids.add(r.reporter_id);
       ids.add(r.reported_user_id);
       if (r.context_child_id) ids.add(r.context_child_id);
       if (r.gig_id) gigIds.add(r.gig_id);
@@ -339,7 +351,7 @@ export const listReports = createServerFn({ method: "GET" })
           .map((e) => ({ action: e.action, note: e.note, at: e.created_at })),
         reason: r.reason,
         details: r.details,
-        reporterName: byId.get(r.reporter_id)?.display_name ?? "—",
+        reporterName: r.reporter_id ? (byId.get(r.reporter_id)?.display_name ?? "—") : "Konto gelöscht",
         reportedUserId: r.reported_user_id,
         reportedName: byId.get(r.reported_user_id)?.display_name ?? "—",
         reportedSuspended: Boolean(byId.get(r.reported_user_id)?.suspended_at),
@@ -352,7 +364,7 @@ export const listReports = createServerFn({ method: "GET" })
 
 export const resolveReport = createServerFn({ method: "POST" })
   .middleware([requireAdminAuth])
-  .inputValidator((input: unknown) =>
+  .validator((input: unknown) =>
     z
       .object({
         reportId: z.string().uuid(),
@@ -420,7 +432,7 @@ export const resolveReport = createServerFn({ method: "POST" })
 /** Sperre verhängen (Team). */
 export const setRestriction = createServerFn({ method: "POST" })
   .middleware([requireAdminAuth])
-  .inputValidator((input: unknown) =>
+  .validator((input: unknown) =>
     z
       .object({
         userId: z.string().uuid(),
@@ -457,7 +469,7 @@ export const setRestriction = createServerFn({ method: "POST" })
 /** Sperre aufheben (Team). */
 export const liftRestriction = createServerFn({ method: "POST" })
   .middleware([requireAdminAuth])
-  .inputValidator((input: unknown) => z.object({ restrictionId: z.string().uuid() }).parse(input))
+  .validator((input: unknown) => z.object({ restrictionId: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { error } = await supabaseAdmin
@@ -481,20 +493,30 @@ export const liftRestriction = createServerFn({ method: "POST" })
 /** Erneute Prüfung verlangen oder aufheben (z. B. bei Zweifeln an Alters- oder Identitätsangaben). */
 export const setReverificationRequired = createServerFn({ method: "POST" })
   .middleware([requireAdminAuth])
-  .inputValidator((input: unknown) =>
+  .validator((input: unknown) =>
     z.object({ userId: z.string().uuid(), required: z.boolean() }).parse(input),
   )
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    // Aufheben heißt: zurück zum Stand vorher. Wer nie geprüft wurde, darf dadurch nicht als geprüft gelten.
+    const { data: profile, error: readError } = await supabaseAdmin
+      .from("profiles")
+      .select("verified_at")
+      .eq("id", data.userId)
+      .maybeSingle();
+    if (readError) throw readError;
     const { error } = await supabaseAdmin
       .from("profiles")
       .update({ reverification_required_at: data.required ? new Date().toISOString() : null })
       .eq("id", data.userId);
     if (error) throw error;
-    await supabaseAdmin
-      .from("verification_results")
-      .update({ status: data.required ? "reverification_required" : "verified" })
-      .eq("user_id", data.userId);
+    const results = supabaseAdmin.from("verification_results");
+    const { error: resultError } = data.required
+      ? await results.update({ status: "reverification_required" }).eq("user_id", data.userId).eq("status", "verified")
+      : profile?.verified_at
+        ? await results.update({ status: "verified" }).eq("user_id", data.userId).eq("status", "reverification_required")
+        : { error: null };
+    if (resultError) throw resultError;
     {
       const { error: auditError } = await context.supabase.rpc("log_admin_action", {
         _action: data.required ? "user.reverification_required" : "user.reverification_cleared",
@@ -516,7 +538,7 @@ export const setReverificationRequired = createServerFn({ method: "POST" })
  */
 export const abortGigForSafety = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) =>
+  .validator((input: unknown) =>
     z.object({ gigId: z.string().uuid(), note: z.string().trim().max(500).optional() }).parse(input),
   )
   .handler(async ({ data, context }) => {
@@ -534,16 +556,11 @@ export const abortGigForSafety = createServerFn({ method: "POST" })
       throw new Error("Dieser Auftrag kann nicht mehr abgebrochen werden.");
     }
 
-    const { error } = await supabase
-      .from("gigs")
-      .update({
-        status: "cancelled",
-        cancellation_reason: `Sicherheitsabbruch${data.note ? `: ${data.note}` : ""}`,
-        cancelled_by: userId,
-        cancelled_at: new Date().toISOString(),
-      })
-      .eq("id", data.gigId);
-    if (error) throw error;
+    const { error } = await supabase.rpc("cancel_gig", {
+      p_gig_id: data.gigId,
+      p_reason: `Sicherheitsabbruch${data.note ? `: ${data.note}` : ""}`,
+    });
+    if (error) throw rpcError(error);
 
     const { notifySafetyAbort } = await import("@/lib/server/safety.server");
     await notifySafetyAbort({ gig, actorId: userId });
@@ -552,7 +569,7 @@ export const abortGigForSafety = createServerFn({ method: "POST" })
 
 export const setUserSuspended = createServerFn({ method: "POST" })
   .middleware([requireAdminAuth])
-  .inputValidator((input: unknown) =>
+  .validator((input: unknown) =>
     z.object({ userId: z.string().uuid(), suspended: z.boolean() }).parse(input),
   )
   .handler(async ({ data, context }) => {

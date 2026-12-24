@@ -79,7 +79,7 @@ export const listIdentityVerifications = createServerFn({ method: "GET" })
  */
 export const openVerificationDocument = createServerFn({ method: "POST" })
   .middleware([requireAdminAuth])
-  .inputValidator((input: unknown) =>
+  .validator((input: unknown) =>
     z.object({ requestId: z.string().uuid(), key: z.string().regex(/^[a-z_]{3,30}$/) }).parse(input),
   )
   .handler(async ({ data, context }): Promise<{ url: string; isPdf: boolean }> => {
@@ -146,7 +146,7 @@ export const listMissingLiveChecks = createServerFn({ method: "GET" })
 /** Admin: persönlichen Abgleich bestätigen (Videogespräch oder vor Ort). */
 export const confirmLiveCheck = createServerFn({ method: "POST" })
   .middleware([requireAdminAuth])
-  .inputValidator((input: unknown) => z.object({ userId: z.string().uuid(), how: z.enum(["video", "in_person"]) }).parse(input))
+  .validator((input: unknown) => z.object({ userId: z.string().uuid(), how: z.enum(["video", "in_person"]) }).parse(input))
   .handler(async ({ data, context }) => {
     const { logAdminAction } = await import("@/lib/admin-audit");
     const { saveLiveCheck } = await import("@/lib/server/id-check.server");
@@ -157,7 +157,7 @@ export const confirmLiveCheck = createServerFn({ method: "POST" })
 
 export const decideIdentityVerification = createServerFn({ method: "POST" })
   .middleware([requireAdminAuth])
-  .inputValidator((input: unknown) =>
+  .validator((input: unknown) =>
     z
       .object({
         requestId: z.string().uuid(),

@@ -1,15 +1,14 @@
 import { CUSTOMER_RULES_VERSION, GIG_SAFETY_VERSION } from "@/lib/consent-texts";
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { rpcError } from "@/lib/rpc-errors";
 import { fetchProfilesByIds } from "@/lib/profile-lookup";
 import { attachGigLocations, fetchGigLocations, GIG_PUBLIC_COLUMNS } from "@/lib/gig-location";
 import {
-  assignHelperSchema,
   cancelGigSchema,
   directBookingSchema,
   gigIdSchema,
   gigInputSchema,
-  gigStatusSchema,
   parseInput,
   proposeDateSchema,
 } from "@/lib/validation";
@@ -53,7 +52,7 @@ export interface Gig {
  */
 export const createGig = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: unknown) => parseInput(gigInputSchema, data))
+  .validator((data: unknown) => parseInput(gigInputSchema, data))
   .handler(async ({ context, data }) => {
     const { enforceUserRateLimit } = await import("@/lib/server/rate-limit.server");
     const { GIG_LIMITS, checkGigPosting, describeGigIssues, duplicateKey } = await import("@/lib/gig-quality");
@@ -102,7 +101,7 @@ export const createGig = createServerFn({ method: "POST" })
     // Begrenzung gleichzeitig offener Aufträge und Schutz vor doppelten Einträgen
     const since = new Date(Date.now() - GIG_LIMITS.duplicateDays * 24 * 3600 * 1000).toISOString();
     const [{ count: openCount }, { data: recent }] = await Promise.all([
-      supabase.from("gigs").select("id", { count: "exact", head: true }).eq("customer_id", userId).eq("status", "open"),
+      supabase.from("gigs").select("id", { count: "exact", head: true }).eq("customer_id", userId).in("status", ["open", "negotiating"]),
       supabase
         .from("gigs")
         .select("id, title")
@@ -147,7 +146,7 @@ export const createGig = createServerFn({ method: "POST" })
       .select()
       .single();
 
-    if (error) throw new Error(error.message || "Der Auftrag konnte nicht veröffentlicht werden.");
+    if (error) throw rpcError(error);
 
     const { error: confirmError } = await supabase.from("gig_safety_confirmations").insert({
       gig_id: gig.id,
@@ -156,7 +155,8 @@ export const createGig = createServerFn({ method: "POST" })
     });
     if (confirmError) {
       // Ohne gespeicherte Bestätigung darf der Auftrag nicht stehen bleiben.
-      await supabase.from("gigs").delete().eq("id", gig.id);
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      await supabaseAdmin.from("gigs").delete().eq("id", gig.id);
       throw confirmError;
     }
     return { gig };
@@ -180,7 +180,7 @@ export interface DirectBookingInput {
  */
 export const createDirectBookingRequest = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: unknown) => parseInput(directBookingSchema, data))
+  .validator((data: unknown) => parseInput(directBookingSchema, data))
   .handler(async ({ context, data }) => {
     const { enforceUserRateLimit } = await import("@/lib/server/rate-limit.server");
     await enforceUserRateLimit(context.userId, "direct_booking", 20, 3600);
@@ -220,7 +220,8 @@ export const createDirectBookingRequest = createServerFn({ method: "POST" })
     const { checkBookingContent } = await import("@/lib/gig-quality");
     let bookingPlz: string | null = data.postalCode ?? splitAddress(data.address).postalCode;
     if (!bookingPlz) {
-      const { data: me } = await supabase.from("profiles").select("postal_code").eq("id", userId).maybeSingle();
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data: me } = await supabaseAdmin.from("profiles").select("postal_code").eq("id", userId).maybeSingle();
       bookingPlz = me?.postal_code ?? null;
     }
     const addressCheck = checkFreiburgAddress(data.address, bookingPlz);
@@ -248,7 +249,7 @@ export const createDirectBookingRequest = createServerFn({ method: "POST" })
       .select()
       .single();
 
-    if (error) throw new Error(error.message || "Die Buchungsanfrage konnte nicht gesendet werden.");
+    if (error) throw rpcError(error);
 
     // Zahlungsvorgang wie bei Geboten und Angebots-Buchungen (vorher fehlte er bei Direktbuchungen).
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -384,7 +385,7 @@ export const getAvailableGigs = createServerFn({ method: "GET" })
  */
 export const getGigDetails = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: unknown) => parseInput(gigIdSchema, data))
+  .validator((data: unknown) => parseInput(gigIdSchema, data))
   .handler(async ({ context, data }) => {
     const { supabase } = context;
 
@@ -415,48 +416,40 @@ export const getGigDetails = createServerFn({ method: "GET" })
   });
 
 /**
- * Aktualisiert den Status eines Gigs
- */
-export const updateGigStatus = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((data: unknown) => parseInput(gigStatusSchema, data))
-  .handler(async ({ context, data }) => {
-    const { supabase, userId } = context;
-
-    const { data: gig, error } = await supabase
-      .from("gigs")
-      .update({ status: data.status })
-      .eq("id", data.gigId)
-      .eq("customer_id", userId)
-      .select()
-      .single();
-
-    if (error) throw error;
-    return { gig };
-  });
-
-/**
  * Schlägt ein Datum für einen existierenden Auftrag vor (Kunde)
  */
 export const proposeGigDate = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: unknown) => parseInput(proposeDateSchema, data))
+  .validator((data: unknown) => parseInput(proposeDateSchema, data))
   .handler(async ({ context, data }) => {
-    const { supabase, userId } = context;
+    // Prüft Besitz, Zukunft und Status: Nach der Zusage lässt sich ein Termin nicht mehr einseitig verschieben.
+    const { data: gig, error } = await context.supabase.rpc("propose_gig_date", {
+      p_gig_id: data.gigId,
+      p_scheduled_at: data.scheduledAt,
+    });
+    if (error || !gig) throw rpcError(error);
 
-    if (new Date(data.scheduledAt).getTime() < Date.now()) {
-      throw new Error("Der Termin muss in der Zukunft liegen.");
+    if (gig.assigned_helper_id) {
+      const { notifyUserByEmail } = await import("@/lib/server/notifications.server");
+      const { emailTemplate, escapeHtml } = await import("@/lib/server/email.server");
+      const when = new Date(data.scheduledAt).toLocaleString("de-DE", {
+        dateStyle: "full",
+        timeStyle: "short",
+        timeZone: "Europe/Berlin",
+      });
+      await notifyUserByEmail({
+        userId: gig.assigned_helper_id,
+        category: "gig_updates",
+        subject: `Termin für „${gig.title}“`,
+        html: emailTemplate({
+          heading: "Der Kunde hat einen Termin vorgeschlagen",
+          bodyLines: [`„${escapeHtml(gig.title)}“: ${escapeHtml(when)}. Passt das nicht, melde dich bitte im Chat.`],
+          ctaLabel: "Auftrag ansehen",
+          ctaPath: "/gigs",
+        }),
+        inApp: { title: "Termin vorgeschlagen", body: `„${gig.title}“ – ${when}`, link: "/gigs" },
+      });
     }
-
-    const { data: gig, error } = await supabase
-      .from("gigs")
-      .update({ scheduled_at: data.scheduledAt })
-      .eq("id", data.gigId)
-      .eq("customer_id", userId)
-      .select()
-      .single();
-
-    if (error) throw error;
 
     // Neuer Termin: bei einem minderjährigen Helfer gehen die Eltern jetzt (erneut) um Freigabe an.
     const { requestJobApprovalIfNeeded } = await import("@/lib/server/verification.server");
@@ -464,54 +457,6 @@ export const proposeGigDate = createServerFn({ method: "POST" })
     return { gig, guardian };
   });
 
-/**
- * Weist einen Helper einem Gig zu
- */
-export const assignHelperToGig = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((data: unknown) => parseInput(assignHelperSchema, data))
-  .handler(async ({ context, data }) => {
-    const { enforceUserRateLimit } = await import("@/lib/server/rate-limit.server");
-    await enforceUserRateLimit(context.userId, "assign_helper", 30, 3600);
-    const { supabase, userId } = context;
-
-    const { data: gig, error } = await supabase
-      .from("gigs")
-      .update({
-        assigned_helper_id: data.helperId,
-        status: "pending_helper",
-      })
-      .eq("id", data.gigId)
-      .eq("customer_id", userId)
-      .select()
-      .single();
-
-    if (error) throw error;
-
-    const { notifyUserByEmail } = await import("@/lib/server/notifications.server");
-    const { emailTemplate, escapeHtml } = await import("@/lib/server/email.server");
-    await notifyUserByEmail({
-      userId: data.helperId,
-      category: "gig_updates",
-      subject: `Du wurdest für „${gig.title}“ eingeteilt`,
-      html: emailTemplate({
-        heading: "Neuer Auftrag zugewiesen",
-        bodyLines: [`Du wurdest dem Auftrag „${escapeHtml(gig.title)}“ zugewiesen.`],
-        ctaLabel: "Auftrag ansehen",
-        ctaPath: "/gigs",
-      }),
-      inApp: {
-        title: "Neuer Auftrag zugewiesen",
-        body: `Du wurdest dem Auftrag „${gig.title}“ zugewiesen.`,
-        link: "/gigs",
-      },
-    });
-
-    // Minderjähriger Helfer: Eltern (sobald Termin und Ort feststehen) um Freigabe bitten
-    const { requestJobApprovalIfNeeded } = await import("@/lib/server/verification.server");
-    const guardian = await requestJobApprovalIfNeeded(gig.id);
-    return { gig, guardian };
-  });
 /** Ergebnis von „Auftrag abschließen & Zahlung freigeben“ (siehe Migration 20261117000000_complete_gig_release.sql) */
 export type CompleteGigPayout = "released" | "already_released" | "disputed" | "none";
 
@@ -522,12 +467,12 @@ export type CompleteGigPayout = "released" | "already_released" | "disputed" | "
  */
 export const completeGig = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: unknown) => parseInput(gigIdSchema, data))
+  .validator((data: unknown) => parseInput(gigIdSchema, data))
   .handler(async ({ context, data }) => {
     const { supabase } = context;
 
     const { data: result, error } = await supabase.rpc("complete_gig_and_release", { p_gig_id: data.gigId });
-    if (error) throw new Error(error.message || "Der Auftrag konnte nicht abgeschlossen werden.");
+    if (error) throw rpcError(error);
     const outcome = (result ?? {}) as { newly_completed?: boolean; payout?: CompleteGigPayout };
     const payout: CompleteGigPayout = outcome.payout ?? "none";
     const newlyCompleted = outcome.newly_completed === true;
@@ -574,8 +519,6 @@ export const completeGig = createServerFn({ method: "POST" })
     return { gigId: data.gigId, status: "completed" as const, newlyCompleted, payout };
   });
 
-const CANCELLABLE_STATUSES = ["pending_helper", "assigned", "in_progress"];
-
 export interface CancelGigInput {
   gigId: string;
   reason: string;
@@ -587,13 +530,12 @@ export interface CancelGigInput {
  * - Keine zeitliche Frist (z.B. "nicht mehr < 2h vor Termin") - bewusst
  *   einfach gehalten, kann bei Bedarf später ergänzt werden.
  * - Ein Grund ist Pflicht, für Nachvollziehbarkeit im Streitfall.
- * - Ein bestehender Escrow-Eintrag wird auf "cancelled" gesetzt statt
- *   normal freigegeben - es fließt ohnehin kein echtes Geld (siehe
- *   platform-fees.ts), das hält den Datensatz aber für später konsistent.
+ * - Auch offene Aufträge ohne Helfer kann der Kunde zurückziehen.
+ * Prüfung, Zahlungseintrag, offene Gebote und das gebuchte Angebot erledigt die Datenbank in einem Schritt (cancel_gig).
  */
 export const cancelGig = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: unknown) => parseInput(cancelGigSchema, data))
+  .validator((data: unknown) => parseInput(cancelGigSchema, data))
   .handler(async ({ context, data }) => {
     const { supabase, userId } = context;
 
@@ -614,26 +556,38 @@ export const cancelGig = createServerFn({ method: "POST" })
     if (!isCustomer && !isHelper) {
       throw new Error("Nicht berechtigt, diesen Auftrag zu stornieren.");
     }
-    if (!CANCELLABLE_STATUSES.includes(gig.status)) {
-      throw new Error("Dieser Auftrag kann in seinem aktuellen Status nicht storniert werden.");
-    }
-
-    const { error: updateError } = await supabase
-      .from("gigs")
-      .update({
-        status: "cancelled",
-        cancellation_reason: data.reason.trim(),
-        cancelled_by: userId,
-        cancelled_at: new Date().toISOString(),
-      })
-      .eq("id", data.gigId);
-    if (updateError) throw updateError;
-
-    await supabase
-      .from("escrow_transactions")
-      .update({ state: "cancelled" })
+    // Wer hat auf einen noch offenen Auftrag geboten? Diese Helfer warten sonst vergeblich.
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: openBids } = await supabaseAdmin
+      .from("negotiations")
+      .select("helper_id")
       .eq("gig_id", data.gigId)
-      .in("state", ["pending", "held"]);
+      .in("status", ["pending", "countered"]);
+
+    const { error: cancelError } = await supabase.rpc("cancel_gig", {
+      p_gig_id: data.gigId,
+      p_reason: data.reason.trim(),
+    });
+    if (cancelError) throw rpcError(cancelError);
+
+    if (!gig.assigned_helper_id && openBids?.length) {
+      const { notifyUserByEmail } = await import("@/lib/server/notifications.server");
+      const { emailTemplate, escapeHtml } = await import("@/lib/server/email.server");
+      for (const bid of openBids) {
+        await notifyUserByEmail({
+          userId: bid.helper_id,
+          category: "bid_updates",
+          subject: `Auftrag zurückgezogen: ${gig.title}`,
+          html: emailTemplate({
+            heading: "Der Auftrag wurde zurückgezogen",
+            bodyLines: [`Der Auftraggeber hat „${escapeHtml(gig.title)}“ zurückgezogen. Dein Gebot ist damit erledigt.`],
+            ctaLabel: "Weitere Aufträge finden",
+            ctaPath: "/marketplace",
+          }),
+          inApp: { title: "Auftrag zurückgezogen", body: `„${gig.title}“ wurde vom Auftraggeber zurückgezogen.`, link: "/marketplace" },
+        });
+      }
+    }
 
     const otherUserId = isCustomer ? gig.assigned_helper_id : gig.customer_id;
     if (otherUserId) {

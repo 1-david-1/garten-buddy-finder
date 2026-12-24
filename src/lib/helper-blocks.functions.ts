@@ -33,7 +33,7 @@ export const getMyRecurringBlocks = createServerFn({ method: "GET" })
  */
 export const saveMyRecurringBlocks = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: unknown) => parseInput(saveRecurringBlocksSchema, data))
+  .validator((data: unknown) => parseInput(saveRecurringBlocksSchema, data))
   .handler(async ({ context, data }) => {
     const { supabase, userId } = context;
 

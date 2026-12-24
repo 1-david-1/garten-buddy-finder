@@ -18,7 +18,7 @@ const tokenSchema = z.string().regex(/^[a-f0-9]{64}$/);
  */
 export const inviteGuardian = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) =>
+  .validator((input: unknown) =>
     z
       .discriminatedUnion("withoutEmail", [
         z.object({ withoutEmail: z.literal(false), email: z.string().trim().email().max(200) }),
@@ -35,7 +35,7 @@ export const inviteGuardian = createServerFn({ method: "POST" })
 
 export const changeGuardianEmailFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) =>
+  .validator((input: unknown) =>
     z.object({ email: z.string().trim().email().max(200) }).parse(input),
   )
   .handler(async ({ data, context }) => {
@@ -49,7 +49,7 @@ export const changeGuardianEmailFn = createServerFn({ method: "POST" })
 // ---- Einladung (öffentlich lesen, Annehmen nur angemeldet) -----------------
 
 export const getGuardianInvite = createServerFn({ method: "GET" })
-  .inputValidator((input: unknown) => z.object({ token: tokenSchema }).parse(input))
+  .validator((input: unknown) => z.object({ token: tokenSchema }).parse(input))
   .handler(async ({ data }) => {
     const { enforceIpRateLimit } = await import("@/lib/server/rate-limit.server");
     await enforceIpRateLimit("token_lookup", 60, 600);
@@ -59,7 +59,7 @@ export const getGuardianInvite = createServerFn({ method: "GET" })
 
 export const acceptGuardianInviteFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) => z.object({ token: tokenSchema }).parse(input))
+  .validator((input: unknown) => z.object({ token: tokenSchema }).parse(input))
   .handler(async ({ data, context }) => {
     const { acceptGuardianInvite } = await import("@/lib/server/guardian.server");
     return acceptGuardianInvite(context.userId, data.token);
@@ -69,7 +69,7 @@ export const acceptGuardianInviteFn = createServerFn({ method: "POST" })
 
 /** Daten für die Registrierungsseite (öffentlich, nur mit dem geheimen Token aus der Eltern-Mail). */
 export const getGuardianRegistration = createServerFn({ method: "GET" })
-  .inputValidator((input: unknown) => z.object({ token: tokenSchema }).parse(input))
+  .validator((input: unknown) => z.object({ token: tokenSchema }).parse(input))
   .handler(async ({ data }) => {
     const { enforceIpRateLimit } = await import("@/lib/server/rate-limit.server");
     await enforceIpRateLimit("token_lookup", 60, 600);
@@ -79,7 +79,7 @@ export const getGuardianRegistration = createServerFn({ method: "GET" })
 
 /** Legt das Eltern-Konto an (E-Mail aus der Einladung, Name + Passwort von den Eltern) und verknüpft es. */
 export const registerGuardianFn = createServerFn({ method: "POST" })
-  .inputValidator((input: unknown) =>
+  .validator((input: unknown) =>
     z
       .object({
         token: tokenSchema,
@@ -104,7 +104,7 @@ export const registerGuardianFn = createServerFn({ method: "POST" })
 /** Eltern mit bestehendem Konto: nach der Anmeldung auf der Registrierungsseite verknüpfen. */
 export const acceptGuardianByRegistrationFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) => z.object({ token: tokenSchema }).parse(input))
+  .validator((input: unknown) => z.object({ token: tokenSchema }).parse(input))
   .handler(async ({ data, context }) => {
     const { acceptGuardianByRegistrationToken } = await import("@/lib/server/guardian.server");
     return acceptGuardianByRegistrationToken(context.userId, data.token);
@@ -121,7 +121,7 @@ export const getMyGuardianOverview = createServerFn({ method: "GET" })
 
 export const decideJobAsGuardian = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) =>
+  .validator((input: unknown) =>
     z
       .object({
         requestId: z.string().uuid(),
@@ -146,7 +146,7 @@ export const decideJobAsGuardian = createServerFn({ method: "POST" })
 /** Eltern entscheiden über ein Angebot oder Gebot ihres Kindes im Marktplatz. */
 export const decideOfferAsGuardianFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) =>
+  .validator((input: unknown) =>
     z
       .object({
         approvalId: z.string().uuid(),
@@ -170,7 +170,7 @@ export const decideOfferAsGuardianFn = createServerFn({ method: "POST" })
 /** Dauerfreigabe für einen Auftraggeber setzen (Eltern-Konto): "für diesen Auftraggeber immer erlauben". */
 export const setStandingApprovalFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) =>
+  .validator((input: unknown) =>
     z
       .object({
         childId: z.string().uuid(),
@@ -189,7 +189,7 @@ export const setStandingApprovalFn = createServerFn({ method: "POST" })
 /** Dauerfreigabe widerrufen: Die Eltern werden danach wieder wie gewohnt gefragt. */
 export const revokeStandingApprovalFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) => z.object({ id: z.string().uuid() }).parse(input))
+  .validator((input: unknown) => z.object({ id: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     const { revokeStandingApproval } = await import("@/lib/server/standing-approvals.server");
     await revokeStandingApproval(context.userId, data.id);
@@ -198,7 +198,7 @@ export const revokeStandingApprovalFn = createServerFn({ method: "POST" })
 
 export const setChildPausedFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) =>
+  .validator((input: unknown) =>
     z.object({ childId: z.string().uuid(), paused: z.boolean() }).parse(input),
   )
   .handler(async ({ data, context }) => {
@@ -210,7 +210,7 @@ export const setChildPausedFn = createServerFn({ method: "POST" })
 /** Eltern geben die ausdrückliche Einwilligung zur Nutzung durch das Kind (nur mit verifiziertem Eltern-Konto). */
 export const confirmGuardianConsentFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) => z.object({ childId: z.string().uuid() }).parse(input))
+  .validator((input: unknown) => z.object({ childId: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     const { confirmGuardianConsent } = await import("@/lib/server/guardian.server");
     await confirmGuardianConsent(context.userId, data.childId);
@@ -220,7 +220,7 @@ export const confirmGuardianConsentFn = createServerFn({ method: "POST" })
 /** Eltern beenden die Verknüpfung; das Kind ist danach für neue Aufträge gesperrt. */
 export const endGuardianLinkFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) => z.object({ childId: z.string().uuid() }).parse(input))
+  .validator((input: unknown) => z.object({ childId: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     const { endGuardianLink } = await import("@/lib/server/guardian.server");
     await endGuardianLink(context.userId, data.childId);

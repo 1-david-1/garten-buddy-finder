@@ -1,3 +1,4 @@
+import { parseEuroToCents } from "@/lib/money";
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -189,9 +190,9 @@ export function HelperRequests({ intlLocale }: { intlLocale: string }) {
                   </Button>
                   <Button
                     size="sm"
-                    disabled={!(parseFloat(rebidAmount) > 0) || newBid.isPending}
+                    disabled={parseEuroToCents(rebidAmount) === null || newBid.isPending}
                     onClick={() =>
-                      newBid.mutate({ negotiationId: r.id, bidCents: Math.round(parseFloat(rebidAmount) * 100) })
+                      newBid.mutate({ negotiationId: r.id, bidCents: parseEuroToCents(rebidAmount) ?? 0 })
                     }
                   >
                     Senden

@@ -81,10 +81,11 @@ export const getMyVerification = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<MyVerification> => {
     const { supabase, userId } = context;
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     const [rolesRes, profileRes, privRes, reqRes, linkRes] = await Promise.all([
       supabase.from("user_roles").select("role").eq("user_id", userId),
-      supabase
+      supabaseAdmin
         .from("profiles")
         .select("verified_at, verification_method, reverification_required_at, suspended_at")
         .eq("id", userId)
@@ -118,7 +119,6 @@ export const getMyVerification = createServerFn({ method: "GET" })
 
     let emailConfirmed: boolean | null = null;
     try {
-      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const { data } = await supabaseAdmin.auth.admin.getUserById(userId);
       emailConfirmed = Boolean(data?.user?.email_confirmed_at);
     } catch {
@@ -134,7 +134,7 @@ export const getMyVerification = createServerFn({ method: "GET" })
 
     let guardianVerified = false;
     if (linkRes.data?.guardian_user_id) {
-      const { data: gp } = await supabase
+      const { data: gp } = await supabaseAdmin
         .from("profiles")
         .select("verified_at, reverification_required_at, suspended_at")
         .eq("id", linkRes.data.guardian_user_id)
@@ -146,8 +146,7 @@ export const getMyVerification = createServerFn({ method: "GET" })
     let guardianIdentity: "none" | "pending" | "verified" = guardianVerified ? "verified" : "none";
     if (!guardianVerified && linkRes.data?.status === "active" && linkRes.data.guardian_user_id) {
       try {
-        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-        const { data: gReq } = await supabaseAdmin
+          const { data: gReq } = await supabaseAdmin
           .from("verification_requests")
           .select("id")
           .eq("user_id", linkRes.data.guardian_user_id)
@@ -241,7 +240,7 @@ export const IDENTITY_DOC_KEY = "identity_id";
  */
 export const requestIdentityVerification = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) =>
+  .validator((input: unknown) =>
     z
       .object({
         submissionId: z.string().uuid(),
@@ -261,7 +260,7 @@ export const requestIdentityVerification = createServerFn({ method: "POST" })
 
     const [{ data: roles }, { data: profile }] = await Promise.all([
       supabase.from("user_roles").select("role").eq("user_id", userId),
-      supabase.from("profiles").select("verified_at, reverification_required_at").eq("id", userId).maybeSingle(),
+      supabaseAdmin.from("profiles").select("verified_at, reverification_required_at").eq("id", userId).maybeSingle(),
     ]);
     if ((roles ?? []).some((r) => r.role === "helper_youth")) {
       throw new Error("not_available_for_youth");
@@ -313,7 +312,7 @@ export const requestIdentityVerification = createServerFn({ method: "POST" })
 const tokenSchema = z.string().regex(/^[a-f0-9]{64}$/);
 
 export const getGuardianConsentRequest = createServerFn({ method: "GET" })
-  .inputValidator((input: unknown) => z.object({ token: tokenSchema }).parse(input))
+  .validator((input: unknown) => z.object({ token: tokenSchema }).parse(input))
   .handler(async ({ data }) => {
     const { enforceIpRateLimit } = await import("@/lib/server/rate-limit.server");
     await enforceIpRateLimit("token_lookup", 60, 600);
@@ -322,7 +321,7 @@ export const getGuardianConsentRequest = createServerFn({ method: "GET" })
   });
 
 export const decideGuardianConsentFn = createServerFn({ method: "POST" })
-  .inputValidator((input: unknown) =>
+  .validator((input: unknown) =>
     z
       .object({ token: tokenSchema, decision: z.enum(["approve", "decline", "revoke"]) })
       .parse(input),
@@ -336,7 +335,7 @@ export const decideGuardianConsentFn = createServerFn({ method: "POST" })
 
 // Freigabe pro Auftrag: Details über Token lesbar; Entscheidung nur im Eltern-Konto (decideJobAsGuardian)
 export const getJobApprovalRequest = createServerFn({ method: "GET" })
-  .inputValidator((input: unknown) => z.object({ token: tokenSchema }).parse(input))
+  .validator((input: unknown) => z.object({ token: tokenSchema }).parse(input))
   .handler(async ({ data }) => {
     const { enforceIpRateLimit } = await import("@/lib/server/rate-limit.server");
     await enforceIpRateLimit("token_lookup", 60, 600);
@@ -345,7 +344,7 @@ export const getJobApprovalRequest = createServerFn({ method: "GET" })
   });
 
 export const decideJobApprovalFn = createServerFn({ method: "POST" })
-  .inputValidator((input: unknown) =>
+  .validator((input: unknown) =>
     z
       .object({ token: tokenSchema, decision: z.enum(["approve", "decline", "revoke"]) })
       .parse(input),

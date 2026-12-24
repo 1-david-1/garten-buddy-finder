@@ -1,5 +1,6 @@
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { EuroInput } from "@/components/ui/euro-input";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -38,18 +39,7 @@ const LISTING_TYPE_OPTIONS: {
   },
 ];
 
-function centsToEuroString(cents: number | null): string {
-  if (cents === null || cents === undefined) return "";
-  return (cents / 100).toString().replace(".", ",");
-}
 
-function euroStringToCents(value: string): number | null {
-  const normalized = value.replace(",", ".").trim();
-  if (!normalized) return null;
-  const parsed = parseFloat(normalized);
-  if (Number.isNaN(parsed)) return null;
-  return Math.round(parsed * 100);
-}
 
 /** Datetime-local erwartet "YYYY-MM-DDTHH:mm" ohne Zeitzonen-Suffix. */
 function isoToDatetimeLocal(iso: string | null): string {
@@ -197,22 +187,18 @@ export function ServiceListingForm({
                   : "Preis *"}{" "}
                 (€)
               </Label>
-              <Input
+              <EuroInput
                 id="listing-price"
-                type="text"
-                inputMode="decimal"
                 placeholder="25,00"
-                value={centsToEuroString(value.priceCents)}
-                onChange={(e) =>
-                  onChange({ priceCents: euroStringToCents(e.target.value) })
-                }
+                cents={value.priceCents}
+                onCentsChange={(cents) => onChange({ priceCents: cents })}
                 className="mt-1"
                 disabled={disabled}
               />
               {value.listingType === "negotiable" && (
                 <p className="text-xs text-muted-foreground mt-1">
-                  Kunden können dir Angebote unterhalb oder oberhalb dieses
-                  Preises schicken.
+                  Kunden können dir einen niedrigeren oder höheren Preis
+                  vorschlagen.
                 </p>
               )}
             </div>
@@ -225,17 +211,11 @@ export function ServiceListingForm({
                   <Label htmlFor="listing-start-price" className="text-sm">
                     Startpreis *
                   </Label>
-                  <Input
+                  <EuroInput
                     id="listing-start-price"
-                    type="text"
-                    inputMode="decimal"
                     placeholder="10,00"
-                    value={centsToEuroString(value.startPriceCents)}
-                    onChange={(e) =>
-                      onChange({
-                        startPriceCents: euroStringToCents(e.target.value),
-                      })
-                    }
+                    cents={value.startPriceCents}
+                    onCentsChange={(cents) => onChange({ startPriceCents: cents })}
                     className="mt-1"
                     disabled={disabled}
                   />
@@ -244,18 +224,11 @@ export function ServiceListingForm({
                   <Label htmlFor="listing-min-increment" className="text-sm">
                     Mindest-Steigerung
                   </Label>
-                  <Input
+                  <EuroInput
                     id="listing-min-increment"
-                    type="text"
-                    inputMode="decimal"
                     placeholder="0,50"
-                    value={centsToEuroString(value.minBidIncrementCents)}
-                    onChange={(e) =>
-                      onChange({
-                        minBidIncrementCents:
-                          euroStringToCents(e.target.value) ?? 50,
-                      })
-                    }
+                    cents={value.minBidIncrementCents}
+                    onCentsChange={(cents) => onChange({ minBidIncrementCents: cents ?? 50 })}
                     className="mt-1"
                     disabled={disabled}
                   />
@@ -267,40 +240,28 @@ export function ServiceListingForm({
                   <Label htmlFor="listing-reserve-price" className="text-sm">
                     Mindestpreis (optional)
                   </Label>
-                  <Input
+                  <EuroInput
                     id="listing-reserve-price"
-                    type="text"
-                    inputMode="decimal"
                     placeholder="z.B. 20,00"
-                    value={centsToEuroString(value.reservePriceCents)}
-                    onChange={(e) =>
-                      onChange({
-                        reservePriceCents: euroStringToCents(e.target.value),
-                      })
-                    }
+                    cents={value.reservePriceCents}
+                    onCentsChange={(cents) => onChange({ reservePriceCents: cents })}
                     className="mt-1"
                     disabled={disabled}
                   />
                   <p className="text-xs text-muted-foreground mt-1">
-                    Wird dieser Preis nicht erreicht, verfällt die Auktion ohne
-                    Verkauf.
+                    Wird dieser Preis nicht erreicht, endet die Auktion ohne
+                    Auftrag.
                   </p>
                 </div>
                 <div>
                   <Label htmlFor="listing-buy-now-price" className="text-sm">
-                    Sofortkauf-Preis (optional)
+                    Sofortpreis (optional)
                   </Label>
-                  <Input
+                  <EuroInput
                     id="listing-buy-now-price"
-                    type="text"
-                    inputMode="decimal"
                     placeholder="z.B. 40,00"
-                    value={centsToEuroString(value.buyNowPriceCents)}
-                    onChange={(e) =>
-                      onChange({
-                        buyNowPriceCents: euroStringToCents(e.target.value),
-                      })
-                    }
+                    cents={value.buyNowPriceCents}
+                    onCentsChange={(cents) => onChange({ buyNowPriceCents: cents })}
                     className="mt-1"
                     disabled={disabled}
                   />
@@ -343,7 +304,7 @@ export function ServiceListingForm({
         <CardContent className="grid gap-4 sm:grid-cols-2">
           <div>
             <Label htmlFor="listing-location" className="text-sm">
-              Ort / Region
+              Stadtteil oder Region
             </Label>
             <Input
               id="listing-location"
@@ -353,6 +314,9 @@ export function ServiceListingForm({
               className="mt-1"
               disabled={disabled}
             />
+            <p className="mt-1 text-xs text-muted-foreground">
+              Bitte nicht deine Adresse: Das sehen alle. Gearbeitet wird beim Kunden.
+            </p>
           </div>
           <div>
             <Label htmlFor="listing-postal-code" className="text-sm">

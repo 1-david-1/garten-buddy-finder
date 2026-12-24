@@ -9,7 +9,7 @@ import type { HelperBookingInfo } from "@/lib/booking-slots";
  */
 export const getHelperBookingInfo = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) => z.object({ helperId: z.string().uuid() }).parse(input))
+  .validator((input: unknown) => z.object({ helperId: z.string().uuid() }).parse(input))
   .handler(async ({ context, data }): Promise<HelperBookingInfo> => {
     const { loadHelperBookingInfo } = await import("@/lib/server/booking.server");
     return loadHelperBookingInfo(data.helperId, context.userId);

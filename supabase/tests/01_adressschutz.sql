@@ -39,10 +39,8 @@ DO $$ BEGIN
   IF (SELECT address FROM public.gig_locations) <> 'Schwarzwaldstraße 12' THEN RAISE EXCEPTION 'FAIL: Auftraggeber sieht eigene Adresse nicht'; END IF;
   RAISE NOTICE 'PASS 2b: Auftraggeber sieht die eigene Adresse';
 END $$; COMMIT;
--- Kunde weist Helfer 1 zu (Buchungsanfrage, noch nicht angenommen)
-BEGIN; SET LOCAL ROLE authenticated; SELECT set_config('request.jwt.claim.sub', :'c', true);
+-- Server weist Helfer 1 zu (Gebot angenommen, vom Helfer noch nicht bestätigt; direktes Ändern ist seit 20261225 gesperrt)
 UPDATE public.gigs SET assigned_helper_id = :'h1', status = 'pending_helper' WHERE id = :'gig';
-COMMIT;
 BEGIN; SET LOCAL ROLE authenticated; SELECT set_config('request.jwt.claim.sub', :'h1', true);
 DO $$ BEGIN
   IF (SELECT count(*) FROM public.gig_locations) <> 0 THEN RAISE EXCEPTION 'FAIL: Helfer sieht Adresse schon bei pending_helper'; END IF;
@@ -50,7 +48,7 @@ DO $$ BEGIN
 END $$; COMMIT;
 -- Helfer nimmt an
 BEGIN; SET LOCAL ROLE authenticated; SELECT set_config('request.jwt.claim.sub', :'h1', true);
-UPDATE public.gigs SET status = 'assigned' WHERE id = :'gig';
+SELECT public.respond_to_booking(:'gig', true);
 DO $$ BEGIN
   IF (SELECT address FROM public.gig_locations) IS DISTINCT FROM 'Schwarzwaldstraße 12' THEN RAISE EXCEPTION 'FAIL: Helfer sieht Adresse nach Annahme nicht'; END IF;
   RAISE NOTICE 'PASS 2d: nach der Annahme sieht der zugewiesene Helfer die Adresse';
@@ -108,8 +106,8 @@ END $$;
 ALTER TABLE public.gigs ENABLE TRIGGER trg_zz_gig_location_divert;
 
 -- ===== 4. Duplikat-Prüfung (neu geschriebene Funktion) =====
+UPDATE public.gigs SET address = 'Schwarzwaldstraße 12' WHERE id = :'gig';  -- (über gigs: wird umgeleitet)
 BEGIN; SET LOCAL ROLE authenticated; SELECT set_config('request.jwt.claim.sub', :'c', true);
-UPDATE public.gigs SET address = 'Schwarzwaldstraße 12' WHERE id = :'gig';  -- (als Kunde über gigs: wird umgeleitet)
 DO $$ BEGIN
   BEGIN
     INSERT INTO public.gigs (customer_id, title, description, service_type, budget_cents, address, postal_code, district, scheduled_at, duration_minutes, allowed_age_groups, status)

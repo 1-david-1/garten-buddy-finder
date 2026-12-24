@@ -36,11 +36,11 @@ function CreateListingPage() {
     mutationFn: (publish: boolean) =>
       createFn({ data: { ...value, publish, id: draftId } }),
     onSuccess: (listing) => {
-      toast.success(
-        listing.status === "active"
-          ? "Angebot veröffentlicht!"
-          : "Entwurf gespeichert",
-      );
+      if (listing.awaitingGuardian) {
+        toast.info("Deine Eltern müssen zustimmen", { description: listing.awaitingGuardian, duration: 10000 });
+      } else {
+        toast.success(listing.status === "active" ? "Angebot veröffentlicht!" : "Entwurf gespeichert");
+      }
       navigate({ to: "/sell" });
     },
     onError: (err) => toast.error((err as Error).message),

@@ -42,11 +42,11 @@ function SellLayout() {
           <CardContent className="flex flex-col items-center gap-3 py-10 text-center">
             <h3 className="font-semibold">Nur für Helfer</h3>
             <p className="text-sm text-muted-foreground">
-              Um eigene Leistungsangebote zu erstellen, benötigst du ein
-              Helfer-Profil.
+              Eigene Angebote gibt es nur im Helfer-Konto. Möchtest du auch helfen,
+              lege dafür bitte ein zweites Konto mit einer anderen E-Mail-Adresse an.
             </p>
             <Button asChild className="mt-2">
-              <Link to="/onboarding">Helfer-Profil einrichten</Link>
+              <Link to="/dashboard">Zur Übersicht</Link>
             </Button>
           </CardContent>
         </Card>

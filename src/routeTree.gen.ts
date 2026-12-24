@@ -18,6 +18,7 @@ import { Route as EinverstaendniserklaerungRouteImport } from './routes/einverst
 import { Route as ElternInfoRouteImport } from './routes/eltern-info'
 import { Route as FreiburgRouteImport } from './routes/freiburg'
 import { Route as NutzungsbedingungenRouteImport } from './routes/nutzungsbedingungen'
+import { Route as PasswortNeuRouteImport } from './routes/passwort-neu'
 import { Route as VermittlerRouteImport } from './routes/vermittler'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as AuthenticatedCreateGigRouteImport } from './routes/_authenticated/create-gig'
@@ -46,8 +47,6 @@ import { Route as AuthenticatedSellCreateRouteImport } from './routes/_authentic
 import { Route as AuthenticatedServiceListingsIndexRouteImport } from './routes/_authenticated/service-listings/index'
 import { Route as AuthenticatedServiceListingsIdRouteImport } from './routes/_authenticated/service-listings/$id'
 import { Route as AuthenticatedSellEditIdRouteImport } from './routes/_authenticated/sell/edit/$id'
-import { Route as AuthenticatedSellSellIndexRouteImport } from './routes/_authenticated/sell/sell/index'
-import { Route as AuthenticatedSellSellCreateRouteImport } from './routes/_authenticated/sell/sell/create'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -92,6 +91,11 @@ const FreiburgRoute = FreiburgRouteImport.update({
 const NutzungsbedingungenRoute = NutzungsbedingungenRouteImport.update({
   id: '/nutzungsbedingungen',
   path: '/nutzungsbedingungen',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PasswortNeuRoute = PasswortNeuRouteImport.update({
+  id: '/passwort-neu',
+  path: '/passwort-neu',
   getParentRoute: () => rootRouteImport,
 } as any)
 const VermittlerRoute = VermittlerRouteImport.update({
@@ -244,18 +248,6 @@ const AuthenticatedSellEditIdRoute = AuthenticatedSellEditIdRouteImport.update({
   path: '/edit/$id',
   getParentRoute: () => AuthenticatedSellRouteRoute,
 } as any)
-const AuthenticatedSellSellIndexRoute =
-  AuthenticatedSellSellIndexRouteImport.update({
-    id: '/sell/',
-    path: '/sell/',
-    getParentRoute: () => AuthenticatedSellRouteRoute,
-  } as any)
-const AuthenticatedSellSellCreateRoute =
-  AuthenticatedSellSellCreateRouteImport.update({
-    id: '/sell/create',
-    path: '/sell/create',
-    getParentRoute: () => AuthenticatedSellRouteRoute,
-  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -266,6 +258,7 @@ export interface FileRoutesByFullPath {
   '/eltern-info': typeof ElternInfoRoute
   '/freiburg': typeof FreiburgRoute
   '/nutzungsbedingungen': typeof NutzungsbedingungenRoute
+  '/passwort-neu': typeof PasswortNeuRoute
   '/vermittler': typeof VermittlerRoute
   '/messages': typeof AuthenticatedMessagesRouteRouteWithChildren
   '/sell': typeof AuthenticatedSellRouteRouteWithChildren
@@ -294,8 +287,6 @@ export interface FileRoutesByFullPath {
   '/sell/': typeof AuthenticatedSellIndexRoute
   '/service-listings/': typeof AuthenticatedServiceListingsIndexRoute
   '/sell/edit/$id': typeof AuthenticatedSellEditIdRoute
-  '/sell/sell/create': typeof AuthenticatedSellSellCreateRoute
-  '/sell/sell/': typeof AuthenticatedSellSellIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -306,6 +297,7 @@ export interface FileRoutesByTo {
   '/eltern-info': typeof ElternInfoRoute
   '/freiburg': typeof FreiburgRoute
   '/nutzungsbedingungen': typeof NutzungsbedingungenRoute
+  '/passwort-neu': typeof PasswortNeuRoute
   '/vermittler': typeof VermittlerRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/create-gig': typeof AuthenticatedCreateGigRoute
@@ -332,8 +324,6 @@ export interface FileRoutesByTo {
   '/sell': typeof AuthenticatedSellIndexRoute
   '/service-listings': typeof AuthenticatedServiceListingsIndexRoute
   '/sell/edit/$id': typeof AuthenticatedSellEditIdRoute
-  '/sell/sell/create': typeof AuthenticatedSellSellCreateRoute
-  '/sell/sell': typeof AuthenticatedSellSellIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -346,6 +336,7 @@ export interface FileRoutesById {
   '/eltern-info': typeof ElternInfoRoute
   '/freiburg': typeof FreiburgRoute
   '/nutzungsbedingungen': typeof NutzungsbedingungenRoute
+  '/passwort-neu': typeof PasswortNeuRoute
   '/vermittler': typeof VermittlerRoute
   '/_authenticated/messages': typeof AuthenticatedMessagesRouteRouteWithChildren
   '/_authenticated/sell': typeof AuthenticatedSellRouteRouteWithChildren
@@ -374,8 +365,6 @@ export interface FileRoutesById {
   '/_authenticated/sell/': typeof AuthenticatedSellIndexRoute
   '/_authenticated/service-listings/': typeof AuthenticatedServiceListingsIndexRoute
   '/_authenticated/sell/edit/$id': typeof AuthenticatedSellEditIdRoute
-  '/_authenticated/sell/sell/create': typeof AuthenticatedSellSellCreateRoute
-  '/_authenticated/sell/sell/': typeof AuthenticatedSellSellIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -388,6 +377,7 @@ export interface FileRouteTypes {
     | '/eltern-info'
     | '/freiburg'
     | '/nutzungsbedingungen'
+    | '/passwort-neu'
     | '/vermittler'
     | '/messages'
     | '/sell'
@@ -416,8 +406,6 @@ export interface FileRouteTypes {
     | '/sell/'
     | '/service-listings/'
     | '/sell/edit/$id'
-    | '/sell/sell/create'
-    | '/sell/sell/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -428,6 +416,7 @@ export interface FileRouteTypes {
     | '/eltern-info'
     | '/freiburg'
     | '/nutzungsbedingungen'
+    | '/passwort-neu'
     | '/vermittler'
     | '/admin'
     | '/create-gig'
@@ -454,8 +443,6 @@ export interface FileRouteTypes {
     | '/sell'
     | '/service-listings'
     | '/sell/edit/$id'
-    | '/sell/sell/create'
-    | '/sell/sell'
   id:
     | '__root__'
     | '/'
@@ -467,6 +454,7 @@ export interface FileRouteTypes {
     | '/eltern-info'
     | '/freiburg'
     | '/nutzungsbedingungen'
+    | '/passwort-neu'
     | '/vermittler'
     | '/_authenticated/messages'
     | '/_authenticated/sell'
@@ -495,8 +483,6 @@ export interface FileRouteTypes {
     | '/_authenticated/sell/'
     | '/_authenticated/service-listings/'
     | '/_authenticated/sell/edit/$id'
-    | '/_authenticated/sell/sell/create'
-    | '/_authenticated/sell/sell/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -509,6 +495,7 @@ export interface RootRouteChildren {
   ElternInfoRoute: typeof ElternInfoRoute
   FreiburgRoute: typeof FreiburgRoute
   NutzungsbedingungenRoute: typeof NutzungsbedingungenRoute
+  PasswortNeuRoute: typeof PasswortNeuRoute
   VermittlerRoute: typeof VermittlerRoute
   AuftragFreigabeTokenRoute: typeof AuftragFreigabeTokenRoute
   ElternEinladungTokenRoute: typeof ElternEinladungTokenRoute
@@ -579,6 +566,13 @@ declare module '@tanstack/react-router' {
       path: '/nutzungsbedingungen'
       fullPath: '/nutzungsbedingungen'
       preLoaderRoute: typeof NutzungsbedingungenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/passwort-neu': {
+      id: '/passwort-neu'
+      path: '/passwort-neu'
+      fullPath: '/passwort-neu'
+      preLoaderRoute: typeof PasswortNeuRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/vermittler': {
@@ -777,20 +771,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSellEditIdRouteImport
       parentRoute: typeof AuthenticatedSellRouteRoute
     }
-    '/_authenticated/sell/sell/': {
-      id: '/_authenticated/sell/sell/'
-      path: '/sell'
-      fullPath: '/sell/sell/'
-      preLoaderRoute: typeof AuthenticatedSellSellIndexRouteImport
-      parentRoute: typeof AuthenticatedSellRouteRoute
-    }
-    '/_authenticated/sell/sell/create': {
-      id: '/_authenticated/sell/sell/create'
-      path: '/sell/create'
-      fullPath: '/sell/sell/create'
-      preLoaderRoute: typeof AuthenticatedSellSellCreateRouteImport
-      parentRoute: typeof AuthenticatedSellRouteRoute
-    }
   }
 }
 
@@ -815,8 +795,6 @@ interface AuthenticatedSellRouteRouteChildren {
   AuthenticatedSellCreateRoute: typeof AuthenticatedSellCreateRoute
   AuthenticatedSellIndexRoute: typeof AuthenticatedSellIndexRoute
   AuthenticatedSellEditIdRoute: typeof AuthenticatedSellEditIdRoute
-  AuthenticatedSellSellCreateRoute: typeof AuthenticatedSellSellCreateRoute
-  AuthenticatedSellSellIndexRoute: typeof AuthenticatedSellSellIndexRoute
 }
 
 const AuthenticatedSellRouteRouteChildren: AuthenticatedSellRouteRouteChildren =
@@ -824,8 +802,6 @@ const AuthenticatedSellRouteRouteChildren: AuthenticatedSellRouteRouteChildren =
     AuthenticatedSellCreateRoute: AuthenticatedSellCreateRoute,
     AuthenticatedSellIndexRoute: AuthenticatedSellIndexRoute,
     AuthenticatedSellEditIdRoute: AuthenticatedSellEditIdRoute,
-    AuthenticatedSellSellCreateRoute: AuthenticatedSellSellCreateRoute,
-    AuthenticatedSellSellIndexRoute: AuthenticatedSellSellIndexRoute,
   }
 
 const AuthenticatedSellRouteRouteWithChildren =
@@ -889,6 +865,7 @@ const rootRouteChildren: RootRouteChildren = {
   ElternInfoRoute: ElternInfoRoute,
   FreiburgRoute: FreiburgRoute,
   NutzungsbedingungenRoute: NutzungsbedingungenRoute,
+  PasswortNeuRoute: PasswortNeuRoute,
   VermittlerRoute: VermittlerRoute,
   AuftragFreigabeTokenRoute: AuftragFreigabeTokenRoute,
   ElternEinladungTokenRoute: ElternEinladungTokenRoute,

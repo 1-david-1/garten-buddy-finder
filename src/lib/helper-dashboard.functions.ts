@@ -60,7 +60,7 @@ export const getHelperDashboard = createServerFn({ method: "GET" })
         .eq("helper_id", userId)
         .order("created_at", { ascending: false })
         .limit(90),
-      supabase.from("reviews").select("rating").eq("helper_id", userId),
+      supabase.from("reviews").select("rating").eq("helper_id", userId).eq("direction", "customer_to_helper"),
       supabase
         .from("earnings_tracker")
         .select("tx_count, gross_cents, payouts_locked")

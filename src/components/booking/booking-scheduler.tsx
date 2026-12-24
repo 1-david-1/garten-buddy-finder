@@ -13,6 +13,7 @@ import {
   Clock,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { parseEuroToCents } from "@/lib/money";
 import { SERVICE_TYPES } from "@/lib/service-types";
 import { addressExample, checkFreiburgAddress } from "@/lib/address-rules";
 import { GIG_DISTRICTS } from "@/lib/gig-location";
@@ -201,7 +202,8 @@ export function BookingScheduler({
 
   const handleConfirmBooking = () => {
     if (!selectedTimeSlot || !serviceType || !address || !district || !budget || addressIssues.length > 0) return;
-    if (!(parseFloat(budget.replace(",", ".")) > 0)) return;
+    const budgetCents = parseEuroToCents(budget);
+    if (budgetCents === null) return;
 
     const scheduledAt = new Date(
       `${selectedTimeSlot.day}T${selectedTimeSlot.time}:00`,
@@ -213,7 +215,7 @@ export function BookingScheduler({
       serviceType,
       address,
       district,
-      budgetCents: Math.round(parseFloat(budget.replace(",", ".")) * 100),
+      budgetCents,
       ...(listingId ? { listingId } : {}),
     });
   };

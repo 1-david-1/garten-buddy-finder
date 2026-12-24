@@ -61,7 +61,7 @@ export async function findStandingApproval(
 ): Promise<StandingApproval | null> {
   if (!UUID.test(customerId) || !UUID.test(gigId)) return null;
   const link = await activeLink(childId);
-  if (!link || link.paused_at) return null;
+  if (!link?.guardian_user_id || link.paused_at) return null;
 
   const { data: customer } = await supabaseAdmin
     .from("profiles")

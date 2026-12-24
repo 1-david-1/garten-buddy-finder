@@ -17,6 +17,8 @@ import {
 } from "@/lib/validation";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
+import type { GuardianRequestHint } from "@/lib/job-approval-gaps";
+import { rpcError } from "@/lib/rpc-errors";
 
 export type ListingType = "fixed_price" | "auction" | "negotiable";
 export type ListingStatus =
@@ -80,6 +82,8 @@ export interface ServiceOffer {
   listingId: string;
   offererId: string;
   amountCents: number;
+  /** Gegenangebot des Anbieters; amountCents bleibt der ursprüngliche Vorschlag */
+  counterAmountCents: number | null;
   message: string | null;
   status: OfferStatus;
   createdAt: string;
@@ -169,6 +173,7 @@ type OfferRow = {
   listing_id: string;
   offerer_id: string;
   amount_cents: number;
+  counter_amount_cents?: number | null;
   message: string | null;
   status: string;
   created_at: string;
@@ -183,6 +188,7 @@ function mapOffer(row: OfferRow): ServiceOffer {
     listingId: row.listing_id,
     offererId: row.offerer_id,
     amountCents: row.amount_cents,
+    counterAmountCents: row.counter_amount_cents ?? null,
     message: row.message,
     status: row.status as OfferStatus,
     createdAt: row.created_at,
@@ -238,15 +244,16 @@ export function validateListingInput(data: ServiceListingInput): string | null {
 // zugestimmt haben (profiles.verification_method = 'guardian_consent'). Entwürfe
 // bleiben erlaubt. Gebote auf Aufträge sind zusätzlich per RLS-Policy gesperrt.
 // ---------------------------------------------------------------------------
-async function assertCanPublish(supabase: SupabaseClient<Database>, userId: string) {
+async function assertCanPublish(userId: string) {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   // Alle Nutzer: nicht gesperrt/eingeschränkt, und - solange die Verifizierungspflicht gilt - verifiziert.
-  const { data: restricted } = await supabase.rpc("is_restricted", { _user_id: userId, _scope: "jobs" });
+  const { data: restricted } = await supabaseAdmin.rpc("is_restricted", { _user_id: userId, _scope: "jobs" });
   if (restricted) {
     throw new Error("Dein Konto ist derzeit eingeschränkt. Du kannst keine Angebote veröffentlichen.");
   }
-  const { data: required } = await supabase.rpc("verification_required");
+  const { data: required } = await supabaseAdmin.rpc("verification_required");
   if (required) {
-    const { data: verified } = await supabase.rpc("is_verified", { _user_id: userId });
+    const { data: verified } = await supabaseAdmin.rpc("is_verified", { _user_id: userId });
     if (!verified) {
       throw new Error(
         "Bitte schließe zuerst deine Verifizierung ab, bevor du Angebote veröffentlichst (Profil → Verifizierung).",
@@ -254,13 +261,13 @@ async function assertCanPublish(supabase: SupabaseClient<Database>, userId: stri
     }
   }
 
-  const { data: isYouth } = await supabase.rpc("has_role", {
+  const { data: isYouth } = await supabaseAdmin.rpc("has_role", {
     _user_id: userId,
     _role: "helper_youth",
   });
   if (!isYouth) return;
 
-  const { data: profile } = await supabase
+  const { data: profile } = await supabaseAdmin
     .from("profiles")
     .select("verified_at, verification_method")
     .eq("id", userId)
@@ -271,7 +278,7 @@ async function assertCanPublish(supabase: SupabaseClient<Database>, userId: stri
     );
   }
   // Außerdem: Eltern-Konto verknüpft, nicht pausiert, Konto nicht gesperrt.
-  const { data: active } = await supabase.rpc("has_guardian_consent", { _user_id: userId });
+  const { data: active } = await supabaseAdmin.rpc("has_guardian_consent", { _user_id: userId });
   if (!active) {
     throw new Error(
       "Dein Eltern-Konto ist nicht aktiv (nicht verknüpft oder pausiert) oder dein Konto ist gesperrt. Bitte prüfe Profil → Verifizierung.",
@@ -288,17 +295,56 @@ async function assertCanPublish(supabase: SupabaseClient<Database>, userId: stri
  * veröffentlicht (status "active"); publish=false speichert es als Entwurf.
  */
 /** Liefert das Ergebnis des RPC zurück und stößt bei minderjährigen Helfern die Eltern-Anfrage an. */
-async function withGuardianRequest<T>(gig: T): Promise<T & { guardian?: unknown }> {
-  const id = (gig as { id?: string } | null | undefined)?.id;
-  if (!id) return gig as T & { guardian?: unknown };
+async function withGuardianRequest<T extends object>(gig: T): Promise<T & { guardian: GuardianRequestHint | null }> {
+  const id = (gig as { id?: string }).id;
+  if (!id) return { ...gig, guardian: null };
   const { requestJobApprovalIfNeeded } = await import("@/lib/server/verification.server");
-  const guardian = await requestJobApprovalIfNeeded(id);
-  return { ...(gig as object), guardian } as T & { guardian?: unknown };
+  return { ...gig, guardian: await requestJobApprovalIfNeeded(id) };
 }
+
+/** Adresse der buchenden Person prüfen: nur Freiburg, Straße und Hausnummer, richtige PLZ. */
+async function checkedAddress(input: { address: string; postalCode: string }) {
+  const { checkFreiburgAddress, describeAddressIssues } = await import("@/lib/address-rules");
+  const check = checkFreiburgAddress(input.address, input.postalCode);
+  if (!check.ok) throw new Error(describeAddressIssues(check));
+  return { address: check.normalizedAddress as string, postalCode: check.postalCode as string };
+}
+
+/** Preisvorschläge: Die Gegenseite erfährt von jedem Schritt (E-Mail und Glocke). */
+async function notifyAboutOffer(
+  userId: string,
+  category: "new_bid" | "bid_updates" | "gig_updates",
+  heading: string,
+  body: string,
+  path: string,
+): Promise<void> {
+  const { notifyUserByEmail } = await import("@/lib/server/notifications.server");
+  const { emailTemplate, escapeHtml } = await import("@/lib/server/email.server");
+  await notifyUserByEmail({
+    userId,
+    category,
+    subject: heading,
+    html: emailTemplate({ heading, bodyLines: [escapeHtml(body)], ctaLabel: "Ansehen", ctaPath: path }),
+    inApp: { title: heading, body, link: path },
+  });
+}
+
+/** Titel und Verkäufer zu einem Preisvorschlag (Berechtigung prüft vorher die Datenbank-Funktion). */
+async function offerListing(listingId: string): Promise<{ title: string; helper_id: string } | null> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data } = await supabaseAdmin
+    .from("service_listings")
+    .select("title, helper_id")
+    .eq("id", listingId)
+    .maybeSingle();
+  return data;
+}
+
+const euros = (cents: number) => (cents / 100).toLocaleString("de-DE", { style: "currency", currency: "EUR" });
 
 export const createServiceListing = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: unknown) => parseInput(createServiceListingSchema, data))
+  .validator((data: unknown) => parseInput(createServiceListingSchema, data))
   .handler(async ({ context, data }) => {
     const { enforceUserRateLimit } = await import("@/lib/server/rate-limit.server");
     await enforceUserRateLimit(context.userId, "create_listing", 30, 3600);
@@ -308,7 +354,7 @@ export const createServiceListing = createServerFn({ method: "POST" })
     if (data.publish !== false && validationError) {
       throw new Error(validationError);
     }
-    if (data.publish !== false) await assertCanPublish(supabase, userId);
+    if (data.publish !== false) await assertCanPublish(userId);
 
     // Jugendschutz: Jugendliche veröffentlichen nicht selbst. Das Angebot wird als Entwurf gespeichert
     // und den Eltern zur Freigabe vorgelegt (siehe youth-offers.server.ts).
@@ -393,7 +439,7 @@ export function postalCodeProximity(
  */
 export const getServiceListings = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((filters: unknown) => parseInput(serviceListingFiltersSchema, filters))
+  .validator((filters: unknown) => parseInput(serviceListingFiltersSchema, filters))
   .handler(async ({ context, data: filters }) => {
     const { supabase } = context;
 
@@ -473,9 +519,9 @@ export const getMyServiceListings = createServerFn({ method: "GET" })
  */
 export const getServiceListingById = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((id: unknown) => parseInput(listingIdSchema, id))
+  .validator((id: unknown) => parseInput(listingIdSchema, id))
   .handler(async ({ context, data: id }) => {
-    const { supabase } = context;
+    const { supabase, userId } = context;
 
     const { data, error } = await supabase
       .from("service_listings")
@@ -488,7 +534,9 @@ export const getServiceListingById = createServerFn({ method: "GET" })
     const profiles = await fetchProfilesByIds(supabase, [data.helper_id]);
     const business = await fetchBusinessIds(supabase, [(data as unknown as ListingRow).helper_id]);
     const profile = profiles.get(data.helper_id);
-    return mapListing({
+    const { canChat } = await import("@/lib/server/chat-access.server");
+    const canMessage = await canChat(userId, data.helper_id);
+    const listing = mapListing({
       ...(data as ListingRow),
       profiles: profile
         ? {
@@ -498,11 +546,12 @@ export const getServiceListingById = createServerFn({ method: "GET" })
           }
         : null,
     });
+    return { ...listing, canMessage };
   });
 
 export const updateServiceListing = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) => parseInput(updateServiceListingSchema, input))
+  .validator((input: unknown) => parseInput(updateServiceListingSchema, input))
   .handler(async ({ context, data: input }) => {
     const { supabase } = context;
     const d = input.data;
@@ -539,6 +588,25 @@ export const updateServiceListing = createServerFn({ method: "POST" })
     if (d.postalCode !== undefined) patch.postal_code = d.postalCode || null;
     if (d.photos !== undefined) patch.photos = d.photos;
 
+    // Gleiche Regeln wie beim Anlegen, geprüft am Ergebnis: Sonst ließe sich ein aktives Angebot ohne Preis speichern.
+    const { data: current, error: currentError } = await supabase
+      .from("service_listings")
+      .select("*")
+      .eq("id", input.id)
+      .maybeSingle();
+    if (currentError) throw currentError;
+    if (!current) throw new Error("Dieses Angebot gibt es nicht mehr.");
+    if (current.status === "active") {
+      const next = mapListing({ ...current, ...patch } as ListingRow);
+      const problem = validateListingInput({
+        ...next,
+        description: next.description ?? "",
+        location: next.location ?? "",
+        postalCode: next.postalCode ?? "",
+      });
+      if (problem) throw new Error(problem);
+    }
+
     const { data: listing, error } = await supabase
       .from("service_listings")
       .update(patch)
@@ -552,7 +620,7 @@ export const updateServiceListing = createServerFn({ method: "POST" })
 
 export const deleteServiceListing = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((id: unknown) => parseInput(listingIdSchema, id))
+  .validator((id: unknown) => parseInput(listingIdSchema, id))
   .handler(async ({ context, data: id }) => {
     const { supabase } = context;
 
@@ -580,10 +648,10 @@ export const deleteServiceListing = createServerFn({ method: "POST" })
  */
 export const publishServiceListing = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((id: unknown) => parseInput(listingIdSchema, id))
+  .validator((id: unknown) => parseInput(listingIdSchema, id))
   .handler(async ({ context, data: id }) => {
     const { supabase, userId } = context;
-    await assertCanPublish(supabase, userId);
+    await assertCanPublish(userId);
 
     // Jugendliche: zuerst die Eltern fragen (liegt die Freigabe schon vor, geht es normal weiter).
     {
@@ -650,7 +718,7 @@ export const publishServiceListing = createServerFn({ method: "POST" })
  */
 export const unpublishServiceListing = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((id: unknown) => parseInput(listingIdSchema, id))
+  .validator((id: unknown) => parseInput(listingIdSchema, id))
   .handler(async ({ context, data: id }) => {
     const { supabase } = context;
 
@@ -682,7 +750,7 @@ export const unpublishServiceListing = createServerFn({ method: "POST" })
 
 export const getAuctionBids = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((listingId: unknown) => parseInput(listingIdSchema, listingId))
+  .validator((listingId: unknown) => parseInput(listingIdSchema, listingId))
   .handler(async ({ context, data: listingId }) => {
     const { supabase } = context;
 
@@ -717,18 +785,22 @@ export const getAuctionBids = createServerFn({ method: "GET" })
  */
 export const placeAuctionBid = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) => parseInput(listingAmountSchema, input))
+  .validator((input: unknown) => parseInput(listingAmountSchema, input))
   .handler(async ({ context, data: input }) => {
     const { enforceUserRateLimit } = await import("@/lib/server/rate-limit.server");
     await enforceUserRateLimit(context.userId, "auction_bid", 60, 3600);
     const { supabase } = context;
+    const where = await checkedAddress(input);
 
     const { data, error } = await supabase.rpc("place_auction_bid", {
       p_listing_id: input.listingId,
       p_amount_cents: input.amountCents,
+      p_address: where.address,
+      p_postal_code: where.postalCode,
+      p_district: input.district,
     });
 
-    if (error) throw error;
+    if (error) throw rpcError(error);
     return mapBid(data as BidRow);
   });
 
@@ -739,16 +811,47 @@ export const placeAuctionBid = createServerFn({ method: "POST" })
  */
 export const endAuction = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((listingId: unknown) => parseInput(listingIdSchema, listingId))
+  .validator((listingId: unknown) => parseInput(listingIdSchema, listingId))
   .handler(async ({ context, data: listingId }) => {
     const { supabase } = context;
 
     const { data, error } = await supabase.rpc("end_auction_listing", {
       p_listing_id: listingId,
     });
-    if (error) throw error;
+    if (error) throw rpcError(error);
 
     const result = Array.isArray(data) ? data[0] : data;
+    // Nur der Aufruf, der die Auktion wirklich beendet hat, benachrichtigt (alle späteren liefern ended = false).
+    if (result?.ended) {
+      const listing = await offerListing(listingId);
+      if (listing && result.winner_id && result.winning_bid_cents) {
+        await notifyAboutOffer(
+          result.winner_id,
+          "bid_updates",
+          "Du hast die Auktion gewonnen",
+          `Dein Gebot von ${euros(result.winning_bid_cents)} für „${listing.title}“ war das höchste. Schlage jetzt einen Termin vor.`,
+          "/my-gigs",
+        );
+        await notifyAboutOffer(
+          listing.helper_id,
+          "gig_updates",
+          "Deine Auktion ist beendet",
+          `„${listing.title}“ ging für ${euros(result.winning_bid_cents)} weg. Bitte bestätige den Auftrag.`,
+          "/gigs",
+        );
+      } else if (listing) {
+        await notifyAboutOffer(
+          listing.helper_id,
+          "gig_updates",
+          "Deine Auktion ist beendet",
+          result.reserve_not_met
+            ? `Für „${listing.title}“ wurde dein Mindestpreis nicht erreicht. Du kannst das Angebot neu einstellen.`
+            : `Für „${listing.title}“ gab es kein gültiges Gebot. Du kannst das Angebot neu einstellen.`,
+          "/sell",
+        );
+      }
+      if (result.gig_id) await withGuardianRequest({ id: result.gig_id });
+    }
     return {
       ended: !!result?.ended,
       winnerId: result?.winner_id ?? null,
@@ -764,28 +867,31 @@ export const endAuction = createServerFn({ method: "POST" })
 
 export const makeOffer = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) => parseInput(makeOfferSchema, input))
+  .validator((input: unknown) => parseInput(makeOfferSchema, input))
   .handler(async ({ context, data: input }) => {
     const { enforceUserRateLimit } = await import("@/lib/server/rate-limit.server");
     await enforceUserRateLimit(context.userId, "make_offer", 30, 3600);
-    const { supabase, userId } = context;
+    const where = await checkedAddress(input);
+    const { data, error } = await context.supabase.rpc("make_service_offer", {
+      p_listing_id: input.listingId,
+      p_amount_cents: input.amountCents,
+      p_message: input.message || null,
+      p_address: where.address,
+      p_postal_code: where.postalCode,
+      p_district: input.district,
+    });
+    if (error) throw rpcError(error);
 
-    if (input.amountCents <= 0) {
-      throw new Error("Das Angebot muss größer als 0€ sein.");
+    const listing = await offerListing(input.listingId);
+    if (listing) {
+      await notifyAboutOffer(
+        listing.helper_id,
+        "new_bid",
+        "Neuer Preisvorschlag",
+        `Jemand schlägt dir ${euros(input.amountCents)} für „${listing.title}“ vor.`,
+        "/sell",
+      );
     }
-
-    const { data, error } = await supabase
-      .from("offers")
-      .insert({
-        listing_id: input.listingId,
-        offerer_id: userId,
-        amount_cents: input.amountCents,
-        message: input.message || null,
-      })
-      .select()
-      .single();
-
-    if (error) throw error;
     return mapOffer(data as OfferRow);
   });
 
@@ -794,7 +900,7 @@ export const makeOffer = createServerFn({ method: "POST" })
  */
 export const getOffersForListing = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((listingId: unknown) => parseInput(listingIdSchema, listingId))
+  .validator((listingId: unknown) => parseInput(listingIdSchema, listingId))
   .handler(async ({ context, data: listingId }) => {
     const { supabase } = context;
 
@@ -884,109 +990,100 @@ export const getReceivedOffers = createServerFn({ method: "GET" })
 
 export const counterOffer = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) => parseInput(offerAmountSchema, input))
+  .validator((input: unknown) => parseInput(offerAmountSchema, input))
   .handler(async ({ context, data: input }) => {
     const { enforceUserRateLimit } = await import("@/lib/server/rate-limit.server");
     await enforceUserRateLimit(context.userId, "counter_offer", 30, 3600);
-    const { supabase } = context;
+    const { data, error } = await context.supabase.rpc("counter_service_offer", {
+      p_offer_id: input.offerId,
+      p_amount_cents: input.amountCents,
+    });
+    if (error) throw rpcError(error);
 
-    if (input.amountCents <= 0) {
-      throw new Error("Das Gegenangebot muss größer als 0€ sein.");
+    const offer = data as OfferRow;
+    const listing = await offerListing(offer.listing_id);
+    if (listing) {
+      await notifyAboutOffer(
+        offer.offerer_id,
+        "bid_updates",
+        "Gegenangebot erhalten",
+        `Für „${listing.title}“ bietet dir der Helfer ${euros(input.amountCents)} an. Du kannst annehmen oder absagen.`,
+        "/service-listings",
+      );
     }
-
-    const { data, error } = await supabase
-      .from("offers")
-      .update({ amount_cents: input.amountCents, status: "countered" })
-      .eq("id", input.offerId)
-      .select()
-      .single();
-
-    if (error) throw error;
-    return mapOffer(data as OfferRow);
+    return mapOffer(offer);
   });
+
+/** Verkäufer lehnt ab, Käufer zieht zurück. Welche Seite handelt, stellt die Datenbank fest. */
+async function closeOffer(
+  supabase: SupabaseClient<Database>,
+  userId: string,
+  offerId: string,
+): Promise<ServiceOffer> {
+  const { data, error } = await supabase.rpc("close_service_offer", { p_offer_id: offerId });
+  if (error) throw rpcError(error);
+
+  const offer = data as OfferRow;
+  const listing = await offerListing(offer.listing_id);
+  if (listing) {
+    const byBuyer = offer.offerer_id === userId;
+    await notifyAboutOffer(
+      byBuyer ? listing.helper_id : offer.offerer_id,
+      "bid_updates",
+      byBuyer ? "Preisvorschlag zurückgezogen" : "Preisvorschlag abgelehnt",
+      byBuyer
+        ? `Der Preisvorschlag für „${listing.title}“ wurde zurückgezogen.`
+        : `Dein Preisvorschlag für „${listing.title}“ wurde leider abgelehnt.`,
+      byBuyer ? "/sell" : "/service-listings",
+    );
+  }
+  return mapOffer(offer);
+}
 
 export const rejectOffer = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((offerId: unknown) => parseInput(offerIdSchema, offerId))
-  .handler(async ({ context, data: offerId }) => {
-    const { supabase } = context;
-
-    const { data, error } = await supabase
-      .from("offers")
-      .update({ status: "rejected" })
-      .eq("id", offerId)
-      .select()
-      .single();
-
-    if (error) throw error;
-    return mapOffer(data as OfferRow);
-  });
+  .validator((offerId: unknown) => parseInput(offerIdSchema, offerId))
+  .handler(({ context, data: offerId }) => closeOffer(context.supabase, context.userId, offerId));
 
 export const withdrawOffer = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((offerId: unknown) => parseInput(offerIdSchema, offerId))
-  .handler(async ({ context, data: offerId }) => {
-    const { supabase } = context;
-
-    const { data, error } = await supabase
-      .from("offers")
-      .update({ status: "withdrawn" })
-      .eq("id", offerId)
-      .select()
-      .single();
-
-    if (error) throw error;
-    return mapOffer(data as OfferRow);
-  });
+  .validator((offerId: unknown) => parseInput(offerIdSchema, offerId))
+  .handler(({ context, data: offerId }) => closeOffer(context.supabase, context.userId, offerId));
 
 /**
- * Angebot annehmen: erstellt Gig + Escrow und markiert das Listing als
- * verkauft. Läuft über die accept_service_offer() Datenbankfunktion, da der
- * Verkäufer hier einen Gig im Namen des Käufers (offerer) anlegt.
+ * Preisvorschlag annehmen: der Verkäufer den Vorschlag, der Käufer das Gegenangebot. Erstellt Auftrag und
+ * Zahlungseintrag und beendet das Angebot (Datenbankfunktion accept_service_offer).
  */
 export const acceptOffer = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((offerId: unknown) => parseInput(offerIdSchema, offerId))
+  .validator((offerId: unknown) => parseInput(offerIdSchema, offerId))
   .handler(async ({ context, data: offerId }) => {
-    const { supabase } = context;
+    const { supabase, userId } = context;
 
     const { data, error } = await supabase.rpc("accept_service_offer", {
       p_offer_id: offerId,
     });
 
-    if (error) throw error;
+    if (error || !data) throw rpcError(error);
+    const byBuyer = data.customer_id === userId;
+    const other = byBuyer ? data.assigned_helper_id : data.customer_id;
+    if (other) {
+      await notifyAboutOffer(
+        other,
+        "bid_updates",
+        byBuyer ? "Gegenangebot angenommen" : "Preisvorschlag angenommen",
+        byBuyer
+          ? `Dein Gegenangebot für „${data.title}“ wurde angenommen. Bitte bestätige den Auftrag.`
+          : `Dein Preisvorschlag für „${data.title}“ wurde angenommen. Schlage jetzt einen Termin vor.`,
+        byBuyer ? "/gigs" : "/my-gigs",
+      );
+    }
     return withGuardianRequest(data);
   });
 
 // ---------------------------------------------------------------------------
 // Purchase
 // ---------------------------------------------------------------------------
-
-/** Fehlercodes der Datenbank-Funktionen in verständliche Meldungen übersetzen (vorher sah man z. B. "listing_not_active"). */
-const RPC_MESSAGES: Record<string, string> = {
-  listing_not_found: "Dieses Angebot gibt es nicht mehr.",
-  listing_not_active: "Dieses Angebot ist nicht mehr verfügbar.",
-  cannot_purchase_own_listing: "Du kannst dein eigenes Angebot nicht buchen.",
-  auctions_cannot_be_booked_directly: "Auktionen können nicht direkt gebucht werden.",
-  listing_has_no_price: "Für dieses Angebot ist kein Preis hinterlegt.",
-  scheduled_too_soon: "Der Termin muss mindestens 2 Stunden in der Zukunft liegen.",
-  account_restricted: "Dein Konto ist derzeit eingeschränkt.",
-  user_blocked: "Dieser Helfer ist für dich nicht buchbar.",
-  helper_not_bookable: "Dieser Helfer ist derzeit nicht buchbar.",
-  helper_on_vacation: "Der Helfer ist zu diesem Zeitpunkt im Urlaub.",
-  helper_not_available: "Zu diesem Zeitpunkt hat der Helfer schon einen anderen Termin. Bitte wähle eine andere Zeit.",
-  gig_not_found: "Dieser Auftrag wurde nicht gefunden.",
-  gig_not_pending_helper: "Diese Anfrage wurde schon beantwortet.",
-  not_authorized: "Dafür fehlt dir die Berechtigung.",
-  not_authenticated: "Bitte melde dich an.",
-};
-
-function rpcError(error: { message?: string } | null): Error {
-  const msg = error?.message ?? "";
-  const hit = Object.entries(RPC_MESSAGES).find(([code]) => msg.includes(code));
-  return new Error(hit ? hit[1] : msg || "Das hat nicht geklappt.");
-}
-
 
 /**
  * Angebot kaufen: Festpreis/Verhandlungspreis direkt, oder Sofortkauf-Preis
@@ -996,26 +1093,50 @@ function rpcError(error: { message?: string } | null): Error {
  */
 export const purchaseServiceListing = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) => parseInput(buyListingSchema, input))
+  .validator((input: unknown) => parseInput(buyListingSchema, input))
   .handler(async ({ context, data: input }) => {
+    const { enforceUserRateLimit } = await import("@/lib/server/rate-limit.server");
+    await enforceUserRateLimit(context.userId, "purchase_listing", 20, 3600);
     const { supabase } = context;
+    const where = await checkedAddress(input);
 
     const { data, error } = await supabase.rpc("purchase_service_listing", {
       p_listing_id: input.listingId,
       p_buy_now: input.buyNow ?? false,
+      p_address: where.address,
+      p_postal_code: where.postalCode,
+      p_district: input.district,
     });
 
-    if (error) throw rpcError(error);
+    if (error || !data) throw rpcError(error);
+    const listing = await offerListing(input.listingId);
+    if (listing) {
+      await notifyAboutOffer(
+        listing.helper_id,
+        "gig_updates",
+        "Dein Angebot wurde gebucht",
+        `„${listing.title}“ wurde zum Sofortpreis gebucht. Bitte bestätige den Auftrag.`,
+        "/gigs",
+      );
+    }
     return withGuardianRequest(data);
   });
 
 export const purchaseWithSchedule = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) => parseInput(purchaseWithScheduleSchema, input))
+  .validator((input: unknown) => parseInput(purchaseWithScheduleSchema, input))
   .handler(async ({ context, data: input }) => {
     const { enforceUserRateLimit } = await import("@/lib/server/rate-limit.server");
     await enforceUserRateLimit(context.userId, "purchase_schedule", 20, 3600);
     const { supabase, userId } = context;
+    const where = await checkedAddress(input);
+    const { checkBookingContent } = await import("@/lib/gig-quality");
+    const issues = checkBookingContent({
+      description: input.message ?? "",
+      scheduledAt: input.scheduledAt,
+      address: input.address,
+    });
+    if (issues.length > 0) throw new Error(issues.map((i) => i.message).join(" "));
 
     // Echte Daten des Helfers prüfen, bevor der Auftrag angelegt wird (Urlaub, belegte Termine,
     // Jugendschutz-Zeiten, Eltern-Zustimmung). Die Datenbank-Funktion prüft zusätzlich.
@@ -1045,9 +1166,12 @@ export const purchaseWithSchedule = createServerFn({ method: "POST" })
       p_scheduled_at: input.scheduledAt,
       p_scheduled_end: input.scheduledEnd || null,
       p_message: input.message || null,
+      p_address: where.address,
+      p_postal_code: where.postalCode,
+      p_district: input.district,
     });
 
-    if (error) throw rpcError(error);
+    if (error || !data) throw rpcError(error);
 
     // Der Helfer muss von der Anfrage erfahren (vorher gab es keine Benachrichtigung).
     const { notifyUserByEmail } = await import("@/lib/server/notifications.server");
@@ -1081,7 +1205,7 @@ export const purchaseWithSchedule = createServerFn({ method: "POST" })
 
 export const respondToBooking = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) => parseInput(respondToBookingSchema, input))
+  .validator((input: unknown) => parseInput(respondToBookingSchema, input))
   .handler(async ({ context, data: input }) => {
     const { supabase, userId } = context;
 
@@ -1133,7 +1257,7 @@ export const respondToBooking = createServerFn({ method: "POST" })
         skipEmail: input.accept,
         inApp: {
           title: input.accept ? "Buchung bestätigt" : "Buchungsanfrage abgelehnt",
-          body: `„${gigBefore.title}“ (${gigBefore.service_type})`,
+          body: `„${gigBefore.title}“`,
           link: "/my-gigs",
         },
       });

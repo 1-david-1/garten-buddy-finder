@@ -2,14 +2,15 @@ import { createFileRoute, redirect, Link } from "@tanstack/react-router";
 import { createServerFn, useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { z } from "zod";
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
 import { useAppNavItems } from "@/lib/use-app-nav";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Bell, Calendar, MessageSquare, Tag, Banknote, Info, Check, Circle } from "lucide-react";
+import { Bell, Calendar, MessageSquare, Tag, Info, Check, Circle } from "lucide-react";
 import { toast } from "sonner";
 import { ContractNotice } from "@/components/contract-notice";
+import { markNotificationsRead, type AppNotification } from "@/lib/notifications.functions";
 import { respondToBooking } from "@/lib/service-listings.functions";
+import { SERVICE_TYPES } from "@/lib/service-types";
 import { cn } from "@/lib/utils";
 import { ADDRESS_AFTER_ACCEPTANCE_NOTE, fetchGigLocations, publicLocationLabel } from "@/lib/gig-location";
 
@@ -28,19 +29,9 @@ interface BookingRequest {
   } | null;
 }
 
-interface Notification {
-  id: string;
-  type: string;
-  title: string;
-  content: string | null;
-  link: string | null;
-  is_read: boolean;
-  created_at: string;
-}
-
 export const getInboxDataFn = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }): Promise<{ bookingRequests: BookingRequest[]; notifications: Notification[] }> => {
+  .handler(async ({ context }): Promise<{ bookingRequests: BookingRequest[]; notifications: AppNotification[] }> => {
     const { supabase, userId } = context;
 
     // Fetch booking requests
@@ -48,7 +39,7 @@ export const getInboxDataFn = createServerFn({ method: "GET" })
       .from("gigs")
       .select("id, service_type, description, district, scheduled_at, budget_cents, status, created_at, customer_id")
       .eq("assigned_helper_id", userId)
-      .eq("status", "negotiating")
+      .eq("status", "pending_helper")
       .order("created_at", { ascending: false });
 
     const locations = await fetchGigLocations(supabase, (gigs || []).map((g) => g.id));
@@ -72,43 +63,24 @@ export const getInboxDataFn = createServerFn({ method: "GET" })
       customer: profileById.get(g.customer_id) ?? null,
     }));
 
-    // Fetch notifications
-    const { data: notifications, error } = await supabase
+    const { data: rows, error } = await supabase
       .from("notifications")
-      .select("id, type, title, content, link, is_read, created_at")
+      .select("id, category, title, body, link, read_at, created_at")
       .eq("user_id", userId)
       .order("created_at", { ascending: false })
       .limit(50);
-      
-    // Handle case where notifications table doesn't exist yet (before migration runs)
-    if (error && error.code === '42P01') {
-      return { bookingRequests, notifications: [] };
-    }
+    if (error) throw error;
 
-    return { bookingRequests, notifications: (notifications as Notification[]) || [] };
-  });
-
-export const markNotificationReadFn = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .validator(z.object({ notificationId: z.string().uuid() }))
-  .handler(async ({ data, context }) => {
-    const { supabase, userId } = context;
-    await supabase
-      .from("notifications")
-      .update({ is_read: true })
-      .eq("id", data.notificationId)
-      .eq("user_id", userId);
-  });
-
-export const markAllNotificationsReadFn = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
-    const { supabase, userId } = context;
-    await supabase
-      .from("notifications")
-      .update({ is_read: true })
-      .eq("user_id", userId)
-      .eq("is_read", false);
+    const notifications = (rows ?? []).map((n) => ({
+      id: n.id,
+      category: n.category,
+      title: n.title,
+      body: n.body,
+      link: n.link,
+      readAt: n.read_at,
+      createdAt: n.created_at,
+    }));
+    return { bookingRequests, notifications };
   });
 
 export const Route = createFileRoute("/_authenticated/inbox")({
@@ -128,6 +100,7 @@ export const Route = createFileRoute("/_authenticated/inbox")({
 
 function InboxPage() {
   const respondFn = useServerFn(respondToBooking);
+  const markReadFn = useServerFn(markNotificationsRead);
   const respond = async (gigId: string, accept: boolean) => {
     try {
       await respondFn({ data: { gigId, accept } });
@@ -138,7 +111,7 @@ function InboxPage() {
   };
   // Typ von Hand festgelegt: Die Seitenleiste ist in fast jeder Seite eingebunden und hängt so am gesamten Routenbaum.
   // Je nach Größe des Baums verliert Route.useLoaderData() dadurch ihren Typ (Zirkelbezug in der Typ-Auflösung).
-  const loaderData = Route.useLoaderData() as { bookingRequests: BookingRequest[]; notifications: Notification[] };
+  const loaderData = Route.useLoaderData() as { bookingRequests: BookingRequest[]; notifications: AppNotification[] };
   const { navItems } = useAppNavItems();
 
   const formatDate = (dateStr: string) => {
@@ -155,16 +128,15 @@ function InboxPage() {
 
   const getIconForType = (type: string) => {
     switch (type) {
-      case "message": return <MessageSquare className="w-5 h-5 text-blue-500" />;
-      case "gig_status": return <Calendar className="w-5 h-5 text-orange-500" />;
-      case "market_offer": return <Tag className="w-5 h-5 text-emerald-500" />;
-      case "payment_received": return <Banknote className="w-5 h-5 text-amber-500" />;
-      case "booking_request": return <Bell className="w-5 h-5 text-primary" />;
+      case "messages": return <MessageSquare className="w-5 h-5 text-blue-500" />;
+      case "gig_updates": return <Calendar className="w-5 h-5 text-orange-500" />;
+      case "bid_updates": return <Tag className="w-5 h-5 text-emerald-500" />;
+      case "new_bid": return <Bell className="w-5 h-5 text-primary" />;
       default: return <Info className="w-5 h-5 text-muted-foreground" />;
     }
   };
 
-  const unreadCount = loaderData.notifications.filter(n => !n.is_read).length;
+  const unreadCount = loaderData.notifications.filter(n => !n.readAt).length;
 
   return (
     <DashboardShell title="Postfach" navItems={navItems} activeKey="inbox">
@@ -172,7 +144,7 @@ function InboxPage() {
         <div>
           <h1 className="font-brand text-2xl">Postfach</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Ihre Buchungsanfragen und Benachrichtigungen
+            Deine Buchungsanfragen und Benachrichtigungen
           </p>
         </div>
       </div>
@@ -208,8 +180,12 @@ function InboxPage() {
             <button 
               className="text-sm text-muted-foreground hover:text-foreground flex items-center gap-1 transition-colors"
               onClick={async () => {
-                await markAllNotificationsReadFn({});
-                window.location.reload();
+                try {
+                  await markReadFn({ data: { all: true } });
+                  window.location.reload();
+                } catch (e) {
+                  toast.error((e as Error).message);
+                }
               }}
             >
               <Check className="w-4 h-4" /> Alle als gelesen markieren
@@ -226,15 +202,16 @@ function InboxPage() {
           ) : (
             <div className="space-y-3">
               {loaderData.notifications.map((notification) => {
-                const isUnread = !notification.is_read;
+                const isUnread = !notification.readAt;
                 return (
                   <Link 
                     to={notification.link || "#"}
                     key={notification.id}
-                    onClick={async (e) => {
+                    onClick={(e: React.MouseEvent) => {
                       if (!notification.link) e.preventDefault();
                       if (isUnread) {
-                        markNotificationReadFn({ data: { notificationId: notification.id }}); // Non-blocking
+                        // nicht warten: Die Seite öffnet sich auch, wenn das Markieren scheitert
+                        markReadFn({ data: { notificationId: notification.id } }).catch(() => {});
                       }
                     }}
                     className={cn(
@@ -244,7 +221,7 @@ function InboxPage() {
                   >
                     <div className="flex gap-4">
                       <div className="mt-1 shrink-0">
-                        {getIconForType(notification.type)}
+                        {getIconForType(notification.category)}
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="flex items-start justify-between gap-2">
@@ -252,12 +229,12 @@ function InboxPage() {
                             {notification.title}
                           </h3>
                           <span className="text-xs text-muted-foreground whitespace-nowrap pt-1">
-                            {formatDate(notification.created_at)}
+                            {formatDate(notification.createdAt)}
                           </span>
                         </div>
-                        {notification.content && (
+                        {notification.body && (
                           <p className={cn("text-sm mt-1 line-clamp-2", isUnread ? "text-muted-foreground" : "text-muted-foreground/70")}>
-                            {notification.content}
+                            {notification.body}
                           </p>
                         )}
                       </div>
@@ -305,7 +282,9 @@ function InboxPage() {
                   <div className="bg-muted/30 rounded-lg p-4 space-y-2 text-sm">
                     <div className="flex justify-between">
                       <span className="text-muted-foreground">Leistung:</span>
-                      <span className="font-medium">{booking.service_type}</span>
+                      <span className="font-medium">
+                        {SERVICE_TYPES.find((t) => t.value === booking.service_type)?.label ?? booking.service_type}
+                      </span>
                     </div>
                     {booking.description && (
                       <div className="flex justify-between">

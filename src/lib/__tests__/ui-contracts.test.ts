@@ -39,7 +39,7 @@ describe("Deutsche Ortszeit statt Server-Zeit", () => {
 describe("Auszahlung läuft über die atomare Datenbank-Funktion", () => {
   it("completeGig ruft complete_gig_and_release auf und schreibt nicht mehr selbst in earnings_tracker", () => {
     const gigs = read("src/lib/gigs.functions.ts");
-    const fn = gigs.slice(gigs.indexOf("export const completeGig"), gigs.indexOf("const CANCELLABLE_STATUSES"));
+    const fn = gigs.slice(gigs.indexOf("export const completeGig"), gigs.indexOf("export interface CancelGigInput"));
     expect(fn).toContain('rpc("complete_gig_and_release"');
     expect(fn).not.toContain("earnings_tracker");
     expect(fn).not.toContain('"escrow_transactions"');

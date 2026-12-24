@@ -21,6 +21,13 @@ import {
 } from "@/components/ui/dialog";
 import { formatEuros } from "@/lib/utils";
 import { SERVICE_TYPES } from "@/lib/service-types";
+import { parseEuroToCents } from "@/lib/money";
+import {
+  EMPTY_JOB_ADDRESS,
+  isJobAddressComplete,
+  JobAddressFields,
+  type JobAddress,
+} from "@/components/booking/job-address-fields";
 import { useAuth } from "@/lib/auth";
 import { QueryErrorCard } from "@/components/query-error-card";
 import {
@@ -70,6 +77,9 @@ function ServiceListingDetailPage() {
   const [bookingStart, setBookingStart] = useState("");
   const [bookingEnd, setBookingEnd] = useState("");
   const [bookingMessage, setBookingMessage] = useState("");
+  // Gilt für Buchung, Preisvorschlag, Gebot und Sofortpreis auf dieser Seite
+  const [jobAddress, setJobAddress] = useState<JobAddress>(EMPTY_JOB_ADDRESS);
+  const [buyNowOpen, setBuyNowOpen] = useState(false);
   const [hasTriedAutoEnd, setHasTriedAutoEnd] = useState(false);
   const [activePhoto, setActivePhoto] = useState(0);
 
@@ -106,6 +116,7 @@ function ServiceListingDetailPage() {
       queryClient.invalidateQueries({ queryKey: ["service-listing", id] });
       queryClient.invalidateQueries({ queryKey: ["auction-bids", id] });
     },
+    onError: (err) => toast.error((err as Error).message),
   });
 
   // Auto-close ended auctions once, when viewed (idempotent server-side).
@@ -117,27 +128,40 @@ function ServiceListingDetailPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [auctionEnded, hasTriedAutoEnd]);
 
+  /** Adresse für den Server; die Knöpfe sind erst aktiv, wenn sie vollständig ist. */
+  const requireAddress = () => {
+    if (!isJobAddressComplete(jobAddress)) throw new Error("Bitte gib die vollständige Adresse in Freiburg an.");
+    return jobAddress;
+  };
+  const addressOk = isJobAddressComplete(jobAddress);
+
   const purchaseMutation = useMutation({
-    mutationFn: (buyNow: boolean) =>
-      purchaseFn({ data: { listingId: id, buyNow } }),
-    onSuccess: () => {
-      toast.success("Kauf abgeschlossen! Der Auftrag wurde erstellt.");
+    mutationFn: async () => purchaseFn({ data: { listingId: id, buyNow: true, ...requireAddress() } }),
+    onSuccess: (gig) => {
+      toast.success("Gebucht! Schlage jetzt einen Termin vor. Der Helfer muss den Auftrag noch bestätigen.");
+      if (gig.guardian) toast.info(gig.guardian.message);
       navigate({ to: "/my-gigs" });
     },
     onError: (err) => toast.error((err as Error).message),
   });
 
   const bookingMutation = useMutation({
-    mutationFn: () =>
-      purchaseWithScheduleFn({
+    mutationFn: async () => {
+      const start = new Date(bookingStart);
+      const end = bookingEnd ? new Date(bookingEnd) : null;
+      if (end && end <= start) throw new Error("Das Ende muss nach dem Beginn liegen.");
+      return purchaseWithScheduleFn({
         data: {
           listingId: id,
-          scheduledAt: new Date(bookingStart).toISOString(),
-          scheduledEnd: bookingEnd ? new Date(bookingEnd).toISOString() : undefined,
+          scheduledAt: start.toISOString(),
+          scheduledEnd: end?.toISOString(),
           message: bookingMessage,
+          ...requireAddress(),
         },
-      }),
-    onSuccess: () => {
+      });
+    },
+    onSuccess: (gig) => {
+      if (gig.guardian) toast.info(gig.guardian.message);
       toast.success("Anfrage gesendet – der Helfer wird benachrichtigt");
       setBookingDialogOpen(false);
       navigate({ to: "/my-gigs" });
@@ -161,8 +185,8 @@ function ServiceListingDetailPage() {
   });
 
   const bidMutation = useMutation({
-    mutationFn: (cents: number) =>
-      placeBidFn({ data: { listingId: id, amountCents: cents } }),
+    mutationFn: async (cents: number) =>
+      placeBidFn({ data: { listingId: id, amountCents: cents, ...requireAddress() } }),
     onSuccess: () => {
       toast.success("Gebot abgegeben!");
       setBidDialogOpen(false);
@@ -174,16 +198,18 @@ function ServiceListingDetailPage() {
   });
 
   const offerMutation = useMutation({
-    mutationFn: (input: { cents: number; message: string }) =>
+    mutationFn: async (input: { cents: number; message: string }) =>
       makeOfferFn({
         data: {
           listingId: id,
           amountCents: input.cents,
           message: input.message,
+          ...requireAddress(),
         },
       }),
     onSuccess: () => {
-      toast.success("Angebot gesendet!");
+      toast.success("Preisvorschlag gesendet! Die Antwort findest du unter „Angebote“ → „Meine Preisvorschläge“.");
+      queryClient.invalidateQueries({ queryKey: ["my-offers"] });
       setOfferDialogOpen(false);
       setOfferAmount("");
       setOfferMessage("");
@@ -230,6 +256,8 @@ function ServiceListingDetailPage() {
   }
 
   const isOwner = user?.id === listing.helperId;
+  const bidCents = parseEuroToCents(bidAmount);
+  const offerCents = parseEuroToCents(offerAmount);
   const minNextBid =
     (listing.currentPriceCents ?? listing.startPriceCents ?? 0) +
     (listing.minBidIncrementCents ?? 50);
@@ -372,7 +400,7 @@ function ServiceListingDetailPage() {
               {listing.status !== "active" ? (
                 <div>
                   <Badge variant="outline" className="mb-2">
-                    {listing.status === "sold" && "Verkauft"}
+                    {listing.status === "sold" && "Vergeben"}
                     {listing.status === "expired" && "Beendet"}
                     {listing.status === "draft" && "Entwurf"}
                     {listing.status === "cancelled" && "Storniert"}
@@ -426,10 +454,9 @@ function ServiceListingDetailPage() {
                         <Button
                           variant="outline"
                           className="w-full"
-                          onClick={() => purchaseMutation.mutate(true)}
-                          disabled={purchaseMutation.isPending}
+                          onClick={() => setBuyNowOpen(true)}
                         >
-                          Sofort kaufen für{" "}
+                          Zum Sofortpreis buchen:{" "}
                           {formatEuros(listing.buyNowPriceCents)}
                         </Button>
                       )}
@@ -450,7 +477,7 @@ function ServiceListingDetailPage() {
                         className="w-full"
                         onClick={() => setBookingDialogOpen(true)}
                       >
-                        Jetzt kaufen
+                        Termin anfragen
                       </Button>
                       {listing.listingType === "negotiable" && (
                         <Button
@@ -458,19 +485,26 @@ function ServiceListingDetailPage() {
                           className="w-full"
                           onClick={() => setOfferDialogOpen(true)}
                         >
-                          Angebot machen
+                          Preis vorschlagen
                         </Button>
                       )}
                     </>
                   )}
-                  <Button
-                    variant="outline"
-                    className="w-full"
-                    onClick={() => messageSellerMutation.mutate()}
-                    disabled={messageSellerMutation.isPending}
-                  >
-                    Nachricht an Verkäufer
-                  </Button>
+                  {listing.canMessage ? (
+                    <Button
+                      variant="outline"
+                      className="w-full"
+                      onClick={() => messageSellerMutation.mutate()}
+                      disabled={messageSellerMutation.isPending}
+                    >
+                      Nachricht an den Helfer
+                    </Button>
+                  ) : (
+                    <p className="text-xs text-muted-foreground">
+                      Zum Schutz von Jugendlichen öffnet sich der Chat erst, wenn ihr einen gemeinsamen Auftrag habt.
+                      Frag dafür zuerst einen Termin an.
+                    </p>
+                  )}
                 </>
               )}
             </CardContent>
@@ -479,7 +513,7 @@ function ServiceListingDetailPage() {
       </div>
 
       <Dialog open={bidDialogOpen} onOpenChange={setBidDialogOpen}>
-        <DialogContent>
+        <DialogContent className="max-h-[85vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Gebot abgeben</DialogTitle>
           </DialogHeader>
@@ -498,17 +532,19 @@ function ServiceListingDetailPage() {
                 onChange={(e) => setBidAmount(e.target.value)}
                 className="mt-1"
               />
+              {bidAmount && (bidCents === null || bidCents < minNextBid) && (
+                <p className="mt-1 text-xs text-destructive">Bitte biete mindestens {formatEuros(minNextBid)}.</p>
+              )}
             </div>
+            <JobAddressFields value={jobAddress} onChange={setJobAddress} />
+            <p className="text-xs text-muted-foreground">
+              Dein Gebot ist verbindlich. Gewinnst du die Auktion, entsteht daraus ein Auftrag.
+            </p>
           </div>
           <DialogFooter>
             <Button
-              onClick={() => {
-                const cents = Math.round(
-                  parseFloat(bidAmount.replace(",", ".")) * 100,
-                );
-                bidMutation.mutate(cents);
-              }}
-              disabled={!bidAmount || bidMutation.isPending}
+              onClick={() => bidCents !== null && bidMutation.mutate(bidCents)}
+              disabled={bidCents === null || bidCents < minNextBid || !addressOk || bidMutation.isPending}
             >
               Gebot abgeben
             </Button>
@@ -517,13 +553,13 @@ function ServiceListingDetailPage() {
       </Dialog>
 
       <Dialog open={offerDialogOpen} onOpenChange={setOfferDialogOpen}>
-        <DialogContent>
+        <DialogContent className="max-h-[85vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>Angebot machen</DialogTitle>
+            <DialogTitle>Preis vorschlagen</DialogTitle>
           </DialogHeader>
           <div className="space-y-3">
             <div>
-              <Label htmlFor="offer-amount">Dein Angebot (€)</Label>
+              <Label htmlFor="offer-amount">Dein Preis (€)</Label>
               <Input
                 id="offer-amount"
                 type="text"
@@ -533,6 +569,9 @@ function ServiceListingDetailPage() {
                 onChange={(e) => setOfferAmount(e.target.value)}
                 className="mt-1"
               />
+              {offerAmount && offerCents === null && (
+                <p className="mt-1 text-xs text-destructive">Bitte gib einen Betrag an, zum Beispiel 30,00.</p>
+              )}
             </div>
             <div>
               <Label htmlFor="offer-message">Nachricht (optional)</Label>
@@ -543,27 +582,23 @@ function ServiceListingDetailPage() {
                 className="mt-1"
               />
             </div>
+            <JobAddressFields value={jobAddress} onChange={setJobAddress} />
           </div>
           <DialogFooter>
             <Button
-              onClick={() => {
-                const cents = Math.round(
-                  parseFloat(offerAmount.replace(",", ".")) * 100,
-                );
-                offerMutation.mutate({ cents, message: offerMessage });
-              }}
-              disabled={!offerAmount || offerMutation.isPending}
+              onClick={() => offerCents !== null && offerMutation.mutate({ cents: offerCents, message: offerMessage })}
+              disabled={offerCents === null || !addressOk || offerMutation.isPending}
             >
-              Angebot senden
+              Vorschlag senden
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
       <Dialog open={bookingDialogOpen} onOpenChange={setBookingDialogOpen}>
-        <DialogContent>
+        <DialogContent className="max-h-[85vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>Buchungsanfrage</DialogTitle>
+            <DialogTitle>Termin anfragen</DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-2">
             <div>
@@ -597,13 +632,34 @@ function ServiceListingDetailPage() {
                 className="mt-1"
               />
             </div>
+            <JobAddressFields value={jobAddress} onChange={setJobAddress} />
           </div>
           <DialogFooter>
             <Button
               onClick={() => bookingMutation.mutate()}
-              disabled={!bookingStart || bookingMutation.isPending}
+              disabled={!bookingStart || !addressOk || bookingMutation.isPending}
             >
-              Buchungsanfrage senden
+              Anfrage senden
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={buyNowOpen} onOpenChange={setBuyNowOpen}>
+        <DialogContent className="max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Zum Sofortpreis buchen</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <p className="text-sm text-muted-foreground">
+              „{listing.title}“ für {formatEuros(listing.buyNowPriceCents)}. Die Auktion endet damit sofort. Den Termin
+              schlägst du danach vor, bezahlt wird direkt beim Helfer.
+            </p>
+            <JobAddressFields value={jobAddress} onChange={setJobAddress} />
+          </div>
+          <DialogFooter>
+            <Button onClick={() => purchaseMutation.mutate()} disabled={!addressOk || purchaseMutation.isPending}>
+              Verbindlich buchen
             </Button>
           </DialogFooter>
         </DialogContent>

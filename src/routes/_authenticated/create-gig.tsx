@@ -1,3 +1,5 @@
+import { parseEuroToCents } from "@/lib/money";
+import { formatEuros } from "@/lib/utils";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
@@ -102,7 +104,8 @@ function CreateGigPage() {
   // Sofortige Prüfung (gleiche Regeln wie auf dem Server): Freiburg, Adressaufbau, Spam, Preis, Termin
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [submitted, setSubmitted] = useState(false);
-  const budgetCents = Math.round(parseFloat(budgetEuros) * 100);
+  const durationMinutes = Math.round(parseFloat(durationHours.replace(",", ".")) * 60) || 0;
+  const budgetCents = parseEuroToCents(budgetEuros) ?? 0;
   const scheduledIso = (() => {
     if (!scheduledDate) return null;
     const d = new Date(`${scheduledDate}T${scheduledTime}`);
@@ -115,11 +118,11 @@ function CreateGigPage() {
         description,
         address,
         postalCode,
-        budgetCents: Number.isFinite(budgetCents) ? budgetCents : 0,
-        durationMinutes: Math.round(parseFloat(durationHours) * 60) || 0,
+        budgetCents,
+        durationMinutes,
         scheduledAt: scheduledIso,
       }),
-    [title, description, address, postalCode, budgetCents, durationHours, scheduledIso],
+    [title, description, address, postalCode, budgetCents, durationMinutes, scheduledIso],
   );
   const touch = (field: string) => setTouched((t) => ({ ...t, [field]: true }));
   const issuesFor = (field: GigIssue["field"]) =>
@@ -134,14 +137,14 @@ function CreateGigPage() {
           title,
           description,
           serviceType,
-          budgetCents: Math.round(parseFloat(budgetEuros) * 100),
+          budgetCents,
           address,
           postalCode,
           district,
           scheduledAt: scheduledDate
             ? new Date(`${scheduledDate}T${scheduledTime}`).toISOString()
             : null,
-          durationMinutes: Math.round(parseFloat(durationHours) * 60),
+          durationMinutes,
           allowedAgeGroups,
           safetyConfirmed,
         },
@@ -526,7 +529,7 @@ function CreateGigPage() {
                 <div className="flex justify-between border-t border-primary/20 pt-2">
                   <span className="text-muted-foreground">Maximalbudget</span>
                   <span className="font-bold text-primary">
-                    {budgetEuros ? `${budgetEuros} €` : "—"}
+                    {budgetCents > 0 ? formatEuros(budgetCents) : "—"}
                   </span>
                 </div>
               </div>
@@ -578,7 +581,7 @@ function CreateGigPage() {
 
               <p className="text-[11px] text-muted-foreground text-center">
                 Der Auftrag ist sofort sichtbar. Du kannst ihn jederzeit
-                löschen.
+                zurückziehen.
               </p>
             </CardContent>
           </Card>

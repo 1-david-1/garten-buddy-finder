@@ -67,14 +67,16 @@ export const getMyProfile = createServerFn({ method: "GET" })
     // Mit 18 wird aus dem Jugendlichen-Konto automatisch ein Erwachsenen-Konto (best effort,
     // zusätzlich läuft das täglich per pg_cron, sofern verfügbar).
     try {
-      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      const { error: syncError } = await supabaseAdmin.rpc("sync_youth_to_adult", { _user_id: userId });
+      const admin = (await import("@/integrations/supabase/client.server")).supabaseAdmin;
+      const { error: syncError } = await admin.rpc("sync_youth_to_adult", { _user_id: userId });
       if (syncError) console.error("[profile] sync_youth_to_adult:", syncError.message);
     } catch (err) {
       console.error("[profile] sync_youth_to_adult:", (err as Error).message);
     }
 
-    const { data: profile, error } = await supabase
+    // Eigenes Profil vollständig (PLZ, USt-ID, Benachrichtigungen …): Diese Spalten gibt die Datenbank nur dem Server.
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: profile, error } = await supabaseAdmin
       .from("profiles")
       .select("*")
       .eq("id", userId)
@@ -99,9 +101,10 @@ export const getMyProfile = createServerFn({ method: "GET" })
  */
 export const updateProfile = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: unknown) => parseInput(profileUpdateSchema, data))
+  .validator((data: unknown) => parseInput(profileUpdateSchema, data))
   .handler(async ({ context, data: input }) => {
     const { supabase, userId } = context;
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const data = { ...input };
 
     // Auftraggeber bleiben im Pilotgebiet Freiburg ± 10 km
@@ -112,7 +115,7 @@ export const updateProfile = createServerFn({ method: "POST" })
         .eq("user_id", userId);
       const isCustomer = (roles ?? []).some((r) => r.role === "customer");
       if (isCustomer) {
-        const { data: current } = await supabase
+        const { data: current } = await supabaseAdmin
           .from("profiles")
           .select("postal_code")
           .eq("id", userId)
@@ -152,25 +155,12 @@ export const updateProfile = createServerFn({ method: "POST" })
       if (privateError) throw privateError;
     }
 
-    let profile: Database["public"]["Tables"]["profiles"]["Row"] | null = null;
     if (Object.keys(profileUpdate).length > 0) {
-      const { data: updated, error } = await supabase
-        .from("profiles")
-        .update(profileUpdate)
-        .eq("id", userId)
-        .select()
-        .single();
+      const { error } = await supabase.from("profiles").update(profileUpdate).eq("id", userId);
       if (error) throw error;
-      profile = updated;
-    } else {
-      const { data: current, error } = await supabase
-        .from("profiles")
-        .select("*")
-        .eq("id", userId)
-        .single();
-      if (error) throw error;
-      profile = current;
     }
+    const { data: profile, error } = await supabaseAdmin.from("profiles").select("*").eq("id", userId).single();
+    if (error) throw error;
 
     return { profile };
   });
@@ -181,11 +171,12 @@ export const updateProfile = createServerFn({ method: "POST" })
  */
 export const updateNotificationPrefs = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: unknown) => parseInput(notificationPrefsSchema, data))
+  .validator((data: unknown) => parseInput(notificationPrefsSchema, data))
   .handler(async ({ context, data }) => {
     const { supabase, userId } = context;
 
-    const { data: current, error: readError } = await supabase
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: current, error: readError } = await supabaseAdmin
       .from("profiles")
       .select("notification_prefs")
       .eq("id", userId)
@@ -222,14 +213,15 @@ export const updateNotificationPrefs = createServerFn({ method: "POST" })
  */
 export const getHelperProfile = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: unknown) => parseInput(helperIdSchema, data))
+  .validator((data: unknown) => parseInput(helperIdSchema, data))
   .handler(async ({ context, data }) => {
-    const { supabase } = context;
+    const { supabase, userId } = context;
+    const { canChat } = await import("@/lib/server/chat-access.server");
 
     const { data: profile, error } = await supabase
       .from("profiles")
       .select(
-        "id, display_name, city, postal_code, bio, business_name, available_today, vacation_mode, trust_score, verified_at",
+        "id, display_name, city, bio, business_name, available_today, vacation_mode, trust_score, verified_at",
       )
       .eq("id", data.helperId)
       .single();
@@ -246,6 +238,7 @@ export const getHelperProfile = createServerFn({ method: "GET" })
       .from("reviews")
       .select("rating, comment, created_at, customer_id, gigs(title)")
       .eq("helper_id", data.helperId)
+      .eq("direction", "customer_to_helper")
       .order("created_at", { ascending: false })
       .limit(10);
 
@@ -261,11 +254,9 @@ export const getHelperProfile = createServerFn({ method: "GET" })
       };
     });
 
-    const ratings = (reviews ?? []).map((r) => r.rating);
-    const avgRating =
-      ratings.length > 0
-        ? ratings.reduce((a, b) => a + b, 0) / ratings.length
-        : null;
+    // Schnitt über alle Bewertungen, nicht nur über die zehn angezeigten.
+    const { fetchHelperRatings } = await import("@/lib/server/ratings.server");
+    const rating = (await fetchHelperRatings([data.helperId])).get(data.helperId);
 
     const { data: listings } = await supabase
       .from("service_listings")
@@ -281,9 +272,10 @@ export const getHelperProfile = createServerFn({ method: "GET" })
       profile,
       roles: (roles ?? []).map((r) => r.role),
       reviews: reviewsWithProfiles,
-      avgRating,
-      reviewCount: ratings.length,
+      avgRating: rating?.average ?? null,
+      reviewCount: rating?.count ?? 0,
       activeListings: listings ?? [],
+      canMessage: await canChat(userId, data.helperId),
     };
   });
 
@@ -292,7 +284,7 @@ export const getHelperProfile = createServerFn({ method: "GET" })
  */
 export const toggleFavorite = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: unknown) => parseInput(toggleFavoriteSchema, data))
+  .validator((data: unknown) => parseInput(toggleFavoriteSchema, data))
   .handler(async ({ context, data }) => {
     const { supabase, userId } = context;
 
@@ -331,7 +323,7 @@ export const getMyFavorites = createServerFn({ method: "GET" })
     const { data: profileRows, error: profilesError } = await supabase
       .from("profiles")
       .select(
-        "id, display_name, city, postal_code, bio, business_name, available_today",
+        "id, display_name, city, bio, business_name, available_today",
       )
       .in(
         "id",
@@ -366,7 +358,7 @@ const deleteAccountSchema = z.object({
  */
 export const deleteMyAccount = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: unknown) => parseInput(deleteAccountSchema, data))
+  .validator((data: unknown) => parseInput(deleteAccountSchema, data))
   .handler(async ({ context, data }) => {
     const { supabase, userId, claims } = context;
 
@@ -381,6 +373,17 @@ export const deleteMyAccount = createServerFn({ method: "POST" })
     }
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    // Solange eine schwere Sicherheitsmeldung geprüft wird, darf sich niemand durch Löschen der Prüfung entziehen.
+    const { data: underReview, error: reviewError } = await supabaseAdmin.rpc("has_open_severe_report", {
+      _user_id: userId,
+    });
+    if (reviewError) throw reviewError;
+    if (underReview) {
+      throw new Error(
+        "Dein Konto kann gerade nicht automatisch gelöscht werden. Bitte schreib dem GreenMatch-Team (Kontakt im Impressum), wir kümmern uns darum.",
+      );
+    }
 
     const [{ data: profile }, { data: roles }] = await Promise.all([
       supabaseAdmin.from("profiles").select("display_name").eq("id", userId).maybeSingle(),

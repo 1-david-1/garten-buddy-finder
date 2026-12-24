@@ -1,4 +1,6 @@
+import type { Database } from "@/integrations/supabase/types";
 import { createServerFn } from "@tanstack/react-start";
+import { rpcError } from "@/lib/rpc-errors";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { fetchProfilesByIds } from "@/lib/profile-lookup";
 import {
@@ -37,7 +39,7 @@ export interface Negotiation {
  */
 export const createBid = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: unknown) => parseInput(negotiationInputSchema, data))
+  .validator((data: unknown) => parseInput(negotiationInputSchema, data))
   .handler(async ({ context, data }) => {
     const { enforceUserRateLimit } = await import("@/lib/server/rate-limit.server");
     await enforceUserRateLimit(context.userId, "create_bid", 30, 3600);
@@ -140,14 +142,14 @@ export const createBid = createServerFn({ method: "POST" })
       .select()
       .single();
 
+    if (error?.code === "42501") {
+      throw new Error(
+        "Auf diesen Auftrag kannst du nicht bieten. Mögliche Gründe: Er ist für eine andere Altersgruppe, oder deine Verifizierung ist noch nicht abgeschlossen.",
+      );
+    }
     if (error) throw error;
 
-    // Update Gig Status zu "negotiating"
-    await supabase
-      .from("gigs")
-      .update({ status: "negotiating" })
-      .eq("id", data.gigId)
-      .eq("status", "open");
+    // Den Auftrag setzt die Datenbank beim ersten Gebot selbst auf „in Verhandlung“ (Trigger mark_gig_negotiating).
 
     // E-Mail-Benachrichtigung an den Kunden: neues Gebot
     const { data: gig } = await supabase
@@ -199,7 +201,7 @@ type NegotiationRow = {
   bid_cents: number;
   counter_bid_cents: number | null;
   message: string | null;
-  status: string;
+  status: Database["public"]["Enums"]["negotiation_status"];
 };
 type NegGig = { id: string; title: string; status: string; customer_id: string };
 
@@ -283,7 +285,8 @@ async function finalizeAgreement(
     // Sperre, Verifizierung) lehnt die Zuweisung ab: Verhandlung wieder zurückstellen und den
     // echten Grund melden (vorher kam immer "nicht mehr offen", auch bei Jugendschutz-Ablehnung).
     await supabaseAdmin.from("negotiations").update({ status: n.status }).eq("id", n.id);
-    throw new Error(gigError?.message || "Dieser Auftrag ist nicht mehr offen und wurde bereits vergeben oder beendet.");
+    if (gigError) throw rpcError(gigError);
+    throw new Error("Dieser Auftrag ist nicht mehr offen und wurde bereits vergeben oder beendet.");
   }
 
   const { data: existingEscrow } = await supabaseAdmin
@@ -336,7 +339,7 @@ async function finalizeAgreement(
  */
 export const counterBid = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: unknown) => parseInput(counterBidSchema, data))
+  .validator((data: unknown) => parseInput(counterBidSchema, data))
   .handler(async ({ context, data }) => {
     const { enforceUserRateLimit } = await import("@/lib/server/rate-limit.server");
     await enforceUserRateLimit(context.userId, "counter_bid", 30, 3600);
@@ -380,7 +383,7 @@ export const counterBid = createServerFn({ method: "POST" })
  */
 export const acceptBid = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: unknown) => parseInput(negotiationIdSchema, data))
+  .validator((data: unknown) => parseInput(negotiationIdSchema, data))
   .handler(async ({ context, data }) => {
     const ctx = await loadNegotiation(data.negotiationId);
     const { n, gig } = ctx;
@@ -412,7 +415,7 @@ export const acceptBid = createServerFn({ method: "POST" })
  */
 export const acceptCounter = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: unknown) => parseInput(negotiationIdSchema, data))
+  .validator((data: unknown) => parseInput(negotiationIdSchema, data))
   .handler(async ({ context, data }) => {
     const ctx = await loadNegotiation(data.negotiationId);
     const { n, gig } = ctx;
@@ -443,7 +446,7 @@ export const acceptCounter = createServerFn({ method: "POST" })
  */
 export const rebid = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: unknown) => parseInput(rebidSchema, data))
+  .validator((data: unknown) => parseInput(rebidSchema, data))
   .handler(async ({ context, data }) => {
     const { enforceUserRateLimit } = await import("@/lib/server/rate-limit.server");
     await enforceUserRateLimit(context.userId, "rebid", 30, 3600);
@@ -510,7 +513,7 @@ export const rebid = createServerFn({ method: "POST" })
  */
 export const declineBid = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: unknown) => parseInput(negotiationIdSchema, data))
+  .validator((data: unknown) => parseInput(negotiationIdSchema, data))
   .handler(async ({ context, data }) => {
     const { userId } = context;
     const { supabaseAdmin, n, gig } = await loadNegotiation(data.negotiationId);
@@ -561,7 +564,7 @@ export const declineBid = createServerFn({ method: "POST" })
  */
 export const getNegotiationsForGig = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: unknown) => parseInput(gigIdSchema, data))
+  .validator((data: unknown) => parseInput(gigIdSchema, data))
   .handler(async ({ context, data }) => {
     const { supabase } = context;
 

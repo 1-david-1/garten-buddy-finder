@@ -1,3 +1,4 @@
+import type { RegistrationLookup } from "@/lib/server/guardian.server";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -78,7 +79,7 @@ function GuardianRegistrationPage() {
     retry: false,
   });
   const data = query.data;
-  const open = data?.state === "open" ? data : null;
+  const open = data?.state === "open" ? (data as Extract<RegistrationLookup, { state: "open" }>) : null;
 
   const goToGuardianArea = () => navigate({ to: "/eltern", replace: true });
 

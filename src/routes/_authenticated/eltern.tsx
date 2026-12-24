@@ -292,7 +292,7 @@ function ChildSection({ child, guardianVerified }: { child: GuardianChildOvervie
               {child.paused && (
                 <Badge variant="outline" className="gap-1 border-amber-400/40 text-amber-400">
                   <PauseCircle className="size-3.5" />
-                  Von Ihnen pausiert
+                  Pausiert
                 </Badge>
               )}
               {child.suspended && (
@@ -319,6 +319,13 @@ function ChildSection({ child, guardianVerified }: { child: GuardianChildOvervie
               {child.paused ? "Konto wieder aktivieren" : "Konto pausieren"}
             </Button>
           </div>
+          {child.paused && (
+            <p className="text-xs text-muted-foreground">
+              Neue Aufträge sind gerade nicht möglich. Entweder haben Sie das Konto pausiert, oder wir haben es nach einer
+              Sicherheitsmeldung vorsorglich getan. Dann haben Sie von uns eine E-Mail bekommen. Bitte sprechen Sie mit
+              Ihrem Kind, bevor Sie es wieder aktivieren.
+            </p>
+          )}
           {!child.verifiedAt && (
             <p className="text-xs text-muted-foreground">
               Ihr Kind ist erst nach der Prüfung der Unterlagen (Einverständniserklärung und

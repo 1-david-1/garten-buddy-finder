@@ -497,7 +497,7 @@ export async function ensureJobApproval(userId: string, gigId: string): Promise<
       guardian_email: recipients[0],
       expires_at: new Date(Date.now() + JOB_APPROVAL_VALID_DAYS * 24 * 60 * 60 * 1000).toISOString(),
       // Stand der Auftragsdaten zum Zeitpunkt der Anfrage (für die Änderungserkennung)
-      documents: { snapshot: toSnapshot(details), consentVersion: JOB_CONSENT_VERSION },
+      documents: { snapshot: { ...toSnapshot(details) }, consentVersion: JOB_CONSENT_VERSION },
     })
     .select("id")
     .single();
@@ -812,7 +812,7 @@ async function coverJobApprovalIfPossible(input: {
       decided_at: nowIso,
       guardian_email: input.recipients[0],
       expires_at: new Date(Date.now() + JOB_APPROVAL_VALID_DAYS * 24 * 60 * 60 * 1000).toISOString(),
-      documents: { snapshot: toSnapshot(details), consentVersion: JOB_CONSENT_VERSION, auto: reason },
+      documents: { snapshot: { ...toSnapshot(details) }, consentVersion: JOB_CONSENT_VERSION, auto: reason },
     })
     .select("id, user_id, gig_id")
     .single();

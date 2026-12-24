@@ -9,6 +9,10 @@ Rollen (`anon`, `authenticated`) und echter Zeilen-Zugriffsregel (RLS), was Nutz
 bash supabase/tests/run.sh
 ```
 
+Dieselben Dateien laufen auch ohne PostgreSQL-Server bei jedem `npm test` mit (`src/lib/__tests__/sql-files.test.ts`,
+Datenbank PGlite). Die Angriffe auf die Rechte (Auftrag übernehmen, eigenes Gebot annehmen, Chat mit Jugendlichen, Sperre
+umgehen …) stehen in `src/lib/__tests__/db-security.test.ts`.
+
 | Datei | Prüft |
 |---|---|
 | `01_adressschutz.sql` | Adresse eines Auftrags nur für Auftraggeber, zugewiesenen Helfer (erst nach Annahme) und Admin |

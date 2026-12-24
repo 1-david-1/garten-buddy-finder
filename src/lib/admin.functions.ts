@@ -15,7 +15,7 @@ function dayKey(d: Date): string {
 export const getAdminOverview = createServerFn({ method: "GET" })
   .middleware([requireAdminAuth])
   .handler(async ({ context }) => {
-    const { supabase } = context;
+    const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
     const since14 = new Date(Date.now() - 14 * DAY).toISOString();
 
     const [
@@ -28,20 +28,20 @@ export const getAdminOverview = createServerFn({ method: "GET" })
       recentProfilesRes,
       recentGigsRes,
     ] = await Promise.all([
-      supabase.from("profiles").select("id, created_at"),
-      supabase.from("user_roles").select("user_id, role"),
-      supabase.from("gigs").select("id, status, created_at"),
-      supabase
+      db.from("profiles").select("id, created_at"),
+      db.from("user_roles").select("user_id, role"),
+      db.from("gigs").select("id, status, created_at"),
+      db
         .from("escrow_transactions")
         .select("bid_cents, customer_fee_cents, helper_fee_cents, state, paid_out_at"),
-      supabase
+      db
         .from("admin_audit_log")
         .select("id, admin_id, action, target_type, target_id, created_at")
         .order("created_at", { ascending: false })
         .limit(10),
-      supabase.from("admin_settings").select("key, value"),
-      supabase.from("profiles").select("id, created_at").gte("created_at", since14),
-      supabase.from("gigs").select("id, created_at").gte("created_at", since14),
+      db.from("admin_settings").select("key, value"),
+      db.from("profiles").select("id, created_at").gte("created_at", since14),
+      db.from("gigs").select("id, created_at").gte("created_at", since14),
     ]);
 
     if (profilesRes.error) throw profilesRes.error;
@@ -118,7 +118,7 @@ export const getAdminOverview = createServerFn({ method: "GET" })
     const auditRows = auditRes.data ?? [];
     const adminIds = Array.from(new Set(auditRows.map((a) => a.admin_id)));
     const { data: adminProfiles } = adminIds.length
-      ? await supabase.from("profiles").select("id, display_name").in("id", adminIds)
+      ? await db.from("profiles").select("id, display_name").in("id", adminIds)
       : { data: [] as { id: string; display_name: string }[] };
     const adminNameById = new Map((adminProfiles ?? []).map((p) => [p.id, p.display_name]));
 
@@ -161,18 +161,18 @@ export const getAdminOverview = createServerFn({ method: "GET" })
 export const getAdminUsers = createServerFn({ method: "GET" })
   .middleware([requireAdminAuth])
   .handler(async ({ context }) => {
-    const { supabase } = context;
+    const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
 
     const [profilesRes, rolesRes, pendingRes] = await Promise.all([
-      supabase
+      db
         .from("profiles")
         .select(
           "id, display_name, city, trust_score, verified_at, verification_method, business_name, ust_id, created_at",
         )
         .order("created_at", { ascending: false })
         .limit(200),
-      supabase.from("user_roles").select("user_id, role"),
-      supabase
+      db.from("user_roles").select("user_id, role"),
+      db
         .from("verification_requests")
         .select("user_id, kind, guardian_email, documents, created_at")
         .eq("status", "pending")
@@ -341,11 +341,11 @@ export const getAdminUsers = createServerFn({ method: "GET" })
 
 export const setUserVerified = createServerFn({ method: "POST" })
   .middleware([requireAdminAuth])
-  .inputValidator((input: unknown) =>
+  .validator((input: unknown) =>
     z.object({ userId: z.string().uuid(), verified: z.boolean() }).parse(input),
   )
   .handler(async ({ data, context }) => {
-    const { supabase } = context;
+    const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
     const nowIso = new Date().toISOString();
     // „Identität geprüft“ darf nur an Konten stehen, deren Ausweis wirklich geprüft wurde. Ein Klick in der
     // Nutzerliste reicht dafür nicht, sonst wäre die Aussage falsch (und die Prüfung nicht belegbar).
@@ -360,7 +360,7 @@ export const setUserVerified = createServerFn({ method: "POST" })
         throw new Error("Bitte prüfe zuerst den Ausweis unter „Ausweisprüfung“ bzw. „Jugend-Prüfung“.");
       }
     }
-    const { error } = await supabase
+    const { error } = await db
       .from("profiles")
       .update({
         verified_at: data.verified ? nowIso : null,
@@ -401,7 +401,7 @@ export const setUserVerified = createServerFn({ method: "POST" })
       }
     }
 
-    await supabase.rpc("log_admin_action", {
+    await context.supabase.rpc("log_admin_action", {
       _action: data.verified ? "user.verify" : "user.unverify",
       _target_type: "user",
       _target_id: data.userId,
@@ -413,14 +413,14 @@ export const setUserVerified = createServerFn({ method: "POST" })
 
 export const adjustTrustScore = createServerFn({ method: "POST" })
   .middleware([requireAdminAuth])
-  .inputValidator((input: unknown) =>
+  .validator((input: unknown) =>
     z
       .object({ userId: z.string().uuid(), delta: z.number().int().min(-100).max(100) })
       .parse(input),
   )
   .handler(async ({ data, context }) => {
-    const { supabase } = context;
-    const { data: profile, error: readErr } = await supabase
+    const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+    const { data: profile, error: readErr } = await db
       .from("profiles")
       .select("trust_score")
       .eq("id", data.userId)
@@ -428,13 +428,13 @@ export const adjustTrustScore = createServerFn({ method: "POST" })
     if (readErr) throw readErr;
 
     const nextScore = Math.max(0, Math.min(100, (profile?.trust_score ?? 50) + data.delta));
-    const { error } = await supabase
+    const { error } = await db
       .from("profiles")
       .update({ trust_score: nextScore })
       .eq("id", data.userId);
     if (error) throw error;
 
-    await supabase.rpc("log_admin_action", {
+    await context.supabase.rpc("log_admin_action", {
       _action: "user.adjust_trust_score",
       _target_type: "user",
       _target_id: data.userId,
@@ -450,7 +450,7 @@ export const adjustTrustScore = createServerFn({ method: "POST" })
  */
 export const deleteAdminUser = createServerFn({ method: "POST" })
   .middleware([requireAdminAuth])
-  .inputValidator((input: unknown) =>
+  .validator((input: unknown) =>
     z
       .object({
         userId: z.string().uuid(),
@@ -463,13 +463,14 @@ export const deleteAdminUser = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data, context }) => {
-    const { supabase, userId: adminId } = context;
+    const { userId: adminId } = context;
+    const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
 
     if (data.userId === adminId) {
       throw new Error("Du kannst dein eigenes Admin-Konto hier nicht löschen.");
     }
 
-    const { data: targetRoles } = await supabase
+    const { data: targetRoles } = await db
       .from("user_roles")
       .select("role")
       .eq("user_id", data.userId);
@@ -502,7 +503,7 @@ export const deleteAdminUser = createServerFn({ method: "POST" })
     });
     if (logErr) throw logErr;
 
-    await supabase.rpc("log_admin_action", {
+    await context.supabase.rpc("log_admin_action", {
       _action: "user.delete",
       _target_type: "user",
       _target_id: data.userId,
@@ -521,7 +522,7 @@ export const deleteAdminUser = createServerFn({ method: "POST" })
 
 export const getAdminGigs = createServerFn({ method: "GET" })
   .middleware([requireAdminAuth])
-  .inputValidator((input: unknown) =>
+  .validator((input: unknown) =>
     z
       .object({
         status: z
@@ -540,9 +541,9 @@ export const getAdminGigs = createServerFn({ method: "GET" })
       .parse(input ?? {}),
   )
   .handler(async ({ data, context }) => {
-    const { supabase } = context;
+    const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
 
-    let query = supabase
+    let query = db
       .from("gigs")
       .select(
         "id, title, service_type, budget_cents, status, customer_id, assigned_helper_id, scheduled_at, created_at",
@@ -564,13 +565,13 @@ export const getAdminGigs = createServerFn({ method: "GET" })
 
     const [profilesRes, negotiationsRes, escrowRes] = await Promise.all([
       userIds.length
-        ? supabase.from("profiles").select("id, display_name").in("id", userIds)
+        ? db.from("profiles").select("id, display_name").in("id", userIds)
         : Promise.resolve({ data: [] as { id: string; display_name: string }[], error: null }),
       gigIds.length
-        ? supabase.from("negotiations").select("gig_id").in("gig_id", gigIds)
+        ? db.from("negotiations").select("gig_id").in("gig_id", gigIds)
         : Promise.resolve({ data: [] as { gig_id: string }[], error: null }),
       gigIds.length
-        ? supabase.from("escrow_transactions").select("gig_id, state").in("gig_id", gigIds)
+        ? db.from("escrow_transactions").select("gig_id, state").in("gig_id", gigIds)
         : Promise.resolve({ data: [] as { gig_id: string; state: string }[], error: null }),
     ]);
     if (profilesRes.error) throw profilesRes.error;
@@ -605,13 +606,23 @@ export const getAdminGigs = createServerFn({ method: "GET" })
 // Einstellungen
 // ------------------------------------------------------------------
 
+/** Einstellungen, die wirklich etwas bewirken. Weitere Zeilen der Tabelle (Gebühren, PStTG) wertet niemand aus. */
+const SETTING_SCHEMAS = {
+  maintenance_mode: z.boolean(),
+  registration_enabled: z.boolean(),
+  max_gig_budget_cents: z.number().int().min(100).max(5_000_000),
+} as const;
+type SettingKey = keyof typeof SETTING_SCHEMAS;
+const SETTING_KEYS = Object.keys(SETTING_SCHEMAS) as [SettingKey, ...SettingKey[]];
+
 export const getAdminSettings = createServerFn({ method: "GET" })
   .middleware([requireAdminAuth])
   .handler(async ({ context }) => {
-    const { supabase } = context;
-    const { data, error } = await supabase
+    const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+    const { data, error } = await db
       .from("admin_settings")
       .select("key, value, description, updated_at")
+      .in("key", SETTING_KEYS)
       .order("key", { ascending: true });
     if (error) throw error;
     return { settings: data ?? [] };
@@ -621,23 +632,31 @@ const settingValueSchema = z.union([z.string(), z.number(), z.boolean(), z.array
 
 export const updateAdminSetting = createServerFn({ method: "POST" })
   .middleware([requireAdminAuth])
-  .inputValidator((input: unknown) =>
-    z.object({ key: z.string().min(1).max(100), value: settingValueSchema }).parse(input),
+  .validator((input: unknown) =>
+    z.object({ key: z.enum(SETTING_KEYS), value: settingValueSchema }).parse(input),
   )
   .handler(async ({ data, context }) => {
-    const { supabase } = context;
-    const { error } = await supabase
+    const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+    const parsed = SETTING_SCHEMAS[data.key].safeParse(data.value);
+    if (!parsed.success) {
+      throw new Error(
+        data.key === "max_gig_budget_cents" ? "Bitte gib einen Betrag zwischen 1 € und 50.000 € an." : "Dieser Wert ist nicht möglich.",
+      );
+    }
+    const { error } = await db
       .from("admin_settings")
-      .update({ value: data.value })
+      .update({ value: parsed.data })
       .eq("key", data.key);
     if (error) throw error;
 
-    await supabase.rpc("log_admin_action", {
+    await context.supabase.rpc("log_admin_action", {
       _action: "setting.update",
       _target_type: "setting",
       _target_id: null,
       _metadata: { key: data.key, value: data.value },
     });
+    const { clearSettingsCache } = await import("@/lib/server/app-status.server");
+    clearSettingsCache();
 
     return { ok: true };
   });
@@ -649,8 +668,8 @@ export const updateAdminSetting = createServerFn({ method: "POST" })
 export const getAdminAuditLog = createServerFn({ method: "GET" })
   .middleware([requireAdminAuth])
   .handler(async ({ context }) => {
-    const { supabase } = context;
-    const { data, error } = await supabase
+    const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+    const { data, error } = await db
       .from("admin_audit_log")
       .select("id, admin_id, action, target_type, target_id, metadata, created_at")
       .order("created_at", { ascending: false })
@@ -660,7 +679,7 @@ export const getAdminAuditLog = createServerFn({ method: "GET" })
     const rows = data ?? [];
     const adminIds = Array.from(new Set(rows.map((r) => r.admin_id)));
     const { data: admins } = adminIds.length
-      ? await supabase.from("profiles").select("id, display_name").in("id", adminIds)
+      ? await db.from("profiles").select("id, display_name").in("id", adminIds)
       : { data: [] as { id: string; display_name: string }[] };
     const nameById = new Map((admins ?? []).map((p) => [p.id, p.display_name]));
 

@@ -18,6 +18,7 @@ import {
   ClipboardList,
   Wrench,
 } from "lucide-react";
+import { parseEuroToCents } from "@/lib/money";
 import { toast } from "sonner";
 import {
   AlertDialog,
@@ -105,15 +106,16 @@ const statusVariant: Record<string, "default" | "secondary" | "destructive" | "o
   draft: "outline",
 };
 
+const settingHints: Record<string, string> = {
+  maintenance_mode: "Nur Admins kommen noch in die App. Alle anderen sehen einen Wartungshinweis.",
+  registration_enabled: "Aus: Niemand kann ein neues Konto anlegen, außer eingeladene Eltern.",
+  max_gig_budget_cents: "Höhere Aufträge lehnt die Plattform ab.",
+};
+
 const settingLabels: Record<string, string> = {
-  pstg_tx_threshold: "PStTG Transaktions-Schwellenwert",
-  pstg_gross_cents_threshold: "PStTG Umsatz-Schwellenwert (Cent)",
-  platform_fee_customer_pct: "Plattformgebühr Kunde (%)",
-  platform_fee_helper_pct: "Plattformgebühr Helfer (%)",
   maintenance_mode: "Wartungsmodus",
   registration_enabled: "Registrierung erlaubt",
-  max_gig_budget_cents: "Max. Auftragsbudget (Cent)",
-  notification_email_admin: "Admin-Benachrichtigungs-E-Mails",
+  max_gig_budget_cents: "Höchster Betrag pro Auftrag (Euro)",
 };
 
 function formatEuros(cents: number, locale: string) {
@@ -132,6 +134,8 @@ function formatDateTime(iso: string, locale: string) {
 function valueToInputString(value: unknown): string {
   if (Array.isArray(value)) return value.join(", ");
   if (typeof value === "boolean") return String(value);
+  // Die einzige Zahl ist der Höchstbetrag: gespeichert in Cent, bearbeitet in Euro
+  if (typeof value === "number") return (value / 100).toString().replace(".", ",");
   return String(value ?? "");
 }
 
@@ -139,8 +143,8 @@ function valueToInputString(value: unknown): string {
 function inputStringToValue(raw: string, original: unknown): string | number | boolean | string[] {
   if (typeof original === "boolean") return raw === "true";
   if (typeof original === "number") {
-    const n = Number(raw);
-    return Number.isFinite(n) ? n : 0;
+    // Ungültiges geht unverändert an den Server, der es mit einer klaren Meldung ablehnt (vorher wurde daraus still 0).
+    return parseEuroToCents(raw) ?? raw;
   }
   if (Array.isArray(original)) {
     return raw
@@ -191,6 +195,7 @@ export function AdminDashboard() {
       queryClient.invalidateQueries({ queryKey: ["admin-overview"] });
       queryClient.invalidateQueries({ queryKey: ["admin-settings"] });
     },
+    onError: (e) => toast.error((e as Error).message),
   });
 
   // ---- Nutzer ----------------------------------------------------------
@@ -205,12 +210,14 @@ export function AdminDashboard() {
   const verifyMutation = useMutation({
     mutationFn: (input: { userId: string; verified: boolean }) => setVerifiedFn({ data: input }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["admin-users"] }),
+    onError: (e) => toast.error((e as Error).message),
   });
 
   const adjustTrustFn = useServerFn(adjustTrustScore);
   const trustMutation = useMutation({
     mutationFn: (input: { userId: string; delta: number }) => adjustTrustFn({ data: input }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["admin-users"] }),
+    onError: (e) => toast.error((e as Error).message),
   });
 
   const deleteUserFn = useServerFn(deleteAdminUser);
@@ -272,6 +279,7 @@ export function AdminDashboard() {
         return next;
       });
     },
+    onError: (e) => toast.error((e as Error).message),
   });
 
   // ---- Audit-Log -------------------------------------------------------
@@ -991,10 +999,10 @@ export function AdminDashboard() {
                           <p className="text-sm font-medium">
                             {settingLabels[s.key] ?? s.key}
                           </p>
-                          {s.description && (
+                          {settingHints[s.key] && (
                             <p className="flex items-start gap-1 text-xs text-muted-foreground">
                               <Info className="mt-0.5 size-3 shrink-0" />
-                              {s.description}
+                              {settingHints[s.key]}
                             </p>
                           )}
                         </div>

@@ -49,17 +49,22 @@ export const getAvailableHelpers = createServerFn({ method: "GET" })
     const { data: profiles, error: profilesErr } = await supabase
       .from("profiles")
       .select(
-        "id, display_name, city, postal_code, bio, business_name, available_today, vacation_mode",
+        "id, display_name, city, bio, business_name, available_today, vacation_mode",
       )
       .in("id", helperIds)
       .or("vacation_mode.is.null,vacation_mode.eq.false");
     if (profilesErr) throw profilesErr;
 
-    const { data: reviews, error: reviewsErr } = await supabase
-      .from("reviews")
-      .select("helper_id, rating")
-      .in("helper_id", helperIds);
-    if (reviewsErr) throw reviewsErr;
+    const { fetchHelperRatings } = await import("@/lib/server/ratings.server");
+    const ratingsByHelper = await fetchHelperRatings(helperIds);
+
+    // PLZ für die Umkreissuche: nur von sichtbaren Erwachsenen. Bei Jugendlichen bleibt es bei der Stadt.
+    const adultIds = (profiles ?? []).map((p) => p.id).filter((id) => roleByUserId.get(id) !== "helper_youth");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: postalRows } = adultIds.length
+      ? await supabaseAdmin.from("profiles").select("id, postal_code").in("id", adultIds)
+      : { data: [] as { id: string; postal_code: string | null }[] };
+    const postalById = new Map((postalRows ?? []).map((p) => [p.id, p.postal_code]));
 
     // Angebote der Helfer: damit Kunden nach Leistung filtern und einen "ab"-Preis sehen können.
     // Reine Zusatzinfo - schlägt das fehl, bleibt die Helferliste trotzdem nutzbar.
@@ -83,26 +88,18 @@ export const getAvailableHelpers = createServerFn({ method: "GET" })
       }
     }
 
-    const ratingsByHelper = new Map<string, number[]>();
-    for (const r of reviews ?? []) {
-      const list = ratingsByHelper.get(r.helper_id) ?? [];
-      list.push(r.rating);
-      ratingsByHelper.set(r.helper_id, list);
-    }
-
     const helpers: MarketplaceHelper[] = (profiles ?? []).map((p) => {
-      const ratings = ratingsByHelper.get(p.id) ?? [];
-      const avg = ratings.length ? ratings.reduce((a, b) => a + b, 0) / ratings.length : null;
+      const rating = ratingsByHelper.get(p.id);
       return {
         id: p.id,
         displayName: p.display_name || "Unbenannter Helfer",
         city: p.city,
-        postalCode: p.postal_code,
+        postalCode: postalById.get(p.id) ?? null,
         bio: p.bio,
         role: (roleByUserId.get(p.id) as MarketplaceHelper["role"]) ?? "helper_adult",
         businessName: p.business_name,
-        rating: avg,
-        reviewCount: ratings.length,
+        rating: rating?.average ?? null,
+        reviewCount: rating?.count ?? 0,
         availableToday: p.available_today ?? false,
         serviceTypes: [...(typesByHelper.get(p.id) ?? [])],
         fromPriceCents: fromPriceByHelper.get(p.id) ?? null,

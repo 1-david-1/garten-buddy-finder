@@ -21,6 +21,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { parseEuroToCents } from "@/lib/money";
 import { formatEuros } from "@/lib/utils";
 import { QueryErrorCard } from "@/components/query-error-card";
 import { SERVICE_TYPES } from "@/lib/service-types";
@@ -46,7 +47,7 @@ export const Route = createFileRoute("/_authenticated/sell/")({
 const STATUS_LABELS: Record<ServiceListing["status"], string> = {
   draft: "Entwurf",
   active: "Aktiv",
-  sold: "Verkauft",
+  sold: "Vergeben",
   expired: "Beendet",
   cancelled: "Storniert",
 };
@@ -105,8 +106,12 @@ function SellDashboard() {
 
   const publishMutation = useMutation({
     mutationFn: (id: string) => publishFn({ data: id }),
-    onSuccess: () => {
-      toast.success("Angebot veröffentlicht");
+    onSuccess: (listing) => {
+      if (listing.awaitingGuardian) {
+        toast.info("Deine Eltern müssen zustimmen", { description: listing.awaitingGuardian, duration: 10000 });
+      } else {
+        toast.success("Angebot veröffentlicht");
+      }
       invalidateListings();
     },
     onError: (err) => toast.error((err as Error).message),
@@ -139,7 +144,7 @@ function SellDashboard() {
   const acceptMutation = useMutation({
     mutationFn: (offerId: string) => acceptOfferFn({ data: offerId }),
     onSuccess: () => {
-      toast.success("Angebot angenommen — Auftrag wurde erstellt!");
+      toast.success("Preisvorschlag angenommen. Bitte bestätige den Auftrag unter „Aufträge“, sobald ein Termin steht.");
       invalidateOffers();
       invalidateListings();
     },
@@ -149,7 +154,7 @@ function SellDashboard() {
   const rejectMutation = useMutation({
     mutationFn: (offerId: string) => rejectOfferFn({ data: offerId }),
     onSuccess: () => {
-      toast.success("Angebot abgelehnt");
+      toast.success("Preisvorschlag abgelehnt");
       invalidateOffers();
     },
     onError: (err) => toast.error((err as Error).message),
@@ -169,9 +174,7 @@ function SellDashboard() {
 
   const listings = listingsQuery.data ?? [];
   const offers = offersQuery.data ?? [];
-  const pendingOffers = offers.filter(
-    (o) => o.status === "pending" || o.status === "countered",
-  );
+  const pendingOffers = offers.filter((o) => o.status === "pending");
 
   return (
     <DashboardShell title="Meine Angebote" navItems={navItems} activeKey="sell">
@@ -194,7 +197,7 @@ function SellDashboard() {
         <TabsList className="mb-4">
           <TabsTrigger value="listings">Angebote</TabsTrigger>
           <TabsTrigger value="offers">
-            Erhaltene Angebote{" "}
+            Preisvorschläge{" "}
             {pendingOffers.length > 0 && (
               <span className="ml-1.5 rounded-full bg-primary/15 px-1.5 py-0.5 text-[10px] text-primary font-semibold">
                 {pendingOffers.length}
@@ -350,7 +353,7 @@ function SellDashboard() {
             <Card className="border-glass-border bg-glass backdrop-blur">
               <CardContent className="flex flex-col items-center gap-3 py-16 text-center">
                 <Inbox className="size-10 text-muted-foreground/40" />
-                <h3 className="font-semibold">Noch keine Angebote erhalten</h3>
+                <h3 className="font-semibold">Noch keine Preisvorschläge</h3>
                 <p className="text-sm text-muted-foreground max-w-sm">
                   Sobald Kunden auf deine verhandelbaren Angebote reagieren,
                   siehst du sie hier.
@@ -365,17 +368,17 @@ function SellDashboard() {
                   offer={offer}
                   isCountering={counterOfferId === offer.id}
                   counterAmount={counterAmount}
-                  onStartCounter={() => setCounterOfferId(offer.id)}
+                  onStartCounter={() => {
+                    setCounterAmount("");
+                    setCounterOfferId(offer.id);
+                  }}
                   onCancelCounter={() => setCounterOfferId(null)}
                   onCounterAmountChange={setCounterAmount}
-                  onSubmitCounter={() =>
-                    counterMutation.mutate({
-                      offerId: offer.id,
-                      cents: Math.round(
-                        parseFloat(counterAmount.replace(",", ".")) * 100,
-                      ),
-                    })
-                  }
+                  onSubmitCounter={() => {
+                    const cents = parseEuroToCents(counterAmount);
+                    if (cents === null) toast.error("Bitte gib einen Betrag an, zum Beispiel 30,00.");
+                    else counterMutation.mutate({ offerId: offer.id, cents });
+                  }}
                   onAccept={() => acceptMutation.mutate(offer.id)}
                   onReject={() => rejectMutation.mutate(offer.id)}
                   isBusy={
@@ -416,8 +419,9 @@ function OfferCard({
   onReject: () => void;
   isBusy: boolean;
 }) {
-  const isActionable =
-    offer.status === "pending" || offer.status === "countered";
+  // Nach einem Gegenangebot ist der Kunde dran. Annehmen kann der Helfer sein eigenes Gegenangebot nicht.
+  const canAnswer = offer.status === "pending";
+  const canClose = canAnswer || offer.status === "countered";
 
   return (
     <Card className="border-glass-border bg-glass backdrop-blur">
@@ -433,6 +437,11 @@ function OfferCard({
           </div>
           <p className="text-lg font-bold text-primary">
             {formatEuros(offer.amountCents)}
+            {offer.counterAmountCents !== null && (
+              <span className="block text-right text-xs font-normal text-muted-foreground">
+                Dein Gegenangebot: {formatEuros(offer.counterAmountCents)}
+              </span>
+            )}
           </p>
         </div>
 
@@ -461,9 +470,9 @@ function OfferCard({
           {offer.status === "withdrawn" && "Zurückgezogen"}
         </Badge>
 
-        {isActionable && (
+        {canClose && (
           <div className="flex gap-2 flex-wrap">
-            {isCountering ? (
+            {isCountering && canAnswer ? (
               <div className="flex gap-2 w-full">
                 <Input
                   type="text"
@@ -486,18 +495,22 @@ function OfferCard({
               </div>
             ) : (
               <>
-                <Button size="sm" onClick={onAccept} disabled={isBusy}>
-                  <CheckCircle2 className="size-3.5 mr-1" />
-                  Annehmen
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={onStartCounter}
-                  disabled={isBusy}
-                >
-                  Gegenangebot
-                </Button>
+                {canAnswer && (
+                  <>
+                    <Button size="sm" onClick={onAccept} disabled={isBusy}>
+                      <CheckCircle2 className="size-3.5 mr-1" />
+                      Annehmen
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={onStartCounter}
+                      disabled={isBusy}
+                    >
+                      Gegenangebot
+                    </Button>
+                  </>
+                )}
                 <Button
                   size="sm"
                   variant="destructive"

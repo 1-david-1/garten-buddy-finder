@@ -1,4 +1,5 @@
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
+import { MaintenanceGate } from "@/components/maintenance-gate";
 import { TermsGate } from "@/components/terms-gate";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -10,8 +11,10 @@ export const Route = createFileRoute("/_authenticated")({
     return { user: data.user };
   },
   component: () => (
-    <TermsGate>
-      <Outlet />
-    </TermsGate>
+    <MaintenanceGate>
+      <TermsGate>
+        <Outlet />
+      </TermsGate>
+    </MaintenanceGate>
   ),
 });

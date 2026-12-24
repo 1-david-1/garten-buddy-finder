@@ -18,7 +18,7 @@ const VERSIONS = {
 
 export const acceptConsent = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) =>
+  .validator((input: unknown) =>
     z.object({ kind: z.enum(["customer_child_protection_rules", "helper_safety_info", "terms_of_use"]) }).parse(input),
   )
   .handler(async ({ data, context }) => {

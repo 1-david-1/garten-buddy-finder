@@ -85,7 +85,7 @@ export interface PartnerDetail {
 /** Alle Aufträge zwischen dir und einer Person - mit Zahlungsstatus, Terminen und (wo erlaubt) der Adresse. */
 export const getPartnerDetail = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: unknown) => parseInput(partnerIdSchema, data))
+  .validator((data: unknown) => parseInput(partnerIdSchema, data))
   .handler(async ({ context, data }): Promise<PartnerDetail> => {
     const { supabase, userId } = context;
     const partnerId = data.partnerId;

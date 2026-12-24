@@ -80,14 +80,7 @@ export const directBookingSchema = z.object({
 
 export const gigIdSchema = z.object({ gigId: uuidSchema });
 
-export const gigStatusSchema = z.object({
-  gigId: uuidSchema,
-  status: z.enum(["draft", "open", "negotiating", "assigned", "in_progress", "completed", "cancelled"]),
-});
-
 export const proposeDateSchema = z.object({ gigId: uuidSchema, scheduledAt: isoDateTimeSchema });
-
-export const assignHelperSchema = z.object({ gigId: uuidSchema, helperId: uuidSchema });
 
 export const cancelGigSchema = z.object({
   gigId: uuidSchema,
@@ -161,6 +154,13 @@ export const markNotificationsReadSchema = z.object({
 // Leistungsangebote (Inserate)
 // ---------------------------------------------------------------------------
 
+/** Einsatzadresse der buchenden Person. Straße, PLZ und Gebiet prüft der Server mit checkFreiburgAddress. */
+const jobAddress = {
+  address: z.string().trim().min(1, "Bitte gib die Adresse an, an der gearbeitet werden soll.").max(250),
+  postalCode: postalCodeSchema,
+  district: z.enum(GIG_DISTRICTS, { message: "Bitte wähle den Stadtteil aus der Liste." }),
+};
+
 // Felder, die der Client als null ODER weglässt senden darf; im Ergebnis immer number | null.
 const nullableCents = z
   .number()
@@ -226,19 +226,21 @@ export const makeOfferSchema = z.object({
   listingId: uuidSchema,
   amountCents: centsSchema,
   message: preAcceptanceMessage,
+  ...jobAddress,
 });
 
-export const listingAmountSchema = z.object({ listingId: uuidSchema, amountCents: centsSchema });
+export const listingAmountSchema = z.object({ listingId: uuidSchema, amountCents: centsSchema, ...jobAddress });
 
 export const offerAmountSchema = z.object({ offerId: uuidSchema, amountCents: centsSchema });
 
-export const buyListingSchema = z.object({ listingId: uuidSchema, buyNow: z.boolean().optional() });
+export const buyListingSchema = z.object({ listingId: uuidSchema, buyNow: z.boolean().optional(), ...jobAddress });
 
 export const purchaseWithScheduleSchema = z.object({
   listingId: uuidSchema,
   scheduledAt: isoDateTimeSchema,
   scheduledEnd: isoDateTimeSchema.optional(),
   message: preAcceptanceMessage.optional(),
+  ...jobAddress,
 });
 
 export const respondToBookingSchema = z.object({ gigId: uuidSchema, accept: z.boolean() });

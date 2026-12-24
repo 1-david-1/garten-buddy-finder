@@ -1,4 +1,5 @@
 import { SafetyActions } from "@/components/safety-actions";
+import { CancelGigSection } from "@/components/cancel-gig-section";
 import { SafetyAbortButton } from "@/components/safety-abort-button";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -60,10 +61,11 @@ import { describeGigStatus, describePayment, TONE_CLASSES, type PaymentState } f
 import { isPaymentReleasable } from "@/lib/partners";
 import { publicLocationLabel } from "@/lib/gig-location";
 import { berlinDateTimeLocalValue, formatBerlinDate } from "@/lib/berlin-time";
+import { parseEuroToCents } from "@/lib/money";
 import { toastForPayout } from "@/lib/payout-toast";
 
 /** Auftrag aus getMyGigs: Zeile aus der Datenbank plus Zahlungsstatus, Name des Helfers und Bewertungs-Richtungen */
-type MyGig = Tables<"gigs"> & {
+type MyGig = Omit<Tables<"gigs">, "cancelled_at" | "cancelled_by" | "cancellation_reason"> & {
   payment_state?: string | null;
   helper_name?: string | null;
   reviews?: GigReviewRef[] | null;
@@ -503,12 +505,11 @@ function MyGigsPage() {
                 </p>
               )}
 
-              {selectedGigData.status === "pending_helper" && !selectedGigData.scheduled_at && (
+              {["pending_helper", "assigned"].includes(selectedGigData.status) && !selectedGigData.scheduled_at && (
                 <div className="rounded-xl border border-primary/30 bg-primary/5 p-4 space-y-3">
                   <h4 className="text-sm font-semibold text-primary">Terminvorschlag senden</h4>
                   <p className="text-xs text-muted-foreground">
-                    Der Helfer hat den Preis akzeptiert. Wähle nun einen Termin aus,
-                    damit der Helfer diesen bestätigen kann.
+                    Der Preis steht. Wähle jetzt einen Termin aus, der Helfer bekommt ihn sofort angezeigt.
                   </p>
                   <div className="flex gap-2">
                     <Input
@@ -698,12 +699,11 @@ function MyGigsPage() {
                                 <Button
                                   size="sm"
                                   onClick={() =>
-                                    counterMutation.mutate({
-                                      negId: neg.id,
-                                      cents: Math.round(
-                                        parseFloat(counterAmount) * 100,
-                                      ),
-                                    })
+                                  {
+                                    const cents = parseEuroToCents(counterAmount);
+                                    if (cents === null) toast.error("Bitte gib einen Betrag an, zum Beispiel 30,00.");
+                                    else counterMutation.mutate({ negId: neg.id, cents });
+                                  }
                                   }
                                   disabled={
                                     !counterAmount || counterMutation.isPending
@@ -746,6 +746,18 @@ function MyGigsPage() {
                   </div>
                 )}
               </div>
+
+              {["open", "negotiating", "pending_helper", "assigned", "in_progress"].includes(selectedGigData.status) && (
+                <CancelGigSection
+                  key={selectedGigData.id}
+                  gigId={selectedGigData.id}
+                  hasHelper={!!selectedGigData.assigned_helper_id}
+                  onDone={() => {
+                    setSelectedGig(null);
+                    queryClient.invalidateQueries({ queryKey: ["my-gigs"] });
+                  }}
+                />
+              )}
 
               {/* Auftrag abschließen */}
               {(["assigned", "in_progress"].includes(selectedGigData.status) || awaitsPayment(selectedGigData)) && (

@@ -114,7 +114,7 @@ function HelperProfilePage() {
     );
   }
 
-  const { profile, roles, reviews, avgRating, reviewCount, activeListings } =
+  const { profile, roles, reviews, avgRating, reviewCount, activeListings, canMessage } =
     data;
   const isOwnProfile = user?.id === helperId;
   const visibleReviews = showAllReviews ? reviews : reviews.slice(0, 3);
@@ -285,7 +285,12 @@ function HelperProfilePage() {
                   {profile.trust_score}
                 </p>
               </div>
-              {!isOwnProfile && (
+              {!isOwnProfile && !canMessage && (
+                <p className="text-xs text-muted-foreground">
+                  Zum Schutz von Jugendlichen öffnet sich der Chat erst, wenn ihr einen gemeinsamen Auftrag habt.
+                </p>
+              )}
+              {!isOwnProfile && canMessage && (
                 <Button
                   className="w-full"
                   onClick={() => messageMutation.mutate()}

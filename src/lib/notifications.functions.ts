@@ -52,7 +52,7 @@ export const getNotifications = createServerFn({ method: "GET" })
  */
 export const markNotificationsRead = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: unknown) => parseInput(markNotificationsReadSchema, data))
+  .validator((data: unknown) => parseInput(markNotificationsReadSchema, data))
   .handler(async ({ context, data }) => {
     const { supabase, userId } = context;
 

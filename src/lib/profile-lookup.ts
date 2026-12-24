@@ -14,7 +14,6 @@ export async function fetchProfilesByIds(
       id: string;
       displayName: string;
       city: string | null;
-      postalCode: string | null;
       verifiedAt: string | null;
     }
   >
@@ -26,7 +25,6 @@ export async function fetchProfilesByIds(
       id: string;
       displayName: string;
       city: string | null;
-      postalCode: string | null;
       verifiedAt: string | null;
     }
   >();
@@ -35,7 +33,7 @@ export async function fetchProfilesByIds(
 
   const { data, error } = await supabase
     .from("profiles")
-    .select("id, display_name, city, postal_code, verified_at")
+    .select("id, display_name, city, verified_at")
     .in("id", uniqueIds);
 
   if (error) throw error;
@@ -45,7 +43,6 @@ export async function fetchProfilesByIds(
       id: profile.id,
       displayName: profile.display_name ?? "",
       city: profile.city,
-      postalCode: profile.postal_code,
       verifiedAt: profile.verified_at,
     });
   }

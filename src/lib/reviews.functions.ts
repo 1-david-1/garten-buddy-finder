@@ -66,7 +66,7 @@ async function resolveReviewParty(
  */
 export const createReview = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: unknown) => parseInput(reviewInputSchema, data))
+  .validator((data: unknown) => parseInput(reviewInputSchema, data))
   .handler(async ({ context, data }) => {
     const { supabase, userId } = context;
     const party = await resolveReviewParty(supabase, userId, data.gigId);
@@ -93,7 +93,7 @@ export const createReview = createServerFn({ method: "POST" })
  */
 export const updateReview = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: unknown) => parseInput(reviewInputSchema, data))
+  .validator((data: unknown) => parseInput(reviewInputSchema, data))
   .handler(async ({ context, data }) => {
     const { supabase, userId } = context;
     const party = await resolveReviewParty(supabase, userId, data.gigId);
@@ -118,7 +118,7 @@ export const updateReview = createServerFn({ method: "POST" })
  */
 export const getHelperReviews = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: unknown) => parseInput(helperIdSchema, data))
+  .validator((data: unknown) => parseInput(helperIdSchema, data))
   .handler(async ({ context, data }) => {
     const { supabase } = context;
 
@@ -163,7 +163,7 @@ export const getHelperReviews = createServerFn({ method: "GET" })
  */
 export const getCustomerReviews = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: unknown) => parseInput(customerIdSchema, data))
+  .validator((data: unknown) => parseInput(customerIdSchema, data))
   .handler(async ({ context, data }) => {
     const { supabase } = context;
 
@@ -208,7 +208,7 @@ export const getCustomerReviews = createServerFn({ method: "GET" })
  */
 export const getGigReview = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: unknown) => parseInput(reviewsForGigSchema, data))
+  .validator((data: unknown) => parseInput(reviewsForGigSchema, data))
   .handler(async ({ context, data }) => {
     const { supabase } = context;
     const direction = data.direction ?? "customer_to_helper";

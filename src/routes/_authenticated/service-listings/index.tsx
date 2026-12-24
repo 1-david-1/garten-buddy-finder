@@ -13,6 +13,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { MyOffersCard } from "@/components/my-offers-card";
 import { ServiceListingCard } from "@/components/service-listing-card";
 import { getServiceListings } from "@/lib/service-listings.functions";
 import { getMyProfile } from "@/lib/profile.functions";
@@ -84,6 +85,8 @@ function ServiceListingsPage() {
           Durchstöbere Leistungsangebote von Helfern in deiner Nähe.
         </p>
       </div>
+
+      <MyOffersCard />
 
       <div className="flex flex-col sm:flex-row gap-3 mb-4">
         <div className="relative flex-1">

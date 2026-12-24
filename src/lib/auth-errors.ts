@@ -1,0 +1,32 @@
+export const MIN_PASSWORD_LENGTH = 8;
+
+const TEXTS: [RegExp, string][] = [
+  [/invalid_credentials|invalid login/i, "E-Mail-Adresse oder Passwort stimmt nicht. Bitte versuche es noch einmal."],
+  [/email_not_confirmed|not confirmed/i, "Bitte bestätige zuerst deine E-Mail-Adresse. Den Link findest du in deinem Postfach, vielleicht auch im Spam-Ordner."],
+  [
+    /user_already_exists|email_exists|already (been )?registered/i,
+    "Für diese E-Mail-Adresse gibt es schon ein Konto. Bitte melde dich an oder setze dein Passwort zurück.",
+  ],
+  [/same_password|different from the old/i, "Bitte wähle ein anderes Passwort als bisher."],
+  [
+    /weak_password|password should|pwned/i,
+    `Dieses Passwort ist zu unsicher. Nimm mindestens ${MIN_PASSWORD_LENGTH} Zeichen und nichts, was leicht zu erraten ist.`,
+  ],
+  [/rate_limit|rate limit|too many|security purposes/i, "Das waren sehr viele Versuche. Bitte warte ein paar Minuten."],
+  [/signup_disabled|registration_closed|saving new user/i, "Zurzeit sind keine neuen Registrierungen möglich. Bitte versuche es später noch einmal."],
+  [/email_address_invalid|validate email|invalid format/i, "Bitte prüfe deine E-Mail-Adresse."],
+  [/session_not_found|session missing|jwt expired|otp_expired|flow_state/i, "Der Link ist abgelaufen. Bitte fordere einen neuen an."],
+  [/access_denied/i, "Die Anmeldung wurde abgebrochen."],
+  [/failed to fetch|networkerror|load failed/i, "Keine Verbindung. Bitte prüfe deine Internetverbindung und versuche es noch einmal."],
+];
+
+/** Meldungen der Anmeldung (englisch, technisch) in verständliche deutsche Sätze übersetzen. */
+export function authErrorText(error: unknown): string {
+  const e = (error ?? {}) as { code?: string; message?: string };
+  const raw = `${e.code ?? ""} ${e.message ?? ""}`;
+  const hit = TEXTS.find(([re]) => re.test(raw));
+  if (hit) return hit[1];
+  // Eigene Hinweise der Seite beginnen mit "Bitte" oder "Der/Die/Das".
+  if (!e.code && /^(Bitte|Der|Die|Das|Im|Ein) .*\.$/.test(e.message ?? "")) return e.message as string;
+  return "Das hat leider nicht geklappt. Bitte versuche es noch einmal.";
+}

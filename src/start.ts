@@ -1,4 +1,4 @@
-import { createStart, createMiddleware } from "@tanstack/react-start";
+import { createCsrfMiddleware, createStart, createMiddleware } from "@tanstack/react-start";
 
 import { renderErrorPage } from "./lib/error-page";
 import { attachSupabaseAuth } from "@/integrations/supabase/auth-attacher";
@@ -45,7 +45,10 @@ const sanitizeDatabaseErrors = createMiddleware({ type: "function" }).server(asy
   }
 });
 
+/** Server-Funktionen nehmen nur Anfragen von der eigenen Seite an, nicht von fremden Webseiten. */
+const csrfMiddleware = createCsrfMiddleware({ filter: (ctx) => ctx.handlerType === "serverFn" });
+
 export const startInstance = createStart(() => ({
   functionMiddleware: [attachSupabaseAuth, sanitizeDatabaseErrors],
-  requestMiddleware: [errorMiddleware],
+  requestMiddleware: [errorMiddleware, csrfMiddleware],
 }));

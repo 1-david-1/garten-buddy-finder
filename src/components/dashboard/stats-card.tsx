@@ -77,7 +77,7 @@ export const StatsCard = React.forwardRef<HTMLDivElement, StatsCardProps>(
       hidden: { height: "0%" },
       visible: {
         height: "var(--bar-height, 0%)",
-        transition: { type: "spring", damping: 15, stiffness: 100 },
+        transition: { type: "spring" as const, damping: 15, stiffness: 100 },
       },
     };
 

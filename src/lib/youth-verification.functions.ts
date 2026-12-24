@@ -89,7 +89,7 @@ async function guardianIdentityState(
 // ---------------------------------------------------------------------------
 export const submitYouthVerification = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) =>
+  .validator((input: unknown) =>
     z
       .object({
         submissionId: z.string().uuid(),
@@ -108,7 +108,7 @@ export const submitYouthVerification = createServerFn({ method: "POST" })
 
     const [{ data: roles }, { data: profile }, { data: privateProfile }, { data: guardianLink }] = await Promise.all([
       supabase.from("user_roles").select("role").eq("user_id", userId),
-      supabase
+      supabaseAdmin
         .from("profiles")
         .select("verified_at, reverification_required_at, display_name")
         .eq("id", userId)
@@ -351,7 +351,7 @@ const idFactsSchema = z.object({
 
 export const decideYouthVerification = createServerFn({ method: "POST" })
   .middleware([requireAdminAuth])
-  .inputValidator((input: unknown) =>
+  .validator((input: unknown) =>
     z
       .object({
         requestId: z.string().uuid(),

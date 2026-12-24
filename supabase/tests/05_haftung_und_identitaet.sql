@@ -20,6 +20,9 @@ CREATE FUNCTION pg_temp.book(_day int) RETURNS text LANGUAGE sql AS $$
   SELECT pg_temp.run(format($q$INSERT INTO public.gigs (customer_id, assigned_helper_id, title, description, service_type, budget_cents, status, scheduled_at, duration_minutes)
   VALUES ('00000000-0000-0000-0000-0000000000c1','00000000-0000-0000-0000-000000000016','Laub','x','laub',1000,'pending_helper','2027-04-%s 12:00+02',60)$q$, _day)) $$;
 
+-- Neue Funktionen sind seit 20261225 nicht mehr automatisch für alle freigegeben
+GRANT EXECUTE ON FUNCTION pg_temp.expect(text, text, text), pg_temp.run(text) TO authenticated;
+
 -- Persönlicher Abgleich
 SELECT pg_temp.expect('Jugend-Auftrag ohne persönlichen Abgleich gesperrt', pg_temp.book(13), 'persönlich');
 UPDATE public.verification_results SET live_checked_at = now() WHERE user_id = :'c';

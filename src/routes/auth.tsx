@@ -2,6 +2,10 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { checkName } from "@/lib/sanitize";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { getAppStatus } from "@/lib/app-status.functions";
+import { authErrorText, MIN_PASSWORD_LENGTH } from "@/lib/auth-errors";
 import { useAuth } from "@/lib/auth";
 import { useI18n } from "@/lib/i18n";
 import { SiteNav } from "@/components/site-nav";
@@ -14,11 +18,11 @@ export const Route = createFileRoute("/auth")({
   validateSearch: (
     search: Record<string, unknown>,
   ): {
-    mode?: "signin" | "signup";
+    mode?: "signin" | "signup" | "reset";
     role?: "helper" | "customer" | "guardian";
     invite?: string;
   } => ({
-    mode: search.mode === "signup" ? "signup" : undefined,
+    mode: search.mode === "signup" || search.mode === "reset" ? search.mode : undefined,
     role:
       search.role === "helper" || search.role === "customer" || search.role === "guardian"
         ? search.role
@@ -38,9 +42,13 @@ function AuthPage() {
   const navigate = useNavigate();
   const { mode: initialMode, role: initialRole, invite } = Route.useSearch();
   // Kommt jemand von der Startseite mit vorgewählter Rolle, geht es direkt zur Registrierung.
-  const [mode, setMode] = useState<"signin" | "signup">(
-    initialMode === "signup" || initialRole ? "signup" : "signin",
+  const [mode, setMode] = useState<"signin" | "signup" | "reset">(
+    initialMode === "reset" ? "reset" : initialMode === "signup" || initialRole ? "signup" : "signin",
   );
+  const statusFn = useServerFn(getAppStatus);
+  const status = useQuery({ queryKey: ["app-status"], queryFn: () => statusFn(), staleTime: 60_000 });
+  // Eingeladene Eltern dürfen sich auch bei geschlossener Registrierung anmelden (prüft die Datenbank).
+  const signupClosed = status.data?.registrationEnabled === false && !invite;
   const [fullName, setFullName] = useState("");
   const [role, setRole] = useState<"helper" | "customer" | "guardian" | null>(initialRole ?? null);
   const isGuardianSignup = role === "guardian";
@@ -57,18 +65,41 @@ function AuthPage() {
     else navigate({ to: "/dashboard" });
   }, [user, navigate, invite]);
 
+  // Kommt jemand von Google oder aus einer E-Mail mit einem Fehler zurück, steht der Grund hinter dem #.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.hash.slice(1) || window.location.search);
+    const code = params.get("error_code") ?? params.get("error");
+    if (code) setError(authErrorText({ code, message: params.get("error_description") ?? "" }));
+  }, []);
+
+  const switchMode = (next: "signin" | "signup" | "reset") => {
+    setMode(next);
+    setError(null);
+    setSuccessMessage(null);
+  };
+
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     setError(null);
     setSuccessMessage(null);
     try {
-      if (mode === "signup") {
-        if (!fullName.trim()) throw new Error(t("auth.fullName"));
+      if (mode === "reset") {
+        const { error } = await supabase.auth.resetPasswordForEmail(email, {
+          redirectTo: `${window.location.origin}/passwort-neu`,
+        });
+        if (error) throw error;
+        // Bewusst gleich, egal ob es das Konto gibt: Sonst ließe sich abfragen, wer angemeldet ist.
+        setSuccessMessage(t("auth.reset.sent"));
+      } else if (mode === "signup") {
+        if (!fullName.trim()) throw new Error("Bitte gib deinen Namen an.");
         // Nur ein echter Name: keine Sonderzeichen, kein HTML/Code, keine Web-Adressen (XSS-Schutz)
         const nameCheck = checkName(fullName, "displayName");
-        if (!nameCheck.ok) throw new Error(nameCheck.error);
-        if (!role) throw new Error(t("auth.role"));
+        if (!nameCheck.ok) {
+          setError(nameCheck.error);
+          return;
+        }
+        if (!role) throw new Error("Bitte wähle, ob du helfen oder Hilfe finden möchtest.");
         const { data, error } = await supabase.auth.signUp({
           email,
           password,
@@ -77,31 +108,18 @@ function AuthPage() {
             data: { full_name: nameCheck.value, signup_role: role },
           },
         });
-        if (error) {
-          // Supabase returns "User already registered" or similar for duplicate emails
-          const msg = error.message.toLowerCase();
-          if (
-            msg.includes("already registered") ||
-            msg.includes("already been registered") ||
-            msg.includes("bereits registriert") ||
-            msg.includes("schon vergeben") ||
-            msg.includes("user_already_exists")
-          ) {
-            throw new Error("E-Mail-Adresse schon vergeben");
-          }
-          throw error;
-        }
+        if (error) throw error;
 
         // When email confirmations are enabled Supabase may return a user
         // with an empty identities array instead of an error when the email
         // is already taken (to prevent enumeration). Detect that case.
         if (data.user && data.user.identities && data.user.identities.length === 0) {
-          throw new Error("E-Mail-Adresse schon vergeben");
+          throw { code: "user_already_exists" };
         }
 
         if (data.user && !data.session) {
           setSuccessMessage(
-            "Konto erfolgreich erstellt! Falls E-Mail-Bestätigung in Supabase aktiviert ist, prüfe bitte dein E-Mail-Postfach.",
+            "Fast geschafft! Wir haben dir eine E-Mail geschickt. Bitte klicke auf den Link darin, um dein Konto zu bestätigen. Schau auch im Spam-Ordner nach.",
           );
         }
       } else {
@@ -109,14 +127,7 @@ function AuthPage() {
         if (error) throw error;
       }
     } catch (err) {
-      const msg = (err as Error).message;
-      if (msg === "Failed to fetch") {
-        setError(
-          "Verbindung zum Server fehlgeschlagen (Failed to fetch). Bitte prüfe deine Internetverbindung und stelle sicher, dass die Supabase-Umgebungsvariablen auf Cloudflare Pages konfiguriert sind.",
-        );
-      } else {
-        setError(msg);
-      }
+      setError(authErrorText(err));
     } finally {
       setLoading(false);
     }
@@ -131,12 +142,7 @@ function AuthPage() {
       });
       if (error) throw error;
     } catch (err) {
-      const msg = (err as Error).message;
-      if (msg === "Failed to fetch") {
-        setError("Verbindung zu Supabase fehlgeschlagen (Failed to fetch).");
-      } else {
-        setError(msg);
-      }
+      setError(authErrorText(err));
     }
   };
 
@@ -145,16 +151,21 @@ function AuthPage() {
       <SiteNav />
       <div className="mx-auto flex max-w-md flex-col px-4 py-16">
         <h1 className="font-brand text-3xl">
-          {mode === "signup" ? t("auth.title.signup") : t("auth.title.signin")}
+          {t(`auth.title.${mode}`)}
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          {mode === "signup" ? t("auth.subtitle.signup") : t("auth.subtitle.signin")}
+          {t(`auth.subtitle.${mode}`)}
         </p>
 
         <form
           onSubmit={onSubmit}
           className="mt-8 space-y-4 rounded-2xl border border-glass-border bg-glass p-6 backdrop-blur"
         >
+          {mode === "signup" && signupClosed && (
+            <p role="status" className="rounded-lg border border-amber-400/40 bg-amber-400/10 p-3 text-sm">
+              {t("auth.closed")}
+            </p>
+          )}
           {mode === "signup" && (
             <div>
               <Label htmlFor="fullName">{t("auth.fullName")}</Label>
@@ -202,46 +213,72 @@ function AuthPage() {
               id="email"
               type="email"
               required
+              autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               className="mt-1"
             />
           </div>
-          <div>
-            <Label htmlFor="password">{t("auth.password")}</Label>
-            <Input
-              id="password"
-              type="password"
-              required
-              minLength={6}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="mt-1"
-            />
-          </div>
+          {mode !== "reset" && (
+            <div>
+              <Label htmlFor="password">{t("auth.password")}</Label>
+              <Input
+                id="password"
+                type="password"
+                required
+                // Nur bei neuen Konten: Wer noch ein kürzeres Passwort hat, muss sich weiter anmelden können.
+                minLength={mode === "signup" ? MIN_PASSWORD_LENGTH : undefined}
+                autoComplete={mode === "signup" ? "new-password" : "current-password"}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="mt-1"
+              />
+              {mode === "signup" ? (
+                <p className="mt-1 text-xs text-muted-foreground">{t("auth.passwordHint")}</p>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => switchMode("reset")}
+                  className="mt-1 text-xs text-primary underline-offset-2 hover:underline"
+                >
+                  {t("auth.forgot")}
+                </button>
+              )}
+            </div>
+          )}
           {successMessage && (
             <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-400">
               {successMessage}
             </div>
           )}
-          {error && <p className="text-sm text-destructive">{error}</p>}
-          <Button type="submit" className="w-full" disabled={loading}>
+          {error && (
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
+          )}
+          <Button type="submit" className="w-full" disabled={loading || (mode === "signup" && signupClosed)}>
             {loading
               ? t("common.loading")
-              : mode === "signin"
-                ? t("auth.signin")
-                : t("auth.signup")}
+              : mode === "reset"
+                ? t("auth.reset.send")
+                : mode === "signin"
+                  ? t("auth.signin")
+                  : t("auth.signup")}
           </Button>
-          <div className="relative py-2 text-center text-xs text-muted-foreground">
-            <span className="bg-glass px-2 relative z-10">{t("auth.or")}</span>
-            <div className="absolute left-0 right-0 top-1/2 -z-0 h-px bg-glass-border" />
-          </div>
-          <Button type="button" variant="outline" className="w-full" onClick={onGoogle}>
-            {t("auth.google")}
-          </Button>
+          {mode !== "reset" && !(mode === "signup" && signupClosed) && (
+            <>
+              <div className="relative py-2 text-center text-xs text-muted-foreground">
+                <span className="bg-glass px-2 relative z-10">{t("auth.or")}</span>
+                <div className="absolute left-0 right-0 top-1/2 -z-0 h-px bg-glass-border" />
+              </div>
+              <Button type="button" variant="outline" className="w-full" onClick={onGoogle}>
+                {t("auth.google")}
+              </Button>
+            </>
+          )}
           <button
             type="button"
-            onClick={() => setMode(mode === "signin" ? "signup" : "signin")}
+            onClick={() => switchMode(mode === "signin" ? "signup" : "signin")}
             className="w-full pt-2 text-center text-xs text-muted-foreground hover:text-foreground"
           >
             {mode === "signin" ? t("auth.toggleToSignup") : t("auth.toggleToSignin")}

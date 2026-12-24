@@ -42,557 +42,1356 @@ export type Database = {
           roles?: string[];
           created_at?: string;
         };
-        Relationships: [];
-      };
-      earnings_tracker: {
-        Row: {
-          gross_cents: number;
-          helper_id: string;
-          payouts_locked: boolean;
-          tx_count: number;
-          updated_at: string;
-          year: number;
-        };
-        Insert: {
-          gross_cents?: number;
-          helper_id: string;
-          payouts_locked?: boolean;
-          tx_count?: number;
-          updated_at?: string;
-          year: number;
-        };
-        Update: {
-          gross_cents?: number;
-          helper_id?: string;
-          payouts_locked?: boolean;
-          tx_count?: number;
-          updated_at?: string;
-          year?: number;
-        };
-        Relationships: [];
-      };
-      escrow_transactions: {
-        Row: {
-          bid_cents: number;
-          created_at: string;
-          customer_fee_cents: number;
-          customer_id: string;
-          disputed_at: string | null;
-          gig_id: string;
-          held_at: string | null;
-          helper_fee_cents: number;
-          helper_id: string;
-          id: string;
-          paid_out_at: string | null;
-          released_at: string | null;
-          state: Database["public"]["Enums"]["escrow_state"];
-          updated_at: string;
-        };
-        Insert: {
-          bid_cents: number;
-          created_at?: string;
-          customer_fee_cents: number;
-          customer_id: string;
-          disputed_at?: string | null;
-          gig_id: string;
-          held_at?: string | null;
-          helper_fee_cents: number;
-          helper_id: string;
-          id?: string;
-          paid_out_at?: string | null;
-          released_at?: string | null;
-          state?: Database["public"]["Enums"]["escrow_state"];
-          updated_at?: string;
-        };
-        Update: {
-          bid_cents?: number;
-          created_at?: string;
-          customer_fee_cents?: number;
-          customer_id?: string;
-          disputed_at?: string | null;
-          gig_id?: string;
-          held_at?: string | null;
-          helper_fee_cents?: number;
-          helper_id?: string;
-          id?: string;
-          paid_out_at?: string | null;
-          released_at?: string | null;
-          state?: Database["public"]["Enums"]["escrow_state"];
-          updated_at?: string;
-        };
         Relationships: [
-          {
-            foreignKeyName: "escrow_transactions_gig_id_fkey";
-            columns: ["gig_id"];
-            isOneToOne: false;
-            referencedRelation: "gigs";
-            referencedColumns: ["id"];
-          },
-        ];
-      };
-      favorites: {
-        Row: {
-          created_at: string;
-          customer_id: string;
-          helper_id: string;
-        };
-        Insert: {
-          created_at?: string;
-          customer_id: string;
-          helper_id: string;
-        };
-        Update: {
-          created_at?: string;
-          customer_id?: string;
-          helper_id?: string;
-        };
-        Relationships: [];
-      };
-      gigs: {
-        Row: {
-          address: string | null;
-          allowed_age_groups: string[];
-          assigned_helper_id: string | null;
-          budget_cents: number;
-          created_at: string;
-          customer_id: string;
-          description: string | null;
-          district: string | null;
-          duration_minutes: number;
-          exclusive_until: string | null;
-          id: string;
-          postal_code: string | null;
-          scheduled_at: string | null;
-          source_listing_id: string | null;
-          service_type: string;
-          status: Database["public"]["Enums"]["gig_status"];
-          title: string;
-          updated_at: string;
-        };
-        Insert: {
-          address?: string | null;
-          allowed_age_groups?: string[];
-          assigned_helper_id?: string | null;
-          budget_cents: number;
-          created_at?: string;
-          customer_id: string;
-          description?: string | null;
-          district?: string | null;
-          duration_minutes?: number;
-          exclusive_until?: string | null;
-          id?: string;
-          postal_code?: string | null;
-          scheduled_at?: string | null;
-          source_listing_id?: string | null;
-          service_type: string;
-          status?: Database["public"]["Enums"]["gig_status"];
-          title: string;
-          updated_at?: string;
-        };
-        Update: {
-          address?: string | null;
-          allowed_age_groups?: string[];
-          assigned_helper_id?: string | null;
-          budget_cents?: number;
-          created_at?: string;
-          customer_id?: string;
-          description?: string | null;
-          district?: string | null;
-          duration_minutes?: number;
-          exclusive_until?: string | null;
-          id?: string;
-          postal_code?: string | null;
-          scheduled_at?: string | null;
-          source_listing_id?: string | null;
-          service_type?: string;
-          status?: Database["public"]["Enums"]["gig_status"];
-          title?: string;
-          updated_at?: string;
-        };
-        Relationships: [];
-      };
-      gig_locations: {
-        Row: {
-          address: string | null;
-          created_at: string;
-          gig_id: string;
-          postal_code: string | null;
-          updated_at: string;
-        };
-        Insert: {
-          address?: string | null;
-          created_at?: string;
-          gig_id: string;
-          postal_code?: string | null;
-          updated_at?: string;
-        };
-        Update: {
-          address?: string | null;
-          created_at?: string;
-          gig_id?: string;
-          postal_code?: string | null;
-          updated_at?: string;
-        };
-        Relationships: [
-          {
-            foreignKeyName: "gig_locations_gig_id_fkey";
-            columns: ["gig_id"];
-            isOneToOne: true;
-            referencedRelation: "gigs";
-            referencedColumns: ["id"];
-          },
-        ];
-      };
-      helper_recurring_blocks: {
-        Row: {
-          created_at: string;
-          end_time: string;
-          helper_id: string;
-          id: string;
-          label: string | null;
-          start_time: string;
-          updated_at: string;
-          valid_from: string | null;
-          valid_until: string | null;
-          weekday: number;
-        };
-        Insert: {
-          created_at?: string;
-          end_time: string;
-          helper_id: string;
-          id?: string;
-          label?: string | null;
-          start_time: string;
-          updated_at?: string;
-          valid_from?: string | null;
-          valid_until?: string | null;
-          weekday: number;
-        };
-        Update: {
-          created_at?: string;
-          end_time?: string;
-          helper_id?: string;
-          id?: string;
-          label?: string | null;
-          start_time?: string;
-          updated_at?: string;
-          valid_from?: string | null;
-          valid_until?: string | null;
-          weekday?: number;
-        };
-        Relationships: [];
-      };
-      invoices: {
-        Row: {
-          customer_id: string;
-          escrow_id: string;
-          gig_id: string;
-          helper_id: string;
-          id: string;
-          invoice_number: string;
-          issued_at: string;
-          labor_cents: number;
-          material_cents: number;
-          para_35a_notice: boolean;
-          total_cents: number;
-        };
-        Insert: {
-          customer_id: string;
-          escrow_id: string;
-          gig_id: string;
-          helper_id: string;
-          id?: string;
-          invoice_number: string;
-          issued_at?: string;
-          labor_cents: number;
-          material_cents?: number;
-          para_35a_notice?: boolean;
-          total_cents: number;
-        };
-        Update: {
-          customer_id?: string;
-          escrow_id?: string;
-          gig_id?: string;
-          helper_id?: string;
-          id?: string;
-          invoice_number?: string;
-          issued_at?: string;
-          labor_cents?: number;
-          material_cents?: number;
-          para_35a_notice?: boolean;
-          total_cents?: number;
-        };
-        Relationships: [
-          {
-            foreignKeyName: "invoices_escrow_id_fkey";
-            columns: ["escrow_id"];
-            isOneToOne: true;
-            referencedRelation: "escrow_transactions";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "invoices_gig_id_fkey";
-            columns: ["gig_id"];
-            isOneToOne: false;
-            referencedRelation: "gigs";
-            referencedColumns: ["id"];
-          },
-        ];
-      };
-      negotiations: {
-        Row: {
-          bid_cents: number;
-          counter_bid_cents: number | null;
-          created_at: string;
-          gig_id: string;
-          helper_id: string;
-          id: string;
-          message: string | null;
-          status: Database["public"]["Enums"]["negotiation_status"];
-          updated_at: string;
-        };
-        Insert: {
-          bid_cents: number;
-          counter_bid_cents?: number | null;
-          created_at?: string;
-          gig_id: string;
-          helper_id: string;
-          id?: string;
-          message?: string | null;
-          status?: Database["public"]["Enums"]["negotiation_status"];
-          updated_at?: string;
-        };
-        Update: {
-          bid_cents?: number;
-          counter_bid_cents?: number | null;
-          created_at?: string;
-          gig_id?: string;
-          helper_id?: string;
-          id?: string;
-          message?: string | null;
-          status?: Database["public"]["Enums"]["negotiation_status"];
-          updated_at?: string;
-        };
-        Relationships: [
-          {
-            foreignKeyName: "negotiations_gig_id_fkey";
-            columns: ["gig_id"];
-            isOneToOne: false;
-            referencedRelation: "gigs";
-            referencedColumns: ["id"];
-          },
-        ];
-      };
-      reviews: {
-        Row: {
-          comment: string | null;
-          created_at: string;
-          customer_id: string;
-          gig_id: string;
-          helper_id: string;
-          id: string;
-          rating: number;
-        };
-        Insert: {
-          comment?: string | null;
-          created_at?: string;
-          customer_id: string;
-          gig_id: string;
-          helper_id: string;
-          id?: string;
-          rating: number;
-        };
-        Update: {
-          comment?: string | null;
-          created_at?: string;
-          customer_id?: string;
-          gig_id?: string;
-          helper_id?: string;
-          id?: string;
-          rating?: number;
-        };
-        Relationships: [
-          {
-            foreignKeyName: "reviews_gig_id_fkey";
-            columns: ["gig_id"];
-            isOneToOne: true;
-            referencedRelation: "gigs";
-            referencedColumns: ["id"];
-          },
-        ];
-      };
-      notifications: {
-        Row: {
-          content: string | null;
-          created_at: string;
-          id: string;
-          is_read: boolean;
-          link: string | null;
-          metadata: Json | null;
-          title: string;
-          type: string;
-          user_id: string;
-        };
-        Insert: {
-          content?: string | null;
-          created_at?: string;
-          id?: string;
-          is_read?: boolean;
-          link?: string | null;
-          metadata?: Json | null;
-          title: string;
-          type: string;
-          user_id: string;
-        };
-        Update: {
-          content?: string | null;
-          created_at?: string;
-          id?: string;
-          is_read?: boolean;
-          link?: string | null;
-          metadata?: Json | null;
-          title?: string;
-          type?: string;
-          user_id?: string;
-        };
-        Relationships: [
-          {
-            foreignKeyName: "notifications_user_id_fkey";
-            columns: ["user_id"];
-            isOneToOne: false;
-            referencedRelation: "users";
-            referencedColumns: ["id"];
-          }
         ];
       };
       account_restrictions: {
         Row: {
-          created_at: string;
-          created_by: string | null;
           id: string;
+          user_id: string;
           kind: string;
-          lifted_at: string | null;
-          lifted_by: string | null;
           reason: string | null;
           source: string;
-          user_id: string;
+          created_by: string | null;
+          created_at: string;
+          lifted_at: string | null;
+          lifted_by: string | null;
         };
         Insert: {
-          created_at?: string;
-          created_by?: string | null;
           id?: string;
+          user_id: string;
           kind: string;
-          lifted_at?: string | null;
-          lifted_by?: string | null;
           reason?: string | null;
           source?: string;
-          user_id: string;
+          created_by?: string | null;
+          created_at?: string;
+          lifted_at?: string | null;
+          lifted_by?: string | null;
         };
         Update: {
-          created_at?: string;
-          created_by?: string | null;
           id?: string;
+          user_id?: string;
           kind?: string;
-          lifted_at?: string | null;
-          lifted_by?: string | null;
           reason?: string | null;
           source?: string;
-          user_id?: string;
+          created_by?: string | null;
+          created_at?: string;
+          lifted_at?: string | null;
+          lifted_by?: string | null;
         };
-        Relationships: [];
+        Relationships: [
+        ];
       };
-      user_consents: {
-        Row: { accepted_at: string; id: string; kind: string; text_version: string; user_id: string };
-        Insert: { accepted_at?: string; id?: string; kind: string; text_version: string; user_id: string };
-        Update: { accepted_at?: string; id?: string; kind?: string; text_version?: string; user_id?: string };
-        Relationships: [];
+      admin_audit_log: {
+        Row: {
+          id: string;
+          admin_id: string;
+          action: string;
+          target_type: string | null;
+          target_id: string | null;
+          metadata: Json | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          admin_id: string;
+          action: string;
+          target_type?: string | null;
+          target_id?: string | null;
+          metadata?: Json | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          admin_id?: string;
+          action?: string;
+          target_type?: string | null;
+          target_id?: string | null;
+          metadata?: Json | null;
+          created_at?: string;
+        };
+        Relationships: [
+        ];
+      };
+      admin_settings: {
+        Row: {
+          key: string;
+          value: Json;
+          description: string | null;
+          updated_at: string;
+        };
+        Insert: {
+          key: string;
+          value: Json;
+          description?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          key?: string;
+          value?: Json;
+          description?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [
+        ];
+      };
+      auction_bids: {
+        Row: {
+          id: string;
+          listing_id: string;
+          bidder_id: string;
+          amount_cents: number;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          listing_id: string;
+          bidder_id: string;
+          amount_cents: number;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          listing_id?: string;
+          bidder_id?: string;
+          amount_cents?: number;
+          created_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: "auction_bids_listing_id_fkey"; columns: ["listing_id"]; isOneToOne: false; referencedRelation: "service_listings"; referencedColumns: ["id"] },
+        ];
+      };
+      booking_addresses: {
+        Row: {
+          user_id: string;
+          listing_id: string;
+          address: string;
+          postal_code: string;
+          district: string | null;
+          updated_at: string;
+        };
+        Insert: {
+          user_id: string;
+          listing_id: string;
+          address: string;
+          postal_code: string;
+          district?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          user_id?: string;
+          listing_id?: string;
+          address?: string;
+          postal_code?: string;
+          district?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: "booking_addresses_listing_id_fkey"; columns: ["listing_id"]; isOneToOne: false; referencedRelation: "service_listings"; referencedColumns: ["id"] },
+        ];
+      };
+      contact_attempts: {
+        Row: {
+          id: string;
+          user_id: string;
+          conversation_id: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          conversation_id?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          conversation_id?: string | null;
+          created_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: "contact_attempts_conversation_id_fkey"; columns: ["conversation_id"]; isOneToOne: false; referencedRelation: "conversations"; referencedColumns: ["id"] },
+        ];
+      };
+      conversation_reads: {
+        Row: {
+          conversation_id: string;
+          user_id: string;
+          last_read_at: string;
+        };
+        Insert: {
+          conversation_id: string;
+          user_id: string;
+          last_read_at?: string;
+        };
+        Update: {
+          conversation_id?: string;
+          user_id?: string;
+          last_read_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: "conversation_reads_conversation_id_fkey"; columns: ["conversation_id"]; isOneToOne: false; referencedRelation: "conversations"; referencedColumns: ["id"] },
+        ];
+      };
+      conversations: {
+        Row: {
+          id: string;
+          participant_a: string;
+          participant_b: string;
+          gig_id: string | null;
+          listing_id: string | null;
+          subject: string | null;
+          last_message_at: string;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          participant_a: string;
+          participant_b: string;
+          gig_id?: string | null;
+          listing_id?: string | null;
+          subject?: string | null;
+          last_message_at?: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          participant_a?: string;
+          participant_b?: string;
+          gig_id?: string | null;
+          listing_id?: string | null;
+          subject?: string | null;
+          last_message_at?: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: "conversations_gig_id_fkey"; columns: ["gig_id"]; isOneToOne: false; referencedRelation: "gigs"; referencedColumns: ["id"] },
+          { foreignKeyName: "conversations_listing_id_fkey"; columns: ["listing_id"]; isOneToOne: false; referencedRelation: "service_listings"; referencedColumns: ["id"] },
+        ];
+      };
+      earnings_tracker: {
+        Row: {
+          helper_id: string;
+          year: number;
+          tx_count: number;
+          gross_cents: number;
+          payouts_locked: boolean;
+          updated_at: string;
+        };
+        Insert: {
+          helper_id: string;
+          year: number;
+          tx_count?: number;
+          gross_cents?: number;
+          payouts_locked?: boolean;
+          updated_at?: string;
+        };
+        Update: {
+          helper_id?: string;
+          year?: number;
+          tx_count?: number;
+          gross_cents?: number;
+          payouts_locked?: boolean;
+          updated_at?: string;
+        };
+        Relationships: [
+        ];
+      };
+      escrow_transactions: {
+        Row: {
+          id: string;
+          gig_id: string;
+          customer_id: string;
+          helper_id: string;
+          bid_cents: number;
+          customer_fee_cents: number;
+          helper_fee_cents: number;
+          state: Database["public"]["Enums"]["escrow_state"];
+          held_at: string | null;
+          released_at: string | null;
+          paid_out_at: string | null;
+          disputed_at: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          gig_id: string;
+          customer_id: string;
+          helper_id: string;
+          bid_cents: number;
+          customer_fee_cents: number;
+          helper_fee_cents: number;
+          state?: Database["public"]["Enums"]["escrow_state"];
+          held_at?: string | null;
+          released_at?: string | null;
+          paid_out_at?: string | null;
+          disputed_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          gig_id?: string;
+          customer_id?: string;
+          helper_id?: string;
+          bid_cents?: number;
+          customer_fee_cents?: number;
+          helper_fee_cents?: number;
+          state?: Database["public"]["Enums"]["escrow_state"];
+          held_at?: string | null;
+          released_at?: string | null;
+          paid_out_at?: string | null;
+          disputed_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: "escrow_transactions_gig_id_fkey"; columns: ["gig_id"]; isOneToOne: false; referencedRelation: "gigs"; referencedColumns: ["id"] },
+        ];
+      };
+      favorites: {
+        Row: {
+          customer_id: string;
+          helper_id: string;
+          created_at: string;
+        };
+        Insert: {
+          customer_id: string;
+          helper_id: string;
+          created_at?: string;
+        };
+        Update: {
+          customer_id?: string;
+          helper_id?: string;
+          created_at?: string;
+        };
+        Relationships: [
+        ];
+      };
+      gig_locations: {
+        Row: {
+          gig_id: string;
+          address: string | null;
+          postal_code: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          gig_id: string;
+          address?: string | null;
+          postal_code?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          gig_id?: string;
+          address?: string | null;
+          postal_code?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: "gig_locations_gig_id_fkey"; columns: ["gig_id"]; isOneToOne: true; referencedRelation: "gigs"; referencedColumns: ["id"] },
+        ];
       };
       gig_safety_confirmations: {
-        Row: { confirmed_at: string; gig_id: string; text_version: string; user_id: string };
-        Insert: { confirmed_at?: string; gig_id: string; text_version: string; user_id: string };
-        Update: { confirmed_at?: string; gig_id?: string; text_version?: string; user_id?: string };
-        Relationships: [];
+        Row: {
+          gig_id: string;
+          user_id: string;
+          text_version: string;
+          confirmed_at: string;
+        };
+        Insert: {
+          gig_id: string;
+          user_id: string;
+          text_version: string;
+          confirmed_at?: string;
+        };
+        Update: {
+          gig_id?: string;
+          user_id?: string;
+          text_version?: string;
+          confirmed_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: "gig_safety_confirmations_gig_id_fkey"; columns: ["gig_id"]; isOneToOne: false; referencedRelation: "gigs"; referencedColumns: ["id"] },
+        ];
+      };
+      gigs: {
+        Row: {
+          id: string;
+          customer_id: string;
+          title: string;
+          description: string | null;
+          service_type: string;
+          budget_cents: number;
+          address: string | null;
+          postal_code: string | null;
+          scheduled_at: string | null;
+          duration_minutes: number;
+          status: Database["public"]["Enums"]["gig_status"];
+          exclusive_until: string | null;
+          assigned_helper_id: string | null;
+          allowed_age_groups: string[];
+          created_at: string;
+          updated_at: string;
+          cancellation_reason: string | null;
+          cancelled_by: string | null;
+          cancelled_at: string | null;
+          source_listing_id: string | null;
+          district: string | null;
+        };
+        Insert: {
+          id?: string;
+          customer_id: string;
+          title: string;
+          description?: string | null;
+          service_type: string;
+          budget_cents: number;
+          address?: string | null;
+          postal_code?: string | null;
+          scheduled_at?: string | null;
+          duration_minutes?: number;
+          status?: Database["public"]["Enums"]["gig_status"];
+          exclusive_until?: string | null;
+          assigned_helper_id?: string | null;
+          allowed_age_groups?: string[];
+          created_at?: string;
+          updated_at?: string;
+          cancellation_reason?: string | null;
+          cancelled_by?: string | null;
+          cancelled_at?: string | null;
+          source_listing_id?: string | null;
+          district?: string | null;
+        };
+        Update: {
+          id?: string;
+          customer_id?: string;
+          title?: string;
+          description?: string | null;
+          service_type?: string;
+          budget_cents?: number;
+          address?: string | null;
+          postal_code?: string | null;
+          scheduled_at?: string | null;
+          duration_minutes?: number;
+          status?: Database["public"]["Enums"]["gig_status"];
+          exclusive_until?: string | null;
+          assigned_helper_id?: string | null;
+          allowed_age_groups?: string[];
+          created_at?: string;
+          updated_at?: string;
+          cancellation_reason?: string | null;
+          cancelled_by?: string | null;
+          cancelled_at?: string | null;
+          source_listing_id?: string | null;
+          district?: string | null;
+        };
+        Relationships: [
+          { foreignKeyName: "gigs_source_listing_id_fkey"; columns: ["source_listing_id"]; isOneToOne: false; referencedRelation: "service_listings"; referencedColumns: ["id"] },
+        ];
+      };
+      guardian_links: {
+        Row: {
+          id: string;
+          child_id: string;
+          guardian_user_id: string | null;
+          invited_email: string | null;
+          token_hash: string | null;
+          status: string;
+          paused_at: string | null;
+          last_sent_at: string | null;
+          accepted_at: string | null;
+          created_at: string;
+          consent_given_at: string | null;
+          consent_text_version: string | null;
+          ended_at: string | null;
+          ended_by: string | null;
+          registration_token_hash: string | null;
+        };
+        Insert: {
+          id?: string;
+          child_id: string;
+          guardian_user_id?: string | null;
+          invited_email?: string | null;
+          token_hash?: string | null;
+          status?: string;
+          paused_at?: string | null;
+          last_sent_at?: string | null;
+          accepted_at?: string | null;
+          created_at?: string;
+          consent_given_at?: string | null;
+          consent_text_version?: string | null;
+          ended_at?: string | null;
+          ended_by?: string | null;
+          registration_token_hash?: string | null;
+        };
+        Update: {
+          id?: string;
+          child_id?: string;
+          guardian_user_id?: string | null;
+          invited_email?: string | null;
+          token_hash?: string | null;
+          status?: string;
+          paused_at?: string | null;
+          last_sent_at?: string | null;
+          accepted_at?: string | null;
+          created_at?: string;
+          consent_given_at?: string | null;
+          consent_text_version?: string | null;
+          ended_at?: string | null;
+          ended_by?: string | null;
+          registration_token_hash?: string | null;
+        };
+        Relationships: [
+        ];
+      };
+      guardian_standing_approvals: {
+        Row: {
+          id: string;
+          guardian_user_id: string;
+          child_id: string;
+          scope: string;
+          customer_id: string | null;
+          gig_id: string | null;
+          acknowledges_risky: boolean;
+          created_at: string;
+          revoked_at: string | null;
+        };
+        Insert: {
+          id?: string;
+          guardian_user_id: string;
+          child_id: string;
+          scope: string;
+          customer_id?: string | null;
+          gig_id?: string | null;
+          acknowledges_risky?: boolean;
+          created_at?: string;
+          revoked_at?: string | null;
+        };
+        Update: {
+          id?: string;
+          guardian_user_id?: string;
+          child_id?: string;
+          scope?: string;
+          customer_id?: string | null;
+          gig_id?: string | null;
+          acknowledges_risky?: boolean;
+          created_at?: string;
+          revoked_at?: string | null;
+        };
+        Relationships: [
+          { foreignKeyName: "guardian_standing_approvals_gig_id_fkey"; columns: ["gig_id"]; isOneToOne: false; referencedRelation: "gigs"; referencedColumns: ["id"] },
+        ];
+      };
+      helper_recurring_blocks: {
+        Row: {
+          id: string;
+          helper_id: string;
+          weekday: number;
+          start_time: string;
+          end_time: string;
+          label: string | null;
+          valid_from: string | null;
+          valid_until: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          helper_id: string;
+          weekday: number;
+          start_time: string;
+          end_time: string;
+          label?: string | null;
+          valid_from?: string | null;
+          valid_until?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          helper_id?: string;
+          weekday?: number;
+          start_time?: string;
+          end_time?: string;
+          label?: string | null;
+          valid_from?: string | null;
+          valid_until?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+        ];
+      };
+      id_check_codes: {
+        Row: {
+          user_id: string;
+          code: string;
+          expires_at: string;
+        };
+        Insert: {
+          user_id: string;
+          code: string;
+          expires_at: string;
+        };
+        Update: {
+          user_id?: string;
+          code?: string;
+          expires_at?: string;
+        };
+        Relationships: [
+        ];
+      };
+      identity_fingerprints: {
+        Row: {
+          user_id: string;
+          fingerprint: string;
+          blocked: boolean;
+          created_at: string;
+          delete_after: string | null;
+        };
+        Insert: {
+          user_id: string;
+          fingerprint: string;
+          blocked?: boolean;
+          created_at?: string;
+          delete_after?: string | null;
+        };
+        Update: {
+          user_id?: string;
+          fingerprint?: string;
+          blocked?: boolean;
+          created_at?: string;
+          delete_after?: string | null;
+        };
+        Relationships: [
+        ];
+      };
+      invoices: {
+        Row: {
+          id: string;
+          escrow_id: string;
+          gig_id: string;
+          customer_id: string;
+          helper_id: string;
+          labor_cents: number;
+          material_cents: number;
+          total_cents: number;
+          invoice_number: string;
+          issued_at: string;
+          para_35a_notice: boolean;
+        };
+        Insert: {
+          id?: string;
+          escrow_id: string;
+          gig_id: string;
+          customer_id: string;
+          helper_id: string;
+          labor_cents: number;
+          material_cents?: number;
+          total_cents: number;
+          invoice_number: string;
+          issued_at?: string;
+          para_35a_notice?: boolean;
+        };
+        Update: {
+          id?: string;
+          escrow_id?: string;
+          gig_id?: string;
+          customer_id?: string;
+          helper_id?: string;
+          labor_cents?: number;
+          material_cents?: number;
+          total_cents?: number;
+          invoice_number?: string;
+          issued_at?: string;
+          para_35a_notice?: boolean;
+        };
+        Relationships: [
+          { foreignKeyName: "invoices_escrow_id_fkey"; columns: ["escrow_id"]; isOneToOne: true; referencedRelation: "escrow_transactions"; referencedColumns: ["id"] },
+          { foreignKeyName: "invoices_gig_id_fkey"; columns: ["gig_id"]; isOneToOne: false; referencedRelation: "gigs"; referencedColumns: ["id"] },
+        ];
       };
       job_consents: {
         Row: {
-          child_id: string;
-          consent_text_version: string;
-          decided_at: string;
-          gig_id: string;
-          guardian_user_id: string;
           id: string;
-          job_snapshot: Json;
+          guardian_user_id: string;
+          child_id: string;
+          gig_id: string;
           request_id: string | null;
           result: string;
+          consent_text_version: string;
+          job_snapshot: Json;
+          decided_at: string;
         };
         Insert: {
-          child_id: string;
-          consent_text_version: string;
-          decided_at?: string;
-          gig_id: string;
-          guardian_user_id: string;
           id?: string;
-          job_snapshot: Json;
+          guardian_user_id: string;
+          child_id: string;
+          gig_id: string;
           request_id?: string | null;
           result: string;
+          consent_text_version: string;
+          job_snapshot: Json;
+          decided_at?: string;
         };
         Update: {
-          child_id?: string;
-          consent_text_version?: string;
-          decided_at?: string;
-          gig_id?: string;
-          guardian_user_id?: string;
           id?: string;
-          job_snapshot?: Json;
+          guardian_user_id?: string;
+          child_id?: string;
+          gig_id?: string;
           request_id?: string | null;
           result?: string;
+          consent_text_version?: string;
+          job_snapshot?: Json;
+          decided_at?: string;
         };
-        Relationships: [];
+        Relationships: [
+          { foreignKeyName: "job_consents_gig_id_fkey"; columns: ["gig_id"]; isOneToOne: false; referencedRelation: "gigs"; referencedColumns: ["id"] },
+          { foreignKeyName: "job_consents_request_id_fkey"; columns: ["request_id"]; isOneToOne: false; referencedRelation: "verification_requests"; referencedColumns: ["id"] },
+        ];
       };
-      contact_attempts: {
-        Row: { conversation_id: string | null; created_at: string; id: string; user_id: string };
-        Insert: { conversation_id?: string | null; created_at?: string; id?: string; user_id: string };
-        Update: { conversation_id?: string | null; created_at?: string; id?: string; user_id?: string };
-        Relationships: [];
+      legal_evidence_archive: {
+        Row: {
+          id: string;
+          subject_user_id: string;
+          related_user_id: string | null;
+          gig_id: string | null;
+          kind: string;
+          text_version: string | null;
+          declared_at: string | null;
+          details: Json;
+          archived_at: string;
+          delete_after: string;
+        };
+        Insert: {
+          id?: string;
+          subject_user_id: string;
+          related_user_id?: string | null;
+          gig_id?: string | null;
+          kind: string;
+          text_version?: string | null;
+          declared_at?: string | null;
+          details?: Json;
+          archived_at?: string;
+          delete_after?: string;
+        };
+        Update: {
+          id?: string;
+          subject_user_id?: string;
+          related_user_id?: string | null;
+          gig_id?: string | null;
+          kind?: string;
+          text_version?: string | null;
+          declared_at?: string | null;
+          details?: Json;
+          archived_at?: string;
+          delete_after?: string;
+        };
+        Relationships: [
+        ];
+      };
+      messages: {
+        Row: {
+          id: string;
+          conversation_id: string;
+          sender_id: string;
+          body: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          conversation_id: string;
+          sender_id: string;
+          body: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          conversation_id?: string;
+          sender_id?: string;
+          body?: string;
+          created_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: "messages_conversation_id_fkey"; columns: ["conversation_id"]; isOneToOne: false; referencedRelation: "conversations"; referencedColumns: ["id"] },
+        ];
+      };
+      negotiations: {
+        Row: {
+          id: string;
+          gig_id: string;
+          helper_id: string;
+          bid_cents: number;
+          counter_bid_cents: number | null;
+          message: string | null;
+          status: Database["public"]["Enums"]["negotiation_status"];
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          gig_id: string;
+          helper_id: string;
+          bid_cents: number;
+          counter_bid_cents?: number | null;
+          message?: string | null;
+          status?: Database["public"]["Enums"]["negotiation_status"];
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          gig_id?: string;
+          helper_id?: string;
+          bid_cents?: number;
+          counter_bid_cents?: number | null;
+          message?: string | null;
+          status?: Database["public"]["Enums"]["negotiation_status"];
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: "negotiations_gig_id_fkey"; columns: ["gig_id"]; isOneToOne: false; referencedRelation: "gigs"; referencedColumns: ["id"] },
+        ];
+      };
+      notifications: {
+        Row: {
+          id: string;
+          user_id: string;
+          category: string;
+          title: string;
+          body: string | null;
+          link: string | null;
+          read_at: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          category: string;
+          title: string;
+          body?: string | null;
+          link?: string | null;
+          read_at?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          category?: string;
+          title?: string;
+          body?: string | null;
+          link?: string | null;
+          read_at?: string | null;
+          created_at?: string;
+        };
+        Relationships: [
+        ];
+      };
+      offers: {
+        Row: {
+          id: string;
+          listing_id: string;
+          offerer_id: string;
+          amount_cents: number;
+          message: string | null;
+          status: string;
+          created_at: string;
+          updated_at: string;
+          counter_amount_cents: number | null;
+        };
+        Insert: {
+          id?: string;
+          listing_id: string;
+          offerer_id: string;
+          amount_cents: number;
+          message?: string | null;
+          status?: string;
+          created_at?: string;
+          updated_at?: string;
+          counter_amount_cents?: number | null;
+        };
+        Update: {
+          id?: string;
+          listing_id?: string;
+          offerer_id?: string;
+          amount_cents?: number;
+          message?: string | null;
+          status?: string;
+          created_at?: string;
+          updated_at?: string;
+          counter_amount_cents?: number | null;
+        };
+        Relationships: [
+          { foreignKeyName: "offers_listing_id_fkey"; columns: ["listing_id"]; isOneToOne: false; referencedRelation: "service_listings"; referencedColumns: ["id"] },
+        ];
+      };
+      profile_private: {
+        Row: {
+          id: string;
+          birthdate: string | null;
+          guardian_email: string | null;
+          tax_id: string | null;
+          updated_at: string;
+        };
+        Insert: {
+          id: string;
+          birthdate?: string | null;
+          guardian_email?: string | null;
+          tax_id?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          birthdate?: string | null;
+          guardian_email?: string | null;
+          tax_id?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [
+        ];
+      };
+      profiles: {
+        Row: {
+          id: string;
+          display_name: string;
+          city: string | null;
+          postal_code: string | null;
+          language: string;
+          trust_score: number;
+          business_name: string | null;
+          ust_id: string | null;
+          verified_at: string | null;
+          available_today: boolean;
+          bio: string | null;
+          created_at: string;
+          updated_at: string;
+          hourly_rate_cents: number | null;
+          categories: string[] | null;
+          profile_image_url: string | null;
+          vacation_mode: boolean;
+          vacation_return_date: string | null;
+          notification_prefs: Json;
+          verification_method: string | null;
+          suspended_at: string | null;
+          reverification_required_at: string | null;
+        };
+        Insert: {
+          id: string;
+          display_name?: string;
+          city?: string | null;
+          postal_code?: string | null;
+          language?: string;
+          trust_score?: number;
+          business_name?: string | null;
+          ust_id?: string | null;
+          verified_at?: string | null;
+          available_today?: boolean;
+          bio?: string | null;
+          created_at?: string;
+          updated_at?: string;
+          hourly_rate_cents?: number | null;
+          categories?: string[] | null;
+          profile_image_url?: string | null;
+          vacation_mode?: boolean;
+          vacation_return_date?: string | null;
+          notification_prefs?: Json;
+          verification_method?: string | null;
+          suspended_at?: string | null;
+          reverification_required_at?: string | null;
+        };
+        Update: {
+          id?: string;
+          display_name?: string;
+          city?: string | null;
+          postal_code?: string | null;
+          language?: string;
+          trust_score?: number;
+          business_name?: string | null;
+          ust_id?: string | null;
+          verified_at?: string | null;
+          available_today?: boolean;
+          bio?: string | null;
+          created_at?: string;
+          updated_at?: string;
+          hourly_rate_cents?: number | null;
+          categories?: string[] | null;
+          profile_image_url?: string | null;
+          vacation_mode?: boolean;
+          vacation_return_date?: string | null;
+          notification_prefs?: Json;
+          verification_method?: string | null;
+          suspended_at?: string | null;
+          reverification_required_at?: string | null;
+        };
+        Relationships: [
+        ];
+      };
+      rate_limit_hits: {
+        Row: {
+          id: number;
+          bucket: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: number;
+          bucket: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: number;
+          bucket?: string;
+          created_at?: string;
+        };
+        Relationships: [
+        ];
+      };
+      reviews: {
+        Row: {
+          id: string;
+          gig_id: string;
+          customer_id: string;
+          helper_id: string;
+          rating: number;
+          comment: string | null;
+          created_at: string;
+          direction: string;
+        };
+        Insert: {
+          id?: string;
+          gig_id: string;
+          customer_id: string;
+          helper_id: string;
+          rating: number;
+          comment?: string | null;
+          created_at?: string;
+          direction?: string;
+        };
+        Update: {
+          id?: string;
+          gig_id?: string;
+          customer_id?: string;
+          helper_id?: string;
+          rating?: number;
+          comment?: string | null;
+          created_at?: string;
+          direction?: string;
+        };
+        Relationships: [
+          { foreignKeyName: "reviews_gig_id_fkey"; columns: ["gig_id"]; isOneToOne: false; referencedRelation: "gigs"; referencedColumns: ["id"] },
+        ];
+      };
+      service_listings: {
+        Row: {
+          id: string;
+          helper_id: string;
+          title: string;
+          description: string | null;
+          service_type: string;
+          listing_type: Database["public"]["Enums"]["listing_type"];
+          price_cents: number | null;
+          start_price_cents: number | null;
+          current_price_cents: number | null;
+          reserve_price_cents: number | null;
+          buy_now_price_cents: number | null;
+          auction_end_time: string | null;
+          min_bid_increment_cents: number | null;
+          status: Database["public"]["Enums"]["service_listing_status"];
+          location: string | null;
+          postal_code: string | null;
+          created_at: string;
+          updated_at: string;
+          photos: string[];
+        };
+        Insert: {
+          id?: string;
+          helper_id: string;
+          title: string;
+          description?: string | null;
+          service_type: string;
+          listing_type?: Database["public"]["Enums"]["listing_type"];
+          price_cents?: number | null;
+          start_price_cents?: number | null;
+          current_price_cents?: number | null;
+          reserve_price_cents?: number | null;
+          buy_now_price_cents?: number | null;
+          auction_end_time?: string | null;
+          min_bid_increment_cents?: number | null;
+          status?: Database["public"]["Enums"]["service_listing_status"];
+          location?: string | null;
+          postal_code?: string | null;
+          created_at?: string;
+          updated_at?: string;
+          photos?: string[];
+        };
+        Update: {
+          id?: string;
+          helper_id?: string;
+          title?: string;
+          description?: string | null;
+          service_type?: string;
+          listing_type?: Database["public"]["Enums"]["listing_type"];
+          price_cents?: number | null;
+          start_price_cents?: number | null;
+          current_price_cents?: number | null;
+          reserve_price_cents?: number | null;
+          buy_now_price_cents?: number | null;
+          auction_end_time?: string | null;
+          min_bid_increment_cents?: number | null;
+          status?: Database["public"]["Enums"]["service_listing_status"];
+          location?: string | null;
+          postal_code?: string | null;
+          created_at?: string;
+          updated_at?: string;
+          photos?: string[];
+        };
+        Relationships: [
+        ];
+      };
+      user_blocks: {
+        Row: {
+          blocker_id: string;
+          blocked_id: string;
+          created_at: string;
+        };
+        Insert: {
+          blocker_id: string;
+          blocked_id: string;
+          created_at?: string;
+        };
+        Update: {
+          blocker_id?: string;
+          blocked_id?: string;
+          created_at?: string;
+        };
+        Relationships: [
+        ];
+      };
+      user_consents: {
+        Row: {
+          id: string;
+          user_id: string;
+          kind: string;
+          text_version: string;
+          accepted_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          kind: string;
+          text_version: string;
+          accepted_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          kind?: string;
+          text_version?: string;
+          accepted_at?: string;
+        };
+        Relationships: [
+        ];
       };
       user_report_events: {
-        Row: { action: string; actor_id: string | null; created_at: string; id: string; note: string | null; report_id: string };
-        Insert: { action: string; actor_id?: string | null; created_at?: string; id?: string; note?: string | null; report_id: string };
-        Update: { action?: string; actor_id?: string | null; created_at?: string; id?: string; note?: string | null; report_id?: string };
-        Relationships: [];
+        Row: {
+          id: string;
+          report_id: string;
+          actor_id: string | null;
+          action: string;
+          note: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          report_id: string;
+          actor_id?: string | null;
+          action: string;
+          note?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          report_id?: string;
+          actor_id?: string | null;
+          action?: string;
+          note?: string | null;
+          created_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: "user_report_events_report_id_fkey"; columns: ["report_id"]; isOneToOne: false; referencedRelation: "user_reports"; referencedColumns: ["id"] },
+        ];
+      };
+      user_reports: {
+        Row: {
+          id: string;
+          reporter_id: string | null;
+          reported_user_id: string;
+          gig_id: string | null;
+          context_child_id: string | null;
+          reason: string;
+          details: string | null;
+          status: string;
+          resolution_note: string | null;
+          resolved_by: string | null;
+          resolved_at: string | null;
+          created_at: string;
+          severity: string;
+          message_id: string | null;
+          attachments: string[];
+          automatic_hold: boolean;
+        };
+        Insert: {
+          id?: string;
+          reporter_id?: string | null;
+          reported_user_id: string;
+          gig_id?: string | null;
+          context_child_id?: string | null;
+          reason: string;
+          details?: string | null;
+          status?: string;
+          resolution_note?: string | null;
+          resolved_by?: string | null;
+          resolved_at?: string | null;
+          created_at?: string;
+          severity?: string;
+          message_id?: string | null;
+          attachments?: string[];
+          automatic_hold?: boolean;
+        };
+        Update: {
+          id?: string;
+          reporter_id?: string | null;
+          reported_user_id?: string;
+          gig_id?: string | null;
+          context_child_id?: string | null;
+          reason?: string;
+          details?: string | null;
+          status?: string;
+          resolution_note?: string | null;
+          resolved_by?: string | null;
+          resolved_at?: string | null;
+          created_at?: string;
+          severity?: string;
+          message_id?: string | null;
+          attachments?: string[];
+          automatic_hold?: boolean;
+        };
+        Relationships: [
+          { foreignKeyName: "user_reports_gig_id_fkey"; columns: ["gig_id"]; isOneToOne: false; referencedRelation: "gigs"; referencedColumns: ["id"] },
+          { foreignKeyName: "user_reports_message_id_fkey"; columns: ["message_id"]; isOneToOne: false; referencedRelation: "messages"; referencedColumns: ["id"] },
+        ];
+      };
+      user_roles: {
+        Row: {
+          id: string;
+          user_id: string;
+          role: Database["public"]["Enums"]["app_role"];
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          role: Database["public"]["Enums"]["app_role"];
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          role?: Database["public"]["Enums"]["app_role"];
+          created_at?: string;
+        };
+        Relationships: [
+        ];
+      };
+      verification_requests: {
+        Row: {
+          id: string;
+          user_id: string;
+          kind: string;
+          status: string;
+          guardian_email: string | null;
+          token_hash: string | null;
+          note: string | null;
+          expires_at: string | null;
+          decided_at: string | null;
+          created_at: string;
+          gig_id: string | null;
+          documents: Json | null;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          kind: string;
+          status?: string;
+          guardian_email?: string | null;
+          token_hash?: string | null;
+          note?: string | null;
+          expires_at?: string | null;
+          decided_at?: string | null;
+          created_at?: string;
+          gig_id?: string | null;
+          documents?: Json | null;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          kind?: string;
+          status?: string;
+          guardian_email?: string | null;
+          token_hash?: string | null;
+          note?: string | null;
+          expires_at?: string | null;
+          decided_at?: string | null;
+          created_at?: string;
+          gig_id?: string | null;
+          documents?: Json | null;
+        };
+        Relationships: [
+          { foreignKeyName: "verification_requests_gig_id_fkey"; columns: ["gig_id"]; isOneToOne: false; referencedRelation: "gigs"; referencedColumns: ["id"] },
+        ];
       };
       verification_results: {
         Row: {
+          user_id: string;
+          status: string;
+          checked_role: string | null;
           age_status: string | null;
           checked_at: string;
-          checked_role: string | null;
-          document_deleted_at: string | null;
-          external_check_id: string | null;
           method: string;
-          status: string;
-          user_id: string;
+          external_check_id: string | null;
+          document_deleted_at: string | null;
+          live_checked_at: string | null;
         };
         Insert: {
+          user_id: string;
+          status: string;
+          checked_role?: string | null;
           age_status?: string | null;
           checked_at?: string;
-          checked_role?: string | null;
-          document_deleted_at?: string | null;
-          external_check_id?: string | null;
           method: string;
-          status: string;
-          user_id: string;
+          external_check_id?: string | null;
+          document_deleted_at?: string | null;
+          live_checked_at?: string | null;
         };
         Update: {
+          user_id?: string;
+          status?: string;
+          checked_role?: string | null;
           age_status?: string | null;
           checked_at?: string;
-          checked_role?: string | null;
-          document_deleted_at?: string | null;
-          external_check_id?: string | null;
           method?: string;
-          status?: string;
-          user_id?: string;
+          external_check_id?: string | null;
+          document_deleted_at?: string | null;
+          live_checked_at?: string | null;
         };
-        Relationships: [];
+        Relationships: [
+        ];
       };
       youth_offer_approvals: {
         Row: {
@@ -640,322 +1439,75 @@ export type Database = {
           decided_by?: string | null;
           created_at?: string;
         };
-        Relationships: [];
-      };
-      guardian_links: {
-        Row: {
-          accepted_at: string | null;
-          child_id: string;
-          created_at: string;
-          guardian_user_id: string | null;
-          id: string;
-          invited_email: string | null;
-          last_sent_at: string | null;
-          paused_at: string | null;
-          status: string;
-          token_hash: string | null;
-          registration_token_hash: string | null;
-          consent_given_at: string | null;
-          consent_text_version: string | null;
-          ended_at: string | null;
-          ended_by: string | null;
-        };
-        Insert: {
-          accepted_at?: string | null;
-          child_id: string;
-          created_at?: string;
-          guardian_user_id?: string | null;
-          id?: string;
-          invited_email?: string | null;
-          last_sent_at?: string | null;
-          paused_at?: string | null;
-          status?: string;
-          token_hash?: string | null;
-          registration_token_hash?: string | null;
-          consent_given_at?: string | null;
-          consent_text_version?: string | null;
-          ended_at?: string | null;
-          ended_by?: string | null;
-        };
-        Update: {
-          accepted_at?: string | null;
-          child_id?: string;
-          created_at?: string;
-          guardian_user_id?: string | null;
-          id?: string;
-          invited_email?: string | null;
-          last_sent_at?: string | null;
-          paused_at?: string | null;
-          status?: string;
-          token_hash?: string | null;
-          registration_token_hash?: string | null;
-          consent_given_at?: string | null;
-          consent_text_version?: string | null;
-          ended_at?: string | null;
-          ended_by?: string | null;
-        };
-        Relationships: [];
-      };
-      user_blocks: {
-        Row: { blocked_id: string; blocker_id: string; created_at: string };
-        Insert: { blocked_id: string; blocker_id: string; created_at?: string };
-        Update: { blocked_id?: string; blocker_id?: string; created_at?: string };
-        Relationships: [];
-      };
-      user_reports: {
-        Row: {
-          context_child_id: string | null;
-          created_at: string;
-          details: string | null;
-          gig_id: string | null;
-          id: string;
-          reason: string;
-          reported_user_id: string;
-          reporter_id: string;
-          resolution_note: string | null;
-          resolved_at: string | null;
-          resolved_by: string | null;
-          status: string;
-          severity: string;
-          message_id: string | null;
-          attachments: string[];
-        };
-        Insert: {
-          context_child_id?: string | null;
-          created_at?: string;
-          details?: string | null;
-          gig_id?: string | null;
-          id?: string;
-          reason: string;
-          reported_user_id: string;
-          reporter_id: string;
-          resolution_note?: string | null;
-          resolved_at?: string | null;
-          resolved_by?: string | null;
-          status?: string;
-          severity?: string;
-          message_id?: string | null;
-          attachments?: string[];
-        };
-        Update: {
-          context_child_id?: string | null;
-          created_at?: string;
-          details?: string | null;
-          gig_id?: string | null;
-          id?: string;
-          reason?: string;
-          reported_user_id?: string;
-          reporter_id?: string;
-          resolution_note?: string | null;
-          resolved_at?: string | null;
-          resolved_by?: string | null;
-          status?: string;
-          severity?: string;
-          message_id?: string | null;
-          attachments?: string[];
-        };
-        Relationships: [];
-      };
-      verification_requests: {
-        Row: {
-          created_at: string;
-          decided_at: string | null;
-          documents: Json | null;
-          expires_at: string | null;
-          gig_id: string | null;
-          guardian_email: string | null;
-          id: string;
-          kind: string;
-          note: string | null;
-          status: string;
-          token_hash: string | null;
-          user_id: string;
-        };
-        Insert: {
-          created_at?: string;
-          decided_at?: string | null;
-          documents?: Json | null;
-          expires_at?: string | null;
-          gig_id?: string | null;
-          guardian_email?: string | null;
-          id?: string;
-          kind: string;
-          note?: string | null;
-          status?: string;
-          token_hash?: string | null;
-          user_id: string;
-        };
-        Update: {
-          created_at?: string;
-          decided_at?: string | null;
-          documents?: Json | null;
-          expires_at?: string | null;
-          gig_id?: string | null;
-          guardian_email?: string | null;
-          id?: string;
-          kind?: string;
-          note?: string | null;
-          status?: string;
-          token_hash?: string | null;
-          user_id?: string;
-        };
-        Relationships: [];
-      };
-      profiles: {
-        Row: {
-          available_today: boolean;
-          bio: string | null;
-          business_name: string | null;
-          city: string | null;
-          created_at: string;
-          display_name: string;
-          id: string;
-          language: string;
-          notification_prefs: Json | null;
-          postal_code: string | null;
-          trust_score: number;
-          updated_at: string;
-          ust_id: string | null;
-          vacation_mode: boolean;
-          vacation_return_date: string | null;
-          verified_at: string | null;
-          verification_method: string | null;
-          suspended_at: string | null;
-          reverification_required_at: string | null;
-        };
-        Insert: {
-          available_today?: boolean;
-          bio?: string | null;
-          business_name?: string | null;
-          city?: string | null;
-          created_at?: string;
-          display_name?: string;
-          id: string;
-          language?: string;
-          notification_prefs?: Json | null;
-          postal_code?: string | null;
-          trust_score?: number;
-          updated_at?: string;
-          ust_id?: string | null;
-          vacation_mode?: boolean;
-          vacation_return_date?: string | null;
-          verified_at?: string | null;
-          verification_method?: string | null;
-          suspended_at?: string | null;
-          reverification_required_at?: string | null;
-        };
-        Update: {
-          available_today?: boolean;
-          bio?: string | null;
-          business_name?: string | null;
-          city?: string | null;
-          created_at?: string;
-          display_name?: string;
-          id?: string;
-          language?: string;
-          notification_prefs?: Json | null;
-          postal_code?: string | null;
-          trust_score?: number;
-          updated_at?: string;
-          ust_id?: string | null;
-          vacation_mode?: boolean;
-          vacation_return_date?: string | null;
-          verified_at?: string | null;
-          verification_method?: string | null;
-          suspended_at?: string | null;
-          reverification_required_at?: string | null;
-        };
-        Relationships: [];
-      };
-      profile_private: {
-        Row: {
-          birthdate: string | null;
-          guardian_email: string | null;
-          id: string;
-          tax_id: string | null;
-          updated_at: string;
-        };
-        Insert: {
-          birthdate?: string | null;
-          guardian_email?: string | null;
-          id: string;
-          tax_id?: string | null;
-          updated_at?: string;
-        };
-        Update: {
-          birthdate?: string | null;
-          guardian_email?: string | null;
-          id?: string;
-          tax_id?: string | null;
-          updated_at?: string;
-        };
-        Relationships: [];
-      };
-      user_roles: {
-        Row: {
-          created_at: string;
-          id: string;
-          role: Database["public"]["Enums"]["app_role"];
-          user_id: string;
-        };
-        Insert: {
-          created_at?: string;
-          id?: string;
-          role: Database["public"]["Enums"]["app_role"];
-          user_id: string;
-        };
-        Update: {
-          created_at?: string;
-          id?: string;
-          role?: Database["public"]["Enums"]["app_role"];
-          user_id?: string;
-        };
-        Relationships: [];
+        Relationships: [
+          { foreignKeyName: "youth_offer_approvals_gig_id_fkey"; columns: ["gig_id"]; isOneToOne: false; referencedRelation: "gigs"; referencedColumns: ["id"] },
+          { foreignKeyName: "youth_offer_approvals_listing_id_fkey"; columns: ["listing_id"]; isOneToOne: false; referencedRelation: "service_listings"; referencedColumns: ["id"] },
+        ];
       };
     };
     Views: {
       [_ in never]: never;
     };
     Functions: {
-      complete_gig_and_release: {
-        Args: { p_gig_id: string };
-        Returns: Json;
-      };
-      has_role: {
-        Args: {
-          _role: Database["public"]["Enums"]["app_role"];
-          _user_id: string;
-        };
-        Returns: boolean;
-      };
-      is_helper: { Args: { _user_id: string }; Returns: boolean };
-      is_suspended: { Args: { _user_id: string }; Returns: boolean };
-      is_verified: { Args: { _user_id: string }; Returns: boolean };
-      verification_required: { Args: Record<PropertyKey, never>; Returns: boolean };
-      is_restricted: { Args: { _user_id: string; _scope: string }; Returns: boolean };
-      users_blocked: { Args: { _a: string; _b: string }; Returns: boolean };
-      has_guardian_consent: { Args: { _user_id: string }; Returns: boolean };
-      check_rate_limit: {
-        Args: { _bucket: string; _max: number; _window_seconds: number };
-        Returns: boolean;
-      };
+      accept_service_offer: { Args: { p_offer_id: string | null }; Returns: Database["public"]["Tables"]["gigs"]["Row"] };
+      assert_can_book: { Args: { p_buyer: string | null; p_helper: string | null }; Returns: undefined };
+      booking_block_reason: { Args: { p_buyer: string | null; p_helper: string | null }; Returns: string };
+      can_place_bid: { Args: { p_gig_id: string | null }; Returns: boolean };
+      can_publish_listing: { Args: Record<PropertyKey, never>; Returns: boolean };
+      can_view_gig_location: { Args: { p_gig_id: string | null }; Returns: boolean };
+      can_view_person: { Args: { p_target: string | null }; Returns: boolean };
+      cancel_gig: { Args: { p_gig_id: string | null; p_reason: string | null }; Returns: Database["public"]["Tables"]["gigs"]["Row"] };
+      check_rate_limit: { Args: { _bucket: string | null; _max: number | null; _window_seconds: number | null }; Returns: boolean };
+      close_listing_as_sold: { Args: { p_listing_id: string | null }; Returns: undefined };
+      close_service_offer: { Args: { p_offer_id: string | null }; Returns: Database["public"]["Tables"]["offers"]["Row"] };
+      complete_gig_and_release: { Args: { p_gig_id: string | null }; Returns: Json };
+      contains_private_contact: { Args: { _text: string | null }; Returns: boolean };
+      contains_street_address: { Args: { _text: string | null }; Returns: boolean };
+      counter_service_offer: { Args: { p_offer_id: string | null; p_amount_cents: number | null }; Returns: Database["public"]["Tables"]["offers"]["Row"] };
+      create_listing_gig: { Args: { p_listing: Database["public"]["Tables"]["service_listings"]["Row"] | null; p_buyer: string | null; p_price: number | null; p_scheduled_at: string | null; p_minutes: number | null; p_message: string | null }; Returns: Database["public"]["Tables"]["gigs"]["Row"] };
+      end_auction_listing: { Args: { p_listing_id: string | null }; Returns: { ended: boolean; winner_id: string; winning_bid_cents: number; reserve_not_met: boolean; gig_id: string }[] };
+      get_open_gigs_for_helper: { Args: { _helper_id: string | null }; Returns: Database["public"]["Tables"]["gigs"]["Row"][] };
+      get_public_settings: { Args: Record<PropertyKey, never>; Returns: Json };
+      has_guardian_consent: { Args: { _user_id: string | null }; Returns: boolean };
+      has_open_severe_report: { Args: { _user_id: string | null }; Returns: boolean };
+      has_own_bid: { Args: { p_gig_id: string | null }; Returns: boolean };
+      has_real_contact: { Args: { p_reporter: string | null; p_reported: string | null }; Returns: boolean };
+      has_role: { Args: { _user_id: string | null; _role: Database["public"]["Enums"]["app_role"] | null }; Returns: boolean };
+      is_helper: { Args: { _user_id: string | null }; Returns: boolean };
+      is_public_holiday_bw: { Args: { _d: string | null }; Returns: boolean };
+      is_restricted: { Args: { _user_id: string | null; _scope: string | null }; Returns: boolean };
+      is_suspended: { Args: { _user_id: string | null }; Returns: boolean };
+      is_verified: { Args: { _user_id: string | null }; Returns: boolean };
+      log_account_deletion: { Args: { _deleted_user_id: string | null; _reason: string | null; _initiator?: string | null; _deleted_by?: string | null }; Returns: string };
+      log_admin_action: { Args: { _action: string | null; _target_type?: string | null; _target_id?: string | null; _metadata?: Json | null }; Returns: undefined };
+      make_service_offer: { Args: { p_listing_id: string | null; p_amount_cents: number | null; p_message: string | null; p_address: string | null; p_postal_code: string | null; p_district?: string | null }; Returns: Database["public"]["Tables"]["offers"]["Row"] };
+      max_gig_budget: { Args: Record<PropertyKey, never>; Returns: number };
+      minor_contact_allowed: { Args: { p_a: string | null; p_b: string | null }; Returns: boolean };
+      normalize_contact_text: { Args: { _text: string | null }; Returns: string };
+      place_auction_bid: { Args: { p_listing_id: string | null; p_amount_cents: number | null; p_address: string | null; p_postal_code: string | null; p_district?: string | null }; Returns: Database["public"]["Tables"]["auction_bids"]["Row"] };
+      propose_gig_date: { Args: { p_gig_id: string | null; p_scheduled_at: string | null }; Returns: Database["public"]["Tables"]["gigs"]["Row"] };
+      purchase_service_listing: { Args: { p_listing_id: string | null; p_buy_now: boolean | null; p_address: string | null; p_postal_code: string | null; p_district?: string | null }; Returns: Database["public"]["Tables"]["gigs"]["Row"] };
+      purchase_with_schedule: { Args: { p_listing_id: string | null; p_scheduled_at: string | null; p_scheduled_end: string | null; p_message: string | null; p_address: string | null; p_postal_code: string | null; p_district?: string | null }; Returns: Database["public"]["Tables"]["gigs"]["Row"] };
+      purge_expired_legal_data: { Args: Record<PropertyKey, never>; Returns: Json };
+      release_source_listing: { Args: { p_gig: Database["public"]["Tables"]["gigs"]["Row"] | null }; Returns: undefined };
+      respond_to_booking: { Args: { p_gig_id: string | null; p_accept: boolean | null }; Returns: Database["public"]["Tables"]["gigs"]["Row"] };
+      save_booking_address: { Args: { p_listing_id: string | null; p_address: string | null; p_postal_code: string | null; p_district: string | null }; Returns: undefined };
+      setting_is_true: { Args: { p_key: string | null; p_default: boolean | null }; Returns: boolean };
+      strip_unsafe_chars: { Args: { v: string | null; max_len: number | null }; Returns: string };
       sync_youth_to_adult: { Args: { _user_id?: string | null }; Returns: number };
-      log_account_deletion: {
-        Args: {
-          _deleted_user_id: string;
-          _reason: string;
-          _initiator?: string;
-          _deleted_by?: string | null;
-        };
-        Returns: string;
-      };
+      users_blocked: { Args: { _a: string | null; _b: string | null }; Returns: boolean };
+      verification_required: { Args: Record<PropertyKey, never>; Returns: boolean };
+      youth_jobs_enabled: { Args: Record<PropertyKey, never>; Returns: boolean };
+      youth_machine_min_age: { Args: Record<PropertyKey, never>; Returns: number };
+      youth_requires_live_check: { Args: Record<PropertyKey, never>; Returns: boolean };
     };
     Enums: {
       app_role: "customer" | "helper_youth" | "helper_adult" | "helper_pro" | "admin";
-      escrow_state: "pending" | "held" | "releasing" | "paid_out" | "disputed";
-      gig_status:
-        "draft" | "open" | "negotiating" | "assigned" | "in_progress" | "completed" | "cancelled" | "pending_helper";
+      escrow_state: "pending" | "held" | "releasing" | "paid_out" | "disputed" | "cancelled";
+      gig_status: "draft" | "open" | "negotiating" | "assigned" | "in_progress" | "completed" | "cancelled" | "pending_helper";
+      listing_type: "fixed_price" | "auction" | "negotiable";
       negotiation_status: "pending" | "countered" | "accepted" | "declined" | "withdrawn";
+      service_listing_status: "draft" | "active" | "sold" | "expired" | "cancelled";
     };
     CompositeTypes: {
       [_ in never]: never;

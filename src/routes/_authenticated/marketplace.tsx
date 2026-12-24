@@ -1,3 +1,4 @@
+import { parseEuroToCents } from "@/lib/money";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
@@ -115,12 +116,14 @@ function MarketplacePage() {
     enabled: activeTab === "my-bids",
   });
 
+  const bidCents = parseEuroToCents(bidAmount);
+  const bidEuros = (bidCents ?? 0) / 100;
   const bidMutation = useMutation({
     mutationFn: () =>
       createBidFn({
         data: {
           gigId: selectedGig!.id,
-          bidCents: Math.round(parseFloat(bidAmount) * 100),
+          bidCents: bidCents ?? 0,
           message: bidMessage,
         },
       }),
@@ -499,11 +502,11 @@ function MarketplacePage() {
                           </Button>
                           <Button
                             size="sm"
-                            disabled={!rebidAmount || rebidMutation.isPending}
+                            disabled={parseEuroToCents(rebidAmount) === null || rebidMutation.isPending}
                             onClick={() =>
                               rebidMutation.mutate({
                                 negotiationId: neg.id,
-                                bidCents: Math.round(parseFloat(rebidAmount) * 100),
+                                bidCents: parseEuroToCents(rebidAmount) ?? 0,
                               })
                             }
                           >
@@ -640,26 +643,25 @@ function MarketplacePage() {
               </div>
 
               {/* Plattform-Fee Hinweis */}
-              {bidAmount &&
-                !isNaN(parseFloat(bidAmount)) &&
+              {bidCents !== null &&
                 (PLATFORM_FEES_ENABLED ? (
                   <div className="rounded-lg border border-glass-border bg-glass/50 p-3 text-xs space-y-1">
                     <div className="flex justify-between text-muted-foreground">
                       <span>Dein Angebot</span>
-                      <span>{parseFloat(bidAmount).toFixed(2)} €</span>
+                      <span>{bidEuros.toFixed(2)} €</span>
                     </div>
                     <div className="flex justify-between text-muted-foreground">
                       <span>
                         Plattform-Gebühr ({Math.round(PLATFORM_FEE_HELPER_RATE * 100)}%)
                       </span>
                       <span>
-                        -{(parseFloat(bidAmount) * PLATFORM_FEE_HELPER_RATE).toFixed(2)} €
+                        -{(bidEuros * PLATFORM_FEE_HELPER_RATE).toFixed(2)} €
                       </span>
                     </div>
                     <div className="flex justify-between font-semibold text-primary border-t border-glass-border pt-1">
                       <span>Du erhältst</span>
                       <span>
-                        {(parseFloat(bidAmount) * (1 - PLATFORM_FEE_HELPER_RATE)).toFixed(2)} €
+                        {(bidEuros * (1 - PLATFORM_FEE_HELPER_RATE)).toFixed(2)} €
                       </span>
                     </div>
                   </div>
@@ -667,7 +669,7 @@ function MarketplacePage() {
                   <div className="rounded-lg border border-glass-border bg-glass/50 p-3 text-xs">
                     <div className="flex justify-between font-semibold text-primary">
                       <span>Du erhältst</span>
-                      <span>{parseFloat(bidAmount).toFixed(2)} €</span>
+                      <span>{bidEuros.toFixed(2)} €</span>
                     </div>
                     <p className="mt-1 text-muted-foreground">
                       Keine Plattformgebühr – GreenMatch ist aktuell kostenlos.
@@ -681,7 +683,7 @@ function MarketplacePage() {
                 disabled={
                   bidMutation.isPending ||
                   !bidAmount ||
-                  parseFloat(bidAmount) <= 0
+                  bidCents === null
                 }
               >
                 {bidMutation.isPending ? (
