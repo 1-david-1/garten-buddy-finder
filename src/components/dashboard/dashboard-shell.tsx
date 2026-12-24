@@ -29,6 +29,7 @@ import {
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { NotificationBell } from "@/components/notification-bell";
+import { useIsEmployer } from "@/hooks/use-is-employer";
 import { useAuth } from "@/lib/auth";
 import { useI18n, type Locale } from "@/lib/i18n";
 
@@ -53,6 +54,21 @@ export interface DashboardNavItem {
 }
 
 const DashboardShellContext = createContext(false);
+
+/** Führt Auftraggeber zur einfachen Ansicht mit großer Schrift. Helfer sehen den Link (noch) nicht. */
+function SimpleViewLink() {
+  const { t } = useI18n();
+  const { isEmployer } = useIsEmployer();
+  if (!isEmployer) return null;
+  return (
+    <Link
+      to="/einfach"
+      className="order-last flex min-h-10 basis-full items-center justify-center whitespace-nowrap rounded-md pb-2 text-base font-medium text-primary underline underline-offset-4 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:order-none sm:ml-auto sm:basis-auto sm:pb-0"
+    >
+      {t("nav.tooComplicated")}
+    </Link>
+  );
+}
 
 export function DashboardShell({
   title = "Dashboard",
@@ -187,12 +203,13 @@ export function DashboardShell({
         </Sidebar>
 
         <SidebarInset>
-          <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-glass-border bg-background/80 px-4 backdrop-blur-xl">
+          <header className="sticky top-0 z-30 flex min-h-16 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-glass-border bg-background/80 px-4 backdrop-blur-xl">
             <div className="flex items-center gap-3">
               <SidebarTrigger />
               <span className="font-brand text-lg">{title}</span>
             </div>
-            <div className="flex items-center gap-3">
+            <SimpleViewLink />
+            <div className="flex h-16 items-center gap-3">
               <NotificationBell />
               <Button
                 variant="outline"

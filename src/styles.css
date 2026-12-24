@@ -365,3 +365,31 @@
   .gm-float, .gm-spin, .gm-pop, .gm-sticker:hover { animation: none !important; }
   .gm-btn { transition: none; }
 }
+
+/* ==========================================================================
+   Einfache Ansicht (/einfach): große Schrift, starke Kontraste, keine Bewegung.
+   Liegt zusammen mit .gm-playful auf <body>, damit auch Fenster (Dialoge) hell und groß sind.
+   Links dunkelgrünes Register mit den Helfern, rechts das helle Blatt zum ausgewählten Helfer.
+   ========================================================================== */
+.gm-simple {
+  --border: #b4d0b6;
+  --glass-border: #b4d0b6;
+  --input: #35584a;
+  --destructive: #b3261e;
+  --destructive-foreground: #ffffff;
+  --secondary: #ffffff;
+  --accent: #dff0d6;
+}
+.gm-simple :is(button, a, input, textarea, select):focus-visible {
+  outline: 4px solid #1a4fd6;
+  outline-offset: 3px;
+}
+/* Dialoge sind für die App klein gesetzt - hier in Lesegröße und mit großen Knöpfen */
+.gm-simple :is([role="dialog"], [role="alertdialog"]) {
+  max-height: 92vh;
+  overflow-y: auto;
+  font-size: 1.125rem;
+}
+.gm-simple :is([role="dialog"], [role="alertdialog"]) h2 { font-size: 1.5rem; line-height: 1.25; }
+.gm-simple :is([role="dialog"], [role="alertdialog"]) :is(p, label, textarea) { font-size: 1.125rem; line-height: 1.5; }
+.gm-simple :is([role="dialog"], [role="alertdialog"]) button { min-height: 3rem; font-size: 1.125rem; }

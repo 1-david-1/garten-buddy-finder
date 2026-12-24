@@ -212,6 +212,7 @@ const de: Dict = {
   "dashboard.empty": "Noch nichts hier. Bald geht's los.",
   "common.loading": "Lädt…",
 
+  "nav.tooComplicated": "Zu kompliziert?",
   "dashboard.nav.section": "Übersicht",
   "dashboard.nav.dashboard": "Dashboard",
   "dashboard.nav.orders": "Aufträge",
@@ -604,6 +605,7 @@ const en: Dict = {
   "dashboard.empty": "Nothing here yet. Coming soon.",
   "common.loading": "Loading…",
 
+  "nav.tooComplicated": "Too complicated?",
   "dashboard.nav.section": "Overview",
   "dashboard.nav.dashboard": "Dashboard",
   "dashboard.nav.orders": "Orders",

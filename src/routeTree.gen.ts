@@ -24,6 +24,7 @@ import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedCreateGigRouteImport } from './routes/_authenticated/create-gig'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedEarningsRouteImport } from './routes/_authenticated/earnings'
+import { Route as AuthenticatedEinfachRouteImport } from './routes/_authenticated/einfach'
 import { Route as AuthenticatedElternRouteImport } from './routes/_authenticated/eltern'
 import { Route as AuthenticatedGigsRouteImport } from './routes/_authenticated/gigs'
 import { Route as AuthenticatedInboxRouteImport } from './routes/_authenticated/inbox'
@@ -121,6 +122,11 @@ const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
 const AuthenticatedEarningsRoute = AuthenticatedEarningsRouteImport.update({
   id: '/earnings',
   path: '/earnings',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedEinfachRoute = AuthenticatedEinfachRouteImport.update({
+  id: '/einfach',
+  path: '/einfach',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedElternRoute = AuthenticatedElternRouteImport.update({
@@ -266,6 +272,7 @@ export interface FileRoutesByFullPath {
   '/create-gig': typeof AuthenticatedCreateGigRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/earnings': typeof AuthenticatedEarningsRoute
+  '/einfach': typeof AuthenticatedEinfachRoute
   '/eltern': typeof AuthenticatedElternRoute
   '/gigs': typeof AuthenticatedGigsRoute
   '/inbox': typeof AuthenticatedInboxRoute
@@ -303,6 +310,7 @@ export interface FileRoutesByTo {
   '/create-gig': typeof AuthenticatedCreateGigRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/earnings': typeof AuthenticatedEarningsRoute
+  '/einfach': typeof AuthenticatedEinfachRoute
   '/eltern': typeof AuthenticatedElternRoute
   '/gigs': typeof AuthenticatedGigsRoute
   '/inbox': typeof AuthenticatedInboxRoute
@@ -344,6 +352,7 @@ export interface FileRoutesById {
   '/_authenticated/create-gig': typeof AuthenticatedCreateGigRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/earnings': typeof AuthenticatedEarningsRoute
+  '/_authenticated/einfach': typeof AuthenticatedEinfachRoute
   '/_authenticated/eltern': typeof AuthenticatedElternRoute
   '/_authenticated/gigs': typeof AuthenticatedGigsRoute
   '/_authenticated/inbox': typeof AuthenticatedInboxRoute
@@ -385,6 +394,7 @@ export interface FileRouteTypes {
     | '/create-gig'
     | '/dashboard'
     | '/earnings'
+    | '/einfach'
     | '/eltern'
     | '/gigs'
     | '/inbox'
@@ -422,6 +432,7 @@ export interface FileRouteTypes {
     | '/create-gig'
     | '/dashboard'
     | '/earnings'
+    | '/einfach'
     | '/eltern'
     | '/gigs'
     | '/inbox'
@@ -462,6 +473,7 @@ export interface FileRouteTypes {
     | '/_authenticated/create-gig'
     | '/_authenticated/dashboard'
     | '/_authenticated/earnings'
+    | '/_authenticated/einfach'
     | '/_authenticated/eltern'
     | '/_authenticated/gigs'
     | '/_authenticated/inbox'
@@ -608,6 +620,13 @@ declare module '@tanstack/react-router' {
       path: '/earnings'
       fullPath: '/earnings'
       preLoaderRoute: typeof AuthenticatedEarningsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/einfach': {
+      id: '/_authenticated/einfach'
+      path: '/einfach'
+      fullPath: '/einfach'
+      preLoaderRoute: typeof AuthenticatedEinfachRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/eltern': {
@@ -816,6 +835,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedCreateGigRoute: typeof AuthenticatedCreateGigRoute
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedEarningsRoute: typeof AuthenticatedEarningsRoute
+  AuthenticatedEinfachRoute: typeof AuthenticatedEinfachRoute
   AuthenticatedElternRoute: typeof AuthenticatedElternRoute
   AuthenticatedGigsRoute: typeof AuthenticatedGigsRoute
   AuthenticatedInboxRoute: typeof AuthenticatedInboxRoute
@@ -837,6 +857,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedCreateGigRoute: AuthenticatedCreateGigRoute,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedEarningsRoute: AuthenticatedEarningsRoute,
+  AuthenticatedEinfachRoute: AuthenticatedEinfachRoute,
   AuthenticatedElternRoute: AuthenticatedElternRoute,
   AuthenticatedGigsRoute: AuthenticatedGigsRoute,
   AuthenticatedInboxRoute: AuthenticatedInboxRoute,
