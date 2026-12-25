@@ -51,10 +51,10 @@ const dayParts = (key: string) => {
 
 const pick = (active: boolean) =>
   cn(
-    "min-h-14 rounded-xl border-2 px-4 py-3 text-left text-xl leading-tight",
+    "min-h-14 rounded-2xl border px-4 py-3 text-left text-xl leading-tight transition-colors",
     active
       ? "border-primary bg-primary text-primary-foreground"
-      : "border-input bg-card hover:bg-muted",
+      : "border-input bg-secondary/60 hover:bg-accent",
   );
 
 /** Erst den Tag, dann die Uhrzeit. Belegte Zeiten erscheinen gar nicht erst. */

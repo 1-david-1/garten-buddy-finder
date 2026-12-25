@@ -83,6 +83,17 @@ const STEP_ORDER: SimpleStep[] = [
   "done",
 ];
 
+/** Die vier Schritte, die der Auftraggeber sieht. */
+export const PROGRESS_STEPS = ["Angefragt", "Zugesagt", "Besuch", "Bezahlt"];
+
+/** Wie viele dieser Schritte sind erledigt? */
+export function simpleProgress(step: SimpleStep, status: string): number {
+  if (step === "waiting") return 1;
+  if (step === "date") return status === "pending_helper" ? 1 : 2;
+  if (step === "planned" || step === "finish") return 2;
+  return step === "pay" ? 3 : 4;
+}
+
 /** Aufträge mit einem Helfer: was zu tun ist zuerst, dann der früheste Termin. Stornierte fehlen. */
 export function gigsWithHelper<T extends SimpleGig>(
   gigs: T[],

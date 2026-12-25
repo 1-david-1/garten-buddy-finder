@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { MessageSquare, Send } from "lucide-react";
 import {
   BigButton,
+  cardClass,
   fieldClass,
   problemText,
   Section,
@@ -151,7 +153,8 @@ export function SimpleChat({
   const shown = all ? messages : messages.slice(-SHOWN);
 
   return (
-    <Section id="nachrichten" title="Nachrichten">
+    <Section id="nachrichten" title="Nachrichten" icon={<MessageSquare />}>
+      <div className={cn(cardClass, "space-y-5 p-5 sm:p-7")}>
       {query.isError && (
         <div className="space-y-3">
           <p className="text-xl text-destructive">
@@ -177,10 +180,10 @@ export function SimpleChat({
             <div
               key={m.id}
               className={cn(
-                "max-w-[90%] rounded-2xl border-2 px-5 py-4",
+                "max-w-[90%] rounded-3xl border px-5 py-4",
                 theirs
-                  ? "border-border bg-card"
-                  : "ml-auto border-transparent bg-[#cfe8cc]",
+                  ? "rounded-bl-md border-border bg-secondary"
+                  : "ml-auto rounded-br-md border-primary/40 bg-primary/15",
               )}
             >
               <p className="text-lg text-muted-foreground">
@@ -232,9 +235,11 @@ export function SimpleChat({
           </p>
         )}
         <BigButton type="submit" disabled={send.isPending}>
+          <Send aria-hidden className="size-6" />
           {send.isPending ? "Wird verschickt …" : "Nachricht abschicken"}
         </BigButton>
       </form>
+      </div>
     </Section>
   );
 }

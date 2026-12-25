@@ -3,6 +3,7 @@ import {
   buildMyHelpers,
   gigsWithHelper,
   plainTitle,
+  simpleProgress,
   simpleStep,
   whenInWords,
   type SimpleBid,
@@ -194,5 +195,17 @@ describe("buildMyHelpers", () => {
     expect(buildMyHelpers([gig({ status: "cancelled" })], [], [], NOW)).toEqual(
       [],
     );
+  });
+});
+
+describe("simpleProgress", () => {
+  it("zählt die erledigten Schritte: Angefragt, Zugesagt, Besuch, Bezahlt", () => {
+    expect(simpleProgress("waiting", "pending_helper")).toBe(1);
+    expect(simpleProgress("date", "pending_helper")).toBe(1);
+    expect(simpleProgress("date", "assigned")).toBe(2);
+    expect(simpleProgress("planned", "assigned")).toBe(2);
+    expect(simpleProgress("finish", "in_progress")).toBe(2);
+    expect(simpleProgress("pay", "completed")).toBe(3);
+    expect(simpleProgress("done", "completed")).toBe(4);
   });
 });

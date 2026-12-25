@@ -8,10 +8,12 @@ import {
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, LayoutDashboard, LogOut } from "lucide-react";
 import { HelperPage } from "@/components/simple/helper-page";
 import {
   BigButton,
+  cardClass,
+  Initials,
   NoticeBar,
   NoticeContext,
   type Notice,
@@ -37,11 +39,11 @@ const isTextSize = (v: unknown): v is number =>
 
 const NEW_HELPERS_SHOWN = 6;
 
-/** Helles, großes Erscheinungsbild auf <body> - so gilt es auch für Dialoge - und Schriftgröße auf <html>. */
+/** Gut lesbares App-Design auf <body> - so gilt es auch für Dialoge - und Schriftgröße auf <html>. */
 function useSimpleLook(percent: number) {
   useLayoutEffect(() => {
-    document.body.classList.add("gm-playful", "gm-simple");
-    return () => document.body.classList.remove("gm-playful", "gm-simple");
+    document.body.classList.add("gm-simple");
+    return () => document.body.classList.remove("gm-simple");
   }, []);
   useLayoutEffect(() => {
     document.documentElement.style.fontSize = `${percent}%`;
@@ -177,22 +179,29 @@ export function SimpleView({
           aria-current={active ? "page" : undefined}
           onClick={() => select(id)}
           className={cn(
-            "flex min-h-20 w-full items-center gap-4 rounded-xl px-5 py-4 text-left",
-            // Am Computer geht der gewählte Eintrag wie eine Registerkarte in die Seite über
+            "flex min-h-20 w-full items-center gap-4 rounded-2xl border px-4 py-3 text-left transition-colors",
             active
-              ? "hover:bg-white/15 md:rounded-r-none md:bg-background md:text-foreground md:hover:bg-background"
-              : "hover:bg-white/15",
+              ? "border-border hover:bg-accent/60 md:border-primary/60 md:bg-primary/15"
+              : "border-border hover:bg-accent/60 md:border-transparent",
           )}
         >
+          <Initials name={name} />
           <span className="min-w-0 flex-1">
             <span className="block break-words text-2xl font-semibold leading-tight">
               {name}
             </span>
-            <span className="mt-1 block text-lg leading-snug">{hint}</span>
+            <span
+              className={cn(
+                "mt-1 block text-lg leading-snug",
+                needsYou ? "text-amber-300" : "text-muted-foreground",
+              )}
+            >
+              {hint}
+            </span>
           </span>
           {needsYou && (
             <span
-              className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#ffd21f] text-2xl font-bold text-[#04301e]"
+              className="flex size-9 shrink-0 items-center justify-center rounded-full bg-amber-300 text-xl font-bold text-amber-950"
               role="img"
               aria-label="Hier wartet etwas auf dich"
             >
@@ -213,7 +222,7 @@ export function SimpleView({
         {/* Am Handy steht auf der Seite eines Helfers oben nur "Alle Helfer" - Einstellungen gibt es in der Liste */}
         <header
           className={cn(
-            "flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b-2 border-border bg-card px-4 py-3 sm:px-6",
+            "flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b border-border bg-sidebar px-4 py-3 sm:px-6",
             helperId && "hidden md:flex",
           )}
         >
@@ -237,11 +246,11 @@ export function SimpleView({
                 aria-pressed={textSize === s.percent}
                 onClick={() => setTextSize(s.percent)}
                 className={cn(
-                  "flex size-12 items-center justify-center rounded-lg border-2 border-input font-bold leading-none",
+                  "flex size-12 items-center justify-center rounded-xl border border-input font-bold leading-none",
                   s.className,
                   textSize === s.percent
-                    ? "bg-foreground text-background"
-                    : "bg-card hover:bg-muted",
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "bg-secondary/60 hover:bg-accent",
                 )}
               >
                 A
@@ -251,18 +260,20 @@ export function SimpleView({
           <nav className="flex flex-wrap items-center gap-x-6 gap-y-2 text-lg font-semibold">
             <Link
               to="/dashboard"
-              className="flex min-h-12 items-center underline underline-offset-4"
+              className="flex min-h-12 items-center gap-2 rounded-xl px-3 hover:bg-accent"
             >
+              <LayoutDashboard aria-hidden className="size-5 text-primary" />
               Zur normalen Ansicht
             </Link>
             <button
               type="button"
-              className="min-h-12 underline underline-offset-4"
+              className="flex min-h-12 items-center gap-2 rounded-xl px-3 hover:bg-accent"
               onClick={async () => {
                 await signOut();
                 void navigate({ to: "/" });
               }}
             >
+              <LogOut aria-hidden className="size-5 text-primary" />
               Abmelden
             </button>
           </nav>
@@ -272,21 +283,21 @@ export function SimpleView({
           <nav
             aria-label="Helfer"
             className={cn(
-              "shrink-0 bg-[#04301e] px-4 py-8 text-white md:block md:py-0 md:w-[min(24rem,38vw)] md:pl-6 md:pr-0",
+              "shrink-0 border-border bg-sidebar px-4 py-8 md:block md:w-[min(24rem,38vw)] md:border-r md:py-0",
               helperId ? "hidden" : "flex-1 md:flex-none",
             )}
           >
             <div className="space-y-10 md:sticky md:top-0 md:max-h-screen md:overflow-y-auto md:py-8">
               <div>
-                <h2 className="mb-3 px-2 text-xl font-semibold">
+                <h2 className="mb-3 px-2 font-brand text-xl">
                   Deine Helfer
                 </h2>
                 {mine.length > 0 ? (
-                  <ul className="space-y-1">
+                  <ul className="space-y-2">
                     {mine.map((h) => entry(h.id, h.name, h.hint, h.needsYou))}
                   </ul>
                 ) : (
-                  <p className="px-2 pr-6 text-lg">
+                  <p className="px-2 text-lg text-muted-foreground">
                     {loading
                       ? "Wird geladen …"
                       : "Noch niemand. Such dir unten jemanden aus."}
@@ -295,10 +306,10 @@ export function SimpleView({
               </div>
               {others.length > 0 && (
                 <div>
-                  <h2 className="mb-3 px-2 text-xl font-semibold">
+                  <h2 className="mb-3 px-2 font-brand text-xl">
                     Neue Helfer kennenlernen
                   </h2>
-                  <ul className="space-y-1">
+                  <ul className="space-y-2">
                     {(allNew ? others : others.slice(0, NEW_HELPERS_SHOWN)).map(
                       (h) =>
                         entry(
@@ -314,7 +325,7 @@ export function SimpleView({
                     <button
                       type="button"
                       onClick={() => setAllNew(true)}
-                      className="mt-3 min-h-14 px-5 text-xl font-semibold underline underline-offset-4"
+                      className="mt-3 min-h-14 px-5 text-xl font-semibold text-primary underline underline-offset-4"
                     >
                       Alle {others.length} zeigen
                     </button>
@@ -341,7 +352,7 @@ export function SimpleView({
               </BigButton>
             )}
             {needsId && (
-              <div className="mx-auto mb-10 max-w-4xl space-y-3 rounded-2xl bg-[#ffe36b] p-6 text-xl">
+              <div className="mx-auto mb-10 max-w-4xl space-y-3 rounded-3xl border border-amber-300/50 bg-amber-300/10 p-6 text-xl">
                 {verificationQuery.data?.status === "in_review" ? (
                   <p>
                     Wir prüfen gerade deinen Ausweis. Bis dahin klappen
@@ -365,7 +376,7 @@ export function SimpleView({
               </div>
             )}
             {failed && (
-              <div className="mx-auto mb-10 max-w-4xl space-y-4 rounded-2xl border-2 border-destructive bg-card p-6">
+              <div className="mx-auto mb-10 max-w-4xl space-y-4 rounded-3xl border border-destructive bg-card p-6">
                 <p className="text-xl">
                   Ein Teil der Seite konnte nicht geladen werden. Prüfe, ob du
                   Internet hast, und versuche es noch einmal.
@@ -393,7 +404,7 @@ export function SimpleView({
                 onChanged={refresh}
               />
             ) : loading ? (
-              <p className="text-xl">
+              <p className={cn(cardClass, "mx-auto max-w-4xl p-6 text-xl")}>
                 Einen Moment, deine Helfer werden geladen …
               </p>
             ) : (

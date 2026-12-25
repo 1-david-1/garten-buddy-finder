@@ -1,13 +1,17 @@
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { CalendarCheck, Check, Star, X } from "lucide-react";
 import { ContractNotice } from "@/components/contract-notice";
 import {
   AskFirst,
   BigButton,
   CalendarSheet,
+  cardClass,
   fieldClass,
+  Initials,
   problemText,
+  Progress,
   useNotice,
 } from "@/components/simple/simple-parts";
 import { TimePicker, useBookingInfo } from "@/components/simple/time-picker";
@@ -21,11 +25,12 @@ import { acceptBid, declineBid } from "@/lib/negotiations.functions";
 import { createReview } from "@/lib/reviews.functions";
 import {
   plainTitle,
+  simpleProgress,
   whenInWords,
   type SimpleBid,
   type SimpleStep,
 } from "@/lib/simple-view";
-import { formatEuros } from "@/lib/utils";
+import { cn, formatEuros } from "@/lib/utils";
 
 export type MyGig = Awaited<ReturnType<typeof getMyGigs>>["gigs"][number];
 
@@ -132,11 +137,11 @@ export function JobCard({
   }[step];
 
   return (
-    <article className="space-y-6 rounded-2xl border-2 border-foreground bg-card p-5 sm:p-7">
+    <article className={cn(cardClass, "space-y-6 p-5 sm:p-7")}>
       <div className="flex flex-wrap items-start gap-6">
         <CalendarSheet iso={gig.scheduled_at} />
         <div className="min-w-[min(100%,18rem)] flex-1 space-y-4">
-          <h3 className="text-3xl font-bold leading-tight">{headline}</h3>
+          <h3 className="font-brand text-3xl leading-tight">{headline}</h3>
           <p className="text-xl leading-relaxed">
             {title}
             {gig.address ? `, ${gig.address}` : ""}. Preis:{" "}
@@ -168,6 +173,8 @@ export function JobCard({
         </div>
       </div>
 
+      <Progress done={simpleProgress(step, gig.status)} />
+
       {step === "date" &&
         (infoQuery.isLoading ? (
           <p className="text-xl">Freie Zeiten werden geladen …</p>
@@ -179,6 +186,7 @@ export function JobCard({
                 disabled={propose.isPending}
                 onClick={() => propose.mutate(when)}
               >
+                <CalendarCheck aria-hidden className="size-6" />
                 {propose.isPending
                   ? "Wird verschickt …"
                   : "Diesen Termin vorschlagen"}
@@ -196,6 +204,7 @@ export function JobCard({
       <div className="flex flex-col gap-4 sm:flex-row sm:flex-wrap">
         {(step === "finish" || step === "pay") && (
           <BigButton onClick={() => setAsking("done")}>
+            <Check aria-hidden className="size-6" />
             {step === "pay" ? "Ja, ich habe bezahlt" : "Ja, fertig und bezahlt"}
           </BigButton>
         )}
@@ -206,6 +215,7 @@ export function JobCard({
         )}
         {step !== "pay" && (
           <BigButton look="danger" onClick={() => setAsking("cancel")}>
+            <X aria-hidden className="size-6" />
             {step === "waiting" ? "Anfrage zurückziehen" : "Absagen"}
           </BigButton>
         )}
@@ -242,7 +252,7 @@ export function JobCard({
           ).map((r) => (
             <label
               key={r}
-              className="flex min-h-12 cursor-pointer items-center gap-4 rounded-xl border-2 border-input px-4 py-2 has-checked:bg-muted"
+              className="flex min-h-12 cursor-pointer items-center gap-4 rounded-2xl border border-input px-4 py-2 has-checked:border-primary has-checked:bg-primary/15"
             >
               <input
                 type="radio"
@@ -305,12 +315,15 @@ export function OfferCard({ bid }: { bid: SimpleBid }) {
   const price = formatEuros(bid.priceCents);
 
   return (
-    <article className="space-y-5 rounded-2xl border-2 border-foreground bg-card p-5 sm:p-7">
-      <h3 className="text-3xl font-bold leading-tight">
-        {bid.waiting
-          ? `Du hast ${bid.helperName} ${price} vorgeschlagen.`
-          : `${bid.helperName} möchte das für ${price} machen.`}
-      </h3>
+    <article className={cn(cardClass, "space-y-5 p-5 sm:p-7")}>
+      <div className="flex flex-wrap items-center gap-5">
+        <Initials name={bid.helperName} />
+        <h3 className="min-w-[min(100%,16rem)] flex-1 font-brand text-3xl leading-tight">
+          {bid.waiting
+            ? `Du hast ${bid.helperName} ${price} vorgeschlagen.`
+            : `${bid.helperName} möchte das für ${price} machen.`}
+        </h3>
+      </div>
       <p className="text-xl">
         Deine Arbeit: <strong>{title}</strong>
         {bid.waiting && ". Die Antwort fehlt noch. Du musst nichts weiter tun."}
@@ -326,8 +339,12 @@ export function OfferCard({ bid }: { bid: SimpleBid }) {
             <ContractNotice partner="helper" />
           </div>
           <div className="flex flex-col gap-4 sm:flex-row">
-            <BigButton onClick={() => setAsking("yes")}>Ja, annehmen</BigButton>
+            <BigButton onClick={() => setAsking("yes")}>
+              <Check aria-hidden className="size-6" />
+              Ja, annehmen
+            </BigButton>
             <BigButton look="danger" onClick={() => setAsking("no")}>
+              <X aria-hidden className="size-6" />
               Nein, danke
             </BigButton>
           </div>
@@ -414,9 +431,17 @@ export function PastJob({
                 aria-pressed={stars === i + 1}
                 aria-label={`${i + 1} von 5 Sternen: ${word}`}
                 onClick={() => setStars(i + 1)}
-                className="flex size-14 items-center justify-center rounded-xl border-2 border-input bg-card text-4xl leading-none hover:bg-muted"
+                className="flex size-14 items-center justify-center rounded-2xl border border-input bg-secondary/60 hover:bg-accent"
               >
-                <span aria-hidden>{i < stars ? "★" : "☆"}</span>
+                <Star
+                  aria-hidden
+                  className={cn(
+                    "size-8",
+                    i < stars
+                      ? "fill-amber-300 text-amber-300"
+                      : "text-muted-foreground",
+                  )}
+                />
               </button>
             ))}
             {stars > 0 && (

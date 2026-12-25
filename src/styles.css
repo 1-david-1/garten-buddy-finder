@@ -367,21 +367,21 @@
 }
 
 /* ==========================================================================
-   Einfache Ansicht (/einfach): große Schrift, starke Kontraste, keine Bewegung.
-   Liegt zusammen mit .gm-playful auf <body>, damit auch Fenster (Dialoge) hell und groß sind.
-   Links dunkelgrünes Register mit den Helfern, rechts das helle Blatt zum ausgewählten Helfer.
+   Einfache Ansicht (/einfach): dasselbe dunkle Design wie die App, aber große Schrift, stärkere Kontraste
+   und weniger Auswahl. Die Klasse liegt auf <body>, damit sie auch für Fenster (Dialoge) gilt.
    ========================================================================== */
 .gm-simple {
-  --border: #b4d0b6;
-  --glass-border: #b4d0b6;
-  --input: #35584a;
-  --destructive: #b3261e;
-  --destructive-foreground: #ffffff;
-  --secondary: #ffffff;
-  --accent: #dff0d6;
+  --card: oklch(0.21 0.022 165);
+  --muted-foreground: oklch(0.8 0.02 160);
+  --border: oklch(0.98 0.01 160 / 0.14);
+  --glass-border: oklch(0.98 0.01 160 / 0.14);
+  --input: oklch(0.98 0.01 160 / 0.3);
+  --destructive: oklch(0.72 0.17 25);
+  --destructive-foreground: oklch(0.16 0.03 25);
+  color-scheme: dark;
 }
 .gm-simple :is(button, a, input, textarea, select):focus-visible {
-  outline: 4px solid #1a4fd6;
+  outline: 3px solid var(--ring);
   outline-offset: 3px;
 }
 /* Dialoge sind für die App klein gesetzt - hier in Lesegröße und mit großen Knöpfen */

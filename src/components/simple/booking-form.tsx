@@ -1,6 +1,7 @@
 import { useId, useState, type ReactNode } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Send } from "lucide-react";
 import {
   isJobAddressComplete,
   type JobAddress,
@@ -8,6 +9,7 @@ import {
 import { ContractNotice } from "@/components/contract-notice";
 import {
   BigButton,
+  cardClass,
   fieldClass,
   problemText,
   useNotice,
@@ -37,7 +39,7 @@ function Step({
   return (
     <fieldset className="min-w-0 space-y-4">
       <legend className="flex items-center gap-4 text-2xl font-semibold">
-        <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-foreground text-xl text-background">
+        <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-primary text-xl text-primary-foreground">
           {n}
         </span>
         {title}
@@ -164,16 +166,16 @@ export function BookingForm({
 
   const choice = (active: boolean) =>
     cn(
-      "flex min-h-16 items-center gap-4 rounded-xl border-2 px-4 py-3 text-left text-xl leading-tight",
+      "flex min-h-16 items-center gap-4 rounded-2xl border px-4 py-3 text-left text-xl leading-tight transition-colors",
       active
         ? "border-primary bg-primary text-primary-foreground"
-        : "border-input bg-card hover:bg-muted",
+        : "border-input bg-secondary/60 hover:bg-accent",
     );
 
   return (
     <form
       noValidate
-      className="space-y-10 rounded-2xl border-2 border-border bg-card p-5 sm:p-8"
+      className={cn(cardClass, "space-y-10 p-5 sm:p-8")}
       onSubmit={(e) => {
         e.preventDefault();
         submit();
@@ -314,7 +316,7 @@ export function BookingForm({
         </Step>
       )}
 
-      <div className="space-y-5 border-t-2 border-border pt-8">
+      <div className="space-y-5 border-t border-border pt-8">
         {!missing && when && priceCents && (
           <p className="text-2xl leading-snug">
             {helperName} soll <strong>{whenInWords(when)}</strong> kommen.
@@ -329,7 +331,7 @@ export function BookingForm({
         {/* Sagt genau, was noch fehlt, und verschwindet von selbst, sobald es ausgefüllt ist */}
         <div role="alert">
           {tried && missing && (
-            <p className="rounded-xl bg-destructive px-5 py-4 text-xl font-semibold text-white">
+            <p className="rounded-2xl bg-destructive px-5 py-4 text-xl font-semibold text-destructive-foreground">
               {missing}
             </p>
           )}
@@ -339,6 +341,7 @@ export function BookingForm({
           disabled={book.isPending}
           className="w-full sm:w-auto"
         >
+          <Send aria-hidden className="size-6" />
           {book.isPending ? "Wird verschickt …" : `${helperName} anfragen`}
         </BigButton>
       </div>

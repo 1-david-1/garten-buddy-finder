@@ -1,5 +1,12 @@
 import { useState } from "react";
 import {
+  CalendarDays,
+  CalendarPlus,
+  History,
+  ShieldAlert,
+  Star,
+} from "lucide-react";
+import {
   EMPTY_JOB_ADDRESS,
   type JobAddress,
 } from "@/components/booking/job-address-fields";
@@ -12,10 +19,16 @@ import {
   PastJob,
   type MyGig,
 } from "@/components/simple/job-cards";
-import { BigButton, Section } from "@/components/simple/simple-parts";
+import {
+  BigButton,
+  cardClass,
+  Initials,
+  Section,
+} from "@/components/simple/simple-parts";
 import { SimpleChat } from "@/components/simple/simple-chat";
 import { isGigDistrict } from "@/lib/gig-location";
 import { isActiveStatus } from "@/lib/gig-status";
+import { cn } from "@/lib/utils";
 import type { MarketplaceHelper } from "@/lib/marketplace.functions";
 import {
   gigsWithHelper,
@@ -66,36 +79,39 @@ export function HelperPage({
   const running = current.find((x) => isActiveStatus(x.gig.status));
   const nothingYet = current.length === 0 && bids.length === 0;
 
-  const facts = profile
-    ? [
-        KIND[profile.role],
-        profile.rating !== null
-          ? `${profile.rating.toFixed(1).replace(".", ",")} von 5 Sternen (${profile.reviewCount} ${profile.reviewCount === 1 ? "Bewertung" : "Bewertungen"})`
-          : "Noch keine Bewertungen",
-      ]
-    : [];
-
   return (
-    <div className="mx-auto max-w-4xl space-y-14">
-      <header className="space-y-3">
-        <h1 className="font-brand break-words text-5xl leading-tight">
-          {name}
-        </h1>
-        {facts.map((f) => (
-          <p key={f} className="text-xl">
-            {f}
-          </p>
-        ))}
-        {profile?.bio && (
-          <p className="text-xl leading-relaxed text-muted-foreground">
-            {profile.bio}
-          </p>
-        )}
+    <div className="mx-auto max-w-4xl space-y-12">
+      <header className={cn(cardClass, "flex flex-wrap gap-5 p-5 sm:p-7")}>
+        <Initials name={name} className="size-16 text-2xl sm:size-24 sm:text-4xl" />
+        <div className="min-w-[min(100%,16rem)] flex-1 space-y-2">
+          <h1 className="font-brand break-words text-4xl leading-tight">
+            {name}
+          </h1>
+          {profile && (
+            <>
+              <p className="text-xl">{KIND[profile.role]}</p>
+              <p className="flex items-center gap-2 text-xl">
+                <Star
+                  aria-hidden
+                  className="size-6 shrink-0 fill-amber-300 text-amber-300"
+                />
+                {profile.rating !== null
+                  ? `${profile.rating.toFixed(1).replace(".", ",")} von 5 Sternen (${profile.reviewCount} ${profile.reviewCount === 1 ? "Bewertung" : "Bewertungen"})`
+                  : "Noch keine Bewertungen"}
+              </p>
+            </>
+          )}
+          {profile?.bio && (
+            <p className="text-xl leading-relaxed text-muted-foreground">
+              {profile.bio}
+            </p>
+          )}
+        </div>
       </header>
 
-      <Section title="Termine">
+      <Section title="Termine" icon={<CalendarDays />}>
         {nothingYet && (
-          <p className="text-xl">
+          <p className={cn(cardClass, "p-5 text-xl sm:p-7")}>
             Mit {name} ist gerade kein Termin ausgemacht.
           </p>
         )}
@@ -107,7 +123,7 @@ export function HelperPage({
         ))}
         {booking ? (
           <div className="space-y-5 pt-4">
-            <h3 className="text-2xl font-bold">Neuer Termin mit {name}</h3>
+            <h3 className="font-brand text-2xl">Neuer Termin mit {name}</h3>
             <BookingForm
               helperId={id}
               helperName={name}
@@ -126,6 +142,7 @@ export function HelperPage({
             look={nothingYet ? "main" : "plain"}
             onClick={() => setBooking(true)}
           >
+            <CalendarPlus aria-hidden className="size-6" />
             {nothingYet ? "Termin ausmachen" : "Noch einen Termin ausmachen"}
           </BigButton>
         )}
@@ -138,8 +155,8 @@ export function HelperPage({
       />
 
       {past.length > 0 && (
-        <Section title="Das hat schon geklappt">
-          <ul className="divide-y-2 divide-border border-y-2 border-border">
+        <Section title="Das hat schon geklappt" icon={<History />}>
+          <ul className={cn(cardClass, "divide-y divide-border px-5 sm:px-7")}>
             {past.map(({ gig, step }) => (
               <PastJob key={gig.id} gig={gig} step={step} helperName={name} />
             ))}
@@ -147,13 +164,13 @@ export function HelperPage({
         </Section>
       )}
 
-      <Section title="Stimmt etwas nicht?">
+      <Section title="Stimmt etwas nicht?" icon={<ShieldAlert />}>
         <p className="text-xl leading-relaxed">
           Bei Gefahr ruf sofort die <strong>112</strong> an. Hat sich {name}{" "}
           schlecht verhalten, kannst du das melden. Nach dem Blockieren könnt
           ihr euch nicht mehr schreiben.
         </p>
-        <div className="[&_button]:min-h-14 [&_button]:border-2 [&_button]:px-6 [&_button]:text-xl">
+        <div className="[&_button]:min-h-14 [&_button]:border [&_button]:px-6 [&_button]:text-xl">
           <SafetyActions
             userId={id}
             userName={name}
@@ -163,7 +180,7 @@ export function HelperPage({
           />
         </div>
         {running && (
-          <div className="[&_button]:min-h-14 [&_button]:border-2 [&_button]:px-6 [&_button]:text-xl [&_h4]:text-xl [&_p]:text-lg">
+          <div className="[&_button]:min-h-14 [&_button]:border [&_button]:px-6 [&_button]:text-xl [&_h4]:text-xl [&_p]:text-lg">
             <SafetyAbortButton gigId={running.gig.id} onDone={onChanged} />
           </div>
         )}

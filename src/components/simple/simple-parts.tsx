@@ -4,6 +4,7 @@ import {
   type ButtonHTMLAttributes,
   type ReactNode,
 } from "react";
+import { Check, CircleAlert, CircleCheck } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogContent,
@@ -11,6 +12,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { berlinParts } from "@/lib/berlin-time";
+import { PROGRESS_STEPS } from "@/lib/simple-view";
 import { cn } from "@/lib/utils";
 
 /* Bausteine der einfachen Ansicht: überall dieselben großen Knöpfe, dieselben Karten, dieselbe Rückmeldung. */
@@ -27,31 +29,45 @@ export function BigButton({
       type="button"
       {...props}
       className={cn(
-        "inline-flex min-h-14 items-center justify-center gap-3 rounded-xl border-2 px-6 py-3 text-xl font-semibold leading-tight disabled:cursor-wait disabled:opacity-60",
+        "inline-flex min-h-14 items-center justify-center gap-3 rounded-2xl border px-6 py-3 text-xl font-semibold leading-tight transition-colors disabled:cursor-wait disabled:opacity-60",
         look === "main" &&
-          "border-primary bg-primary text-primary-foreground hover:bg-[#04301e]",
+          "border-primary bg-primary text-primary-foreground hover:bg-primary/85",
         look === "plain" &&
-          "border-input bg-card text-foreground hover:bg-muted",
+          "border-input bg-secondary/60 text-foreground hover:bg-accent",
         look === "danger" &&
-          "border-destructive bg-card text-destructive hover:bg-destructive hover:text-white",
+          "border-destructive/60 bg-transparent text-destructive hover:bg-destructive/15",
         className,
       )}
     />
   );
 }
 
+export const cardClass = "rounded-3xl border border-border bg-card";
+
 export function Section({
   id,
   title,
+  icon,
   children,
 }: {
   id?: string;
   title: string;
+  icon?: ReactNode;
   children: ReactNode;
 }) {
   return (
     <section id={id} aria-label={title} className="scroll-mt-6 space-y-5">
-      <h2 className="font-brand text-3xl">{title}</h2>
+      <h2 className="flex items-center gap-3 font-brand text-3xl">
+        {icon && (
+          <span
+            aria-hidden
+            className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-primary/15 text-primary [&_svg]:size-6"
+          >
+            {icon}
+          </span>
+        )}
+        {title}
+      </h2>
       {children}
     </section>
   );
@@ -81,26 +97,87 @@ const MONTHS = [
   "Dezember",
 ];
 
-/** Blatt vom Abreißkalender: das Datum, wie man es aus der Küche kennt. Der Satz daneben nennt den Termin noch einmal. */
+/** Die Datumskachel aus dem Dashboard, größer. Der Satz daneben nennt den Termin noch einmal. */
 export function CalendarSheet({ iso }: { iso: string | null }) {
   const d = iso ? berlinParts(new Date(iso)) : null;
   return (
     <div
       aria-hidden
-      className="w-40 shrink-0 overflow-hidden rounded-lg border-2 border-foreground bg-card text-center"
+      className="w-32 shrink-0 overflow-hidden rounded-2xl border border-border bg-background text-center"
     >
-      <div className="flex items-center justify-between bg-primary px-4 py-2 text-lg font-semibold text-primary-foreground">
-        <span className="size-3 rounded-full bg-background" />
+      <div className="bg-primary px-2 py-1.5 text-base font-semibold text-primary-foreground">
         {d ? MONTHS[d.month - 1] : "Termin"}
-        <span className="size-3 rounded-full bg-background" />
       </div>
-      <div className="font-brand py-2 text-7xl leading-none tabular-nums">
+      <div className="pt-3 font-brand text-6xl leading-none tabular-nums">
         {d ? d.day : "?"}
       </div>
-      <div className="border-t-2 border-dashed border-border py-2 text-lg font-semibold">
+      <div className="pb-3 pt-2 text-base text-muted-foreground">
         {d ? WEEKDAYS[d.isoWeekday - 1] : "noch offen"}
       </div>
     </div>
+  );
+}
+
+/** Anfangsbuchstaben im Kreis, damit man Menschen auf einen Blick unterscheidet. */
+export function Initials({
+  name,
+  className,
+}: {
+  name: string;
+  className?: string;
+}) {
+  const letters = name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((w) => w.charAt(0).toUpperCase())
+    .join("");
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "flex size-14 shrink-0 items-center justify-center rounded-full bg-primary/15 font-brand text-xl text-primary",
+        className,
+      )}
+    >
+      {letters}
+    </span>
+  );
+}
+
+/** Wie weit ist der Auftrag? Vier Schritte mit Namen, erledigte mit Haken. */
+export function Progress({ done }: { done: number }) {
+  return (
+    <ol
+      aria-label="Fortschritt"
+      className="grid grid-cols-2 gap-3 text-base sm:grid-cols-4"
+    >
+      {PROGRESS_STEPS.map((label, i) => (
+        <li
+          key={label}
+          aria-current={i === done ? "step" : undefined}
+          className={cn(
+            "min-w-0 space-y-2 break-words",
+            i > done && "text-muted-foreground",
+            i === done && "font-semibold",
+          )}
+        >
+          <span
+            aria-hidden
+            className={cn(
+              "block h-2 rounded-full",
+              i < done ? "bg-primary" : i === done ? "bg-primary/45" : "bg-muted",
+            )}
+          />
+          <span className="flex items-center gap-1">
+            {i < done && (
+              <Check aria-label="erledigt" className="size-4 text-primary" />
+            )}
+            {label}
+          </span>
+        </li>
+      ))}
+    </ol>
   );
 }
 
@@ -130,7 +207,7 @@ export function AskFirst({
 }) {
   return (
     <AlertDialog open={open} onOpenChange={(o) => !o && !pending && onClose()}>
-      <AlertDialogContent className="w-[calc(100%-1.5rem)] max-w-xl rounded-2xl border-2 border-foreground bg-card">
+      <AlertDialogContent className="w-[calc(100%-1.5rem)] max-w-xl rounded-3xl border border-input bg-popover">
         <AlertDialogTitle>{title}</AlertDialogTitle>
         <AlertDialogDescription className="text-foreground">
           {text}
@@ -179,15 +256,23 @@ export function NoticeBar({
       {notice && (
         <div
           className={cn(
-            "flex flex-wrap items-center justify-center gap-x-8 gap-y-3 px-6 py-5 text-xl font-semibold text-white",
-            notice.tone === "good" ? "bg-[#04301e]" : "bg-destructive",
+            "mx-auto mb-4 flex w-[calc(100%-1.5rem)] max-w-3xl flex-wrap items-center justify-center gap-x-6 gap-y-3 rounded-3xl border-2 bg-popover px-6 py-5 text-xl font-semibold shadow-2xl",
+            notice.tone === "good" ? "border-primary" : "border-destructive",
           )}
         >
-          <p className="max-w-3xl">{notice.text}</p>
+          {notice.tone === "good" ? (
+            <CircleCheck aria-hidden className="size-8 shrink-0 text-primary" />
+          ) : (
+            <CircleAlert
+              aria-hidden
+              className="size-8 shrink-0 text-destructive"
+            />
+          )}
+          <p className="min-w-0 flex-1 basis-60">{notice.text}</p>
           <button
             type="button"
             onClick={onClose}
-            className="min-h-12 min-w-24 rounded-xl border-2 border-white bg-white px-6 text-xl text-[#04301e]"
+            className="min-h-12 min-w-24 rounded-2xl bg-primary px-6 text-xl text-primary-foreground"
           >
             OK
           </button>
@@ -203,4 +288,4 @@ export const problemText = (error: unknown) =>
     : "Das hat nicht geklappt. Bitte versuche es noch einmal.";
 
 export const fieldClass =
-  "block min-h-14 w-full rounded-xl border-2 border-input bg-card px-4 py-3 text-xl text-foreground placeholder:text-muted-foreground";
+  "block min-h-14 w-full rounded-2xl border border-input bg-background px-4 py-3 text-xl text-foreground placeholder:text-muted-foreground";
