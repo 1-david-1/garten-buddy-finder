@@ -7,6 +7,7 @@ import {
   type JobAddress,
 } from "@/components/booking/job-address-fields";
 import { ContractNotice } from "@/components/contract-notice";
+import { AddressFields } from "@/components/simple/address-fields";
 import {
   BigButton,
   cardClass,
@@ -15,9 +16,7 @@ import {
   useNotice,
 } from "@/components/simple/simple-parts";
 import { TimePicker, useBookingInfo } from "@/components/simple/time-picker";
-import { addressExample, checkFreiburgAddress } from "@/lib/address-rules";
 import { serviceParts } from "@/lib/dashboard-format";
-import { GIG_DISTRICTS, type GigDistrict } from "@/lib/gig-location";
 import {
   createDirectBookingRequest,
   type DirectBookingInput,
@@ -27,7 +26,7 @@ import { SERVICE_TYPES } from "@/lib/service-types";
 import { whenInWords } from "@/lib/simple-view";
 import { cn, formatEuros } from "@/lib/utils";
 
-function Step({
+export function Step({
   n,
   title,
   children,
@@ -125,15 +124,6 @@ export function BookingForm({
   const priceCents = offer ? offer.priceCents : parseEuroToCents(price);
   const work =
     offer?.title ?? (serviceType ? serviceParts(serviceType).name : "");
-  const addressIssues = place.address.trim()
-    ? checkFreiburgAddress(
-        place.address,
-        place.postalCode || null,
-      ).issues.filter(
-        (i) => i.code !== "plz_missing" || place.postalCode.length >= 5,
-      )
-    : [];
-
   const missing = !work
     ? "Bitte wähle aus, was gemacht werden soll."
     : !when
@@ -228,74 +218,11 @@ export function BookingForm({
       </Step>
 
       <Step n={3} title="Wo ist die Arbeit?">
-        <div>
-          <label htmlFor={`${id}-street`} className="mb-2 block text-xl">
-            Straße und Hausnummer
-          </label>
-          <input
-            id={`${id}-street`}
-            value={place.address}
-            maxLength={250}
-            autoComplete="street-address"
-            placeholder={`Zum Beispiel ${addressExample(1)}`}
-            onChange={(e) => setPlace({ ...place, address: e.target.value })}
-            className={fieldClass}
-          />
-        </div>
-        <div className="grid gap-4 sm:grid-cols-[12rem_1fr]">
-          <div>
-            <label htmlFor={`${id}-plz`} className="mb-2 block text-xl">
-              Postleitzahl
-            </label>
-            <input
-              id={`${id}-plz`}
-              value={place.postalCode}
-              inputMode="numeric"
-              autoComplete="postal-code"
-              onChange={(e) =>
-                setPlace({
-                  ...place,
-                  postalCode: e.target.value.replace(/\D/g, "").slice(0, 5),
-                })
-              }
-              className={fieldClass}
-            />
-          </div>
-          <div>
-            <label htmlFor={`${id}-district`} className="mb-2 block text-xl">
-              Stadtteil von Freiburg
-            </label>
-            <select
-              id={`${id}-district`}
-              value={place.district}
-              onChange={(e) =>
-                setPlace({
-                  ...place,
-                  district: e.target.value as GigDistrict | "",
-                })
-              }
-              className={fieldClass}
-            >
-              <option value="">Bitte auswählen</option>
-              {GIG_DISTRICTS.map((d) => (
-                <option key={d} value={d}>
-                  {d}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-        <div aria-live="polite" className="text-lg">
-          {addressIssues.length > 0 ? (
-            addressIssues.map((i) => (
-              <p key={i.code} className="font-semibold text-destructive">
-                {i.message}
-              </p>
-            ))
-          ) : (
-            <p>{helperName} sieht deine Straße erst nach der Zusage.</p>
-          )}
-        </div>
+        <AddressFields
+          place={place}
+          onChange={setPlace}
+          hint={`${helperName} sieht deine Straße erst nach der Zusage.`}
+        />
       </Step>
 
       {offers.length === 0 && (

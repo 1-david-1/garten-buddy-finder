@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   CalendarDays,
   CalendarPlus,
@@ -64,6 +64,9 @@ export function HelperPage({
   bids,
   conversations,
   onChanged,
+  startBooking = false,
+  toMessages = false,
+  onBooked,
 }: {
   id: string;
   name: string;
@@ -73,8 +76,16 @@ export function HelperPage({
   bids: SimpleBid[];
   conversations: SimpleConversation[];
   onChanged: () => void;
+  /** Von „Buchen“ aus: das Formular ist gleich offen */
+  startBooking?: boolean;
+  toMessages?: boolean;
+  onBooked: () => void;
 }) {
-  const [booking, setBooking] = useState(false);
+  const [booking, setBooking] = useState(startBooking);
+  useEffect(() => {
+    const target = toMessages ? "nachrichten" : startBooking ? "buchen" : null;
+    if (target) document.getElementById(target)?.scrollIntoView();
+  }, [toMessages, startBooking]);
   const { current, past } = gigsWithHelper(gigs, id);
   const running = current.find((x) => isActiveStatus(x.gig.status));
   const nothingYet = current.length === 0 && bids.length === 0;
@@ -122,7 +133,7 @@ export function HelperPage({
           <JobCard key={gig.id} gig={gig} step={step} helperName={name} />
         ))}
         {booking ? (
-          <div className="space-y-5 pt-4">
+          <div id="buchen" className="scroll-mt-6 space-y-5 pt-4">
             <h3 className="font-brand text-2xl">Neuer Termin mit {name}</h3>
             <BookingForm
               helperId={id}
@@ -130,7 +141,7 @@ export function HelperPage({
               lastAddress={latestAddress(gigs)}
               onSent={() => {
                 setBooking(false);
-                window.scrollTo({ top: 0 });
+                onBooked();
               }}
             />
             <BigButton look="plain" onClick={() => setBooking(false)}>

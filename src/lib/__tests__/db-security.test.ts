@@ -419,8 +419,9 @@ describe("Rechte allgemein", () => {
     expect(fns.map((f) => f.proname)).toEqual([
       "accept_service_offer", "can_place_bid", "can_publish_listing", "can_view_gig_location", "can_view_person", "cancel_gig", "close_service_offer",
       "complete_gig_and_release", "counter_service_offer", "end_auction_listing", "get_public_settings", "has_own_bid", "has_role", "is_helper",
-      "log_admin_action", "make_service_offer", "place_auction_bid", "propose_gig_date", "purchase_service_listing",
-      "purchase_with_schedule", "respond_to_booking", "strip_unsafe_chars",
+      "log_admin_action", "make_service_offer", "place_auction_bid", "propose_gig_date", "propose_reschedule",
+      "purchase_service_listing", "purchase_with_schedule", "respond_reschedule", "respond_to_booking", "strip_unsafe_chars",
+      "withdraw_reschedule",
     ]);
   });
   it("alle Tabellen haben Zeilenschutz (RLS)", async () => {

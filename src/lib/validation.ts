@@ -80,6 +80,9 @@ export const directBookingSchema = z.object({
 
 export const gigIdSchema = z.object({ gigId: uuidSchema });
 
+export const proposalIdSchema = z.object({ proposalId: uuidSchema });
+export const respondRescheduleSchema = z.object({ proposalId: uuidSchema, accept: z.boolean() });
+
 export const proposeDateSchema = z.object({ gigId: uuidSchema, scheduledAt: isoDateTimeSchema });
 
 export const cancelGigSchema = z.object({

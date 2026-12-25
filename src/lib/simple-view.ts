@@ -23,6 +23,7 @@ export interface SimpleGig {
 
 export interface SimpleBid {
   id: string;
+  gigId?: string;
   gigTitle: string;
   helperId: string;
   helperName: string;
@@ -94,17 +95,15 @@ export function simpleProgress(step: SimpleStep, status: string): number {
   return step === "pay" ? 3 : 4;
 }
 
-/** Aufträge mit einem Helfer: was zu tun ist zuerst, dann der früheste Termin. Stornierte fehlen. */
-export function gigsWithHelper<T extends SimpleGig>(
+type StepGig<T> = { gig: T; step: SimpleStep };
+
+/** Aufträge mit Helfer: was zu tun ist zuerst, dann der früheste Termin. Stornierte fehlen. */
+export function allJobs<T extends SimpleGig>(
   gigs: T[],
-  helperId: string,
   now: Date = new Date(),
-): {
-  current: { gig: T; step: SimpleStep }[];
-  past: { gig: T; step: SimpleStep }[];
-} {
+): { current: StepGig<T>[]; past: StepGig<T>[] } {
   const all = gigs
-    .filter((g) => g.assigned_helper_id === helperId)
+    .filter((g) => g.assigned_helper_id)
     .flatMap((gig) => {
       const step = simpleStep(gig, now);
       return step ? [{ gig, step }] : [];
@@ -123,6 +122,102 @@ export function gigsWithHelper<T extends SimpleGig>(
       .filter((x) => isPast(x.step))
       .sort((a, b) => (time(a.gig) > time(b.gig) ? -1 : 1)),
   };
+}
+
+export function gigsWithHelper<T extends SimpleGig>(
+  gigs: T[],
+  helperId: string,
+  now: Date = new Date(),
+) {
+  return allJobs(
+    gigs.filter((g) => g.assigned_helper_id === helperId),
+    now,
+  );
+}
+
+/** Ausgeschriebene Arbeiten, für die noch niemand ausgewählt ist. */
+export function openJobs<T extends SimpleGig>(gigs: T[]): T[] {
+  return gigs.filter((g) => g.status === "open" || g.status === "negotiating");
+}
+
+/** Wohin ein Knopf in der einfachen Ansicht führt (steht so in der Adresszeile). */
+export interface SimpleTarget {
+  seite?: "buchen" | "ausschreiben" | "termine" | "helfer";
+  helfer?: string;
+  teil?: "nachrichten";
+}
+
+export interface SimpleTodo {
+  key: string;
+  text: string;
+  target: SimpleTarget;
+}
+
+/** Alles, was auf eine Antwort des Auftraggebers wartet. */
+export function buildTodos(
+  gigs: SimpleGig[],
+  bids: SimpleBid[],
+  conversations: SimpleConversation[],
+  now: Date = new Date(),
+  proposals: { id: string; gigId: string; mine: boolean }[] = [],
+): SimpleTodo[] {
+  const moves = proposals.flatMap((p) => {
+    const gig = gigs.find((g) => g.id === p.gigId);
+    return gig && !p.mine
+      ? [
+          {
+            key: p.id,
+            text: `${gig.helper_name?.trim() || "Dein Helfer"} schlägt einen neuen Termin vor`,
+            target: { seite: "termine" as const },
+          },
+        ]
+      : [];
+  });
+  const jobs = allJobs(gigs, now).current.flatMap(({ gig, step }) => {
+    const name = gig.helper_name?.trim() || "den Helfer";
+    const text =
+      step === "pay"
+        ? `Bezahlung an ${name} bestätigen`
+        : step === "finish"
+          ? `Ist die Arbeit mit ${name} fertig?`
+          : step === "date"
+            ? `Termin mit ${name} auswählen`
+            : null;
+    return text
+      ? [{ key: gig.id, text, target: { seite: "termine" as const } }]
+      : [];
+  });
+  const offers = bids
+    .filter((b) => !b.waiting)
+    .map((b) => ({
+      key: b.id,
+      text: `${b.helperName} hat dir ein Angebot gemacht`,
+      target: { seite: "termine" as const },
+    }));
+  const messages = conversations
+    .filter((c) => c.unreadCount > 0)
+    .map((c) => ({
+      key: c.id,
+      text: `${c.otherUser.displayName} hat dir geschrieben`,
+      target: {
+        seite: "helfer" as const,
+        helfer: c.otherUser.id,
+        teil: "nachrichten" as const,
+      },
+    }));
+  return [...moves, ...jobs, ...offers, ...messages];
+}
+
+/** Überschrift für eine ausgeschriebene Arbeit - der Auftraggeber muss sich keine ausdenken. */
+export function postTitle(
+  work: string,
+  district: string,
+  iso: string | null,
+): string {
+  const day = iso
+    ? ` am ${new Date(iso).toLocaleDateString("de-DE", { timeZone: BERLIN_TIME_ZONE, day: "numeric", month: "long" })}`
+    : "";
+  return `${work} in ${district}${day}`.slice(0, 100);
 }
 
 export interface SimpleHelperEntry {

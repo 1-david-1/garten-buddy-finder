@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  allJobs,
   buildMyHelpers,
+  buildTodos,
+  openJobs,
+  postTitle,
   gigsWithHelper,
   plainTitle,
   simpleProgress,
@@ -207,5 +211,67 @@ describe("simpleProgress", () => {
     expect(simpleProgress("finish", "in_progress")).toBe(2);
     expect(simpleProgress("pay", "completed")).toBe(3);
     expect(simpleProgress("done", "completed")).toBe(4);
+  });
+});
+
+describe("Übersicht über alle Termine", () => {
+  const gigs = [
+    gig({ id: "offen", status: "open", assigned_helper_id: null }),
+    gig({ id: "geplant" }),
+    gig({ id: "zahlen", status: "completed", payment_state: "held", assigned_helper_id: "h2" }),
+    gig({ id: "alt", status: "completed", scheduled_at: "2026-12-01T09:00:00Z" }),
+    gig({ id: "weg", status: "cancelled" }),
+  ];
+
+  it("sammelt Termine aller Helfer, Dringendes zuerst", () => {
+    const all = allJobs(gigs, NOW);
+    expect(all.current.map((x) => x.gig.id)).toEqual(["zahlen", "geplant"]);
+    expect(all.past.map((x) => x.gig.id)).toEqual(["alt"]);
+  });
+
+  it("zeigt ausgeschriebene Arbeiten ohne Helfer getrennt", () => {
+    expect(openJobs(gigs).map((g) => g.id)).toEqual(["offen"]);
+  });
+
+  it("nennt, was auf den Auftraggeber wartet, mit dem passenden Ziel", () => {
+    const todos = buildTodos(
+      gigs,
+      [bid(), bid({ id: "b2", waiting: true })],
+      [{ id: "c1", otherUser: { id: "h3", displayName: "Tom" }, unreadCount: 2 }],
+      NOW,
+    );
+    expect(todos.map((t) => [t.text, t.target])).toEqual([
+      ["Bezahlung an Lukas bestätigen", { seite: "termine" }],
+      ["Aylin hat dir ein Angebot gemacht", { seite: "termine" }],
+      ["Tom hat dir geschrieben", { seite: "helfer", helfer: "h3", teil: "nachrichten" }],
+    ]);
+  });
+});
+
+describe("postTitle", () => {
+  it("baut eine Überschrift aus Arbeit, Stadtteil und Tag", () => {
+    expect(postTitle("Rasenmähen", "Herdern", null)).toBe("Rasenmähen in Herdern");
+    expect(postTitle("Rasenmähen", "Herdern", "2027-01-05T09:00:00Z")).toBe(
+      "Rasenmähen in Herdern am 5. Januar",
+    );
+  });
+});
+
+describe("Terminvorschläge in der Übersicht", () => {
+  it("meldet nur Vorschläge der anderen Seite", () => {
+    const todos = buildTodos(
+      [gig({})],
+      [],
+      [],
+      NOW,
+      [
+        { id: "p1", gigId: "g1", mine: false },
+        { id: "p2", gigId: "g1", mine: true },
+        { id: "p3", gigId: "gibt-es-nicht", mine: false },
+      ],
+    );
+    expect(todos.map((t) => [t.text, t.target])).toEqual([
+      ["Lukas schlägt einen neuen Termin vor", { seite: "termine" }],
+    ]);
   });
 });

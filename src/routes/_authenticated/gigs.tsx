@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { RescheduleBox } from "@/components/booking/reschedule-box";
 import { ContractNotice } from "@/components/contract-notice";
 import { Button } from "@/components/ui/button";
 import {
@@ -207,6 +208,11 @@ function GigsPage() {
                     </p>
                   </div>
                   <ContractNotice partner="customer" />
+                  <RescheduleBox
+                    gigId={booking.id}
+                    status="pending_helper"
+                    scheduledAt={booking.scheduledAt}
+                  />
                   <div className="flex gap-2">
                     <Button
                       size="sm"
@@ -307,6 +313,16 @@ function GigsPage() {
                     <TableCell className="font-medium">
                       <div>{gig.title}</div>
                       {info.next && <p className="mt-0.5 max-w-xs text-xs font-normal text-muted-foreground">{info.next}</p>}
+                      {/* Offene Anfragen haben das Kästchen schon in der Karte darüber */}
+                      {gig.status === "assigned" && (
+                        <div className="mt-2 max-w-sm">
+                          <RescheduleBox
+                            gigId={gig.id}
+                            status={gig.status}
+                            scheduledAt={gig.scheduledAt}
+                          />
+                        </div>
+                      )}
                     </TableCell>
                     <TableCell className="hidden text-muted-foreground sm:table-cell">
                       {gig.customerName}

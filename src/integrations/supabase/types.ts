@@ -398,6 +398,44 @@ export type Database = {
           { foreignKeyName: "gig_locations_gig_id_fkey"; columns: ["gig_id"]; isOneToOne: true; referencedRelation: "gigs"; referencedColumns: ["id"] },
         ];
       };
+      gig_reschedule_proposals: {
+        Row: {
+          id: string;
+          gig_id: string;
+          proposed_by: string;
+          recipient_id: string;
+          old_scheduled_at: string | null;
+          new_scheduled_at: string;
+          status: string;
+          created_at: string;
+          decided_at: string | null;
+        };
+        Insert: {
+          id?: string;
+          gig_id: string;
+          proposed_by: string;
+          recipient_id: string;
+          old_scheduled_at?: string | null;
+          new_scheduled_at: string;
+          status?: string;
+          created_at?: string;
+          decided_at?: string | null;
+        };
+        Update: {
+          id?: string;
+          gig_id?: string;
+          proposed_by?: string;
+          recipient_id?: string;
+          old_scheduled_at?: string | null;
+          new_scheduled_at?: string;
+          status?: string;
+          created_at?: string;
+          decided_at?: string | null;
+        };
+        Relationships: [
+          { foreignKeyName: "gig_reschedule_proposals_gig_id_fkey"; columns: ["gig_id"]; isOneToOne: false; referencedRelation: "gigs"; referencedColumns: ["id"] },
+        ];
+      };
       gig_safety_confirmations: {
         Row: {
           gig_id: string;
@@ -1451,6 +1489,7 @@ export type Database = {
     Functions: {
       accept_service_offer: { Args: { p_offer_id: string | null }; Returns: Database["public"]["Tables"]["gigs"]["Row"] };
       assert_can_book: { Args: { p_buyer: string | null; p_helper: string | null }; Returns: undefined };
+      assert_reschedulable: { Args: { p_gig: Database["public"]["Tables"]["gigs"]["Row"] | null; p_when: string | null }; Returns: undefined };
       booking_block_reason: { Args: { p_buyer: string | null; p_helper: string | null }; Returns: string };
       can_place_bid: { Args: { p_gig_id: string | null }; Returns: boolean };
       can_publish_listing: { Args: Record<PropertyKey, never>; Returns: boolean };
@@ -1486,10 +1525,12 @@ export type Database = {
       normalize_contact_text: { Args: { _text: string | null }; Returns: string };
       place_auction_bid: { Args: { p_listing_id: string | null; p_amount_cents: number | null; p_address: string | null; p_postal_code: string | null; p_district?: string | null }; Returns: Database["public"]["Tables"]["auction_bids"]["Row"] };
       propose_gig_date: { Args: { p_gig_id: string | null; p_scheduled_at: string | null }; Returns: Database["public"]["Tables"]["gigs"]["Row"] };
+      propose_reschedule: { Args: { p_gig_id: string | null; p_scheduled_at: string | null }; Returns: Database["public"]["Tables"]["gig_reschedule_proposals"]["Row"] };
       purchase_service_listing: { Args: { p_listing_id: string | null; p_buy_now: boolean | null; p_address: string | null; p_postal_code: string | null; p_district?: string | null }; Returns: Database["public"]["Tables"]["gigs"]["Row"] };
       purchase_with_schedule: { Args: { p_listing_id: string | null; p_scheduled_at: string | null; p_scheduled_end: string | null; p_message: string | null; p_address: string | null; p_postal_code: string | null; p_district?: string | null }; Returns: Database["public"]["Tables"]["gigs"]["Row"] };
       purge_expired_legal_data: { Args: Record<PropertyKey, never>; Returns: Json };
       release_source_listing: { Args: { p_gig: Database["public"]["Tables"]["gigs"]["Row"] | null }; Returns: undefined };
+      respond_reschedule: { Args: { p_proposal_id: string | null; p_accept: boolean | null }; Returns: Database["public"]["Tables"]["gig_reschedule_proposals"]["Row"] };
       respond_to_booking: { Args: { p_gig_id: string | null; p_accept: boolean | null }; Returns: Database["public"]["Tables"]["gigs"]["Row"] };
       save_booking_address: { Args: { p_listing_id: string | null; p_address: string | null; p_postal_code: string | null; p_district: string | null }; Returns: undefined };
       setting_is_true: { Args: { p_key: string | null; p_default: boolean | null }; Returns: boolean };
@@ -1497,6 +1538,7 @@ export type Database = {
       sync_youth_to_adult: { Args: { _user_id?: string | null }; Returns: number };
       users_blocked: { Args: { _a: string | null; _b: string | null }; Returns: boolean };
       verification_required: { Args: Record<PropertyKey, never>; Returns: boolean };
+      withdraw_reschedule: { Args: { p_proposal_id: string | null }; Returns: Database["public"]["Tables"]["gig_reschedule_proposals"]["Row"] };
       youth_jobs_enabled: { Args: Record<PropertyKey, never>; Returns: boolean };
       youth_machine_min_age: { Args: Record<PropertyKey, never>; Returns: number };
       youth_requires_live_check: { Args: Record<PropertyKey, never>; Returns: boolean };

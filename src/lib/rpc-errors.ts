@@ -38,7 +38,10 @@ const RPC_MESSAGES: Record<string, string> = {
   gig_not_pending_helper: "Diese Anfrage wurde schon beantwortet.",
   gig_not_cancellable: "Dieser Auftrag kann in seinem aktuellen Stand nicht mehr storniert werden.",
   gig_already_accepted:
-    "Der Auftrag ist schon zugesagt. Bitte sprecht einen neuen Termin im Chat ab oder storniere den Auftrag.",
+    "Der Auftrag ist schon zugesagt. Bitte schlage einen neuen Termin vor, die andere Seite muss zustimmen.",
+  reschedule_not_possible: "Dieser Termin kann nicht mehr verschoben werden.",
+  same_date: "Das ist schon der jetzige Termin. Bitte wähle einen anderen.",
+  proposal_outdated: "Dieser Vorschlag gilt nicht mehr. Bitte lade die Seite neu.",
   reason_required: "Bitte gib einen Grund für die Stornierung an.",
   date_in_past: "Der Termin muss in der Zukunft liegen.",
   // Konto

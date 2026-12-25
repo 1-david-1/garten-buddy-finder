@@ -2,16 +2,25 @@ import { createFileRoute, Navigate, useNavigate } from "@tanstack/react-router";
 import { SimpleView } from "@/components/simple/simple-view";
 import { QueryErrorCard } from "@/components/query-error-card";
 import { useIsEmployer } from "@/hooks/use-is-employer";
+import type { SimpleTarget } from "@/lib/simple-view";
 
-/** Einfache Ansicht für Auftraggeber: alles zu einem Helfer auf einer Seite (Link „Zu kompliziert?“ in der Kopfzeile). */
+const PAGES = ["buchen", "ausschreiben", "termine", "helfer"] as const;
+
+/** Einfache Ansicht für Auftraggeber: buchen, ausschreiben und verwalten (Link „Zu kompliziert?“ in der Kopfzeile). */
 export const Route = createFileRoute("/_authenticated/einfach")({
-  validateSearch: (search: Record<string, unknown>): { helfer?: string } =>
-    typeof search.helfer === "string" ? { helfer: search.helfer } : {},
+  validateSearch: (search: Record<string, unknown>): SimpleTarget => {
+    const seite = PAGES.find((p) => p === search.seite);
+    return {
+      ...(seite ? { seite } : {}),
+      ...(typeof search.helfer === "string" ? { helfer: search.helfer } : {}),
+      ...(search.teil === "nachrichten" ? { teil: "nachrichten" } : {}),
+    };
+  },
   component: SimplePage,
 });
 
 function SimplePage() {
-  const { helfer } = Route.useSearch();
+  const target = Route.useSearch();
   const navigate = useNavigate();
   const { isEmployer, isLoading, error } = useIsEmployer();
 
@@ -22,10 +31,8 @@ function SimplePage() {
 
   return (
     <SimpleView
-      helperId={helfer}
-      onSelect={(id) =>
-        void navigate({ to: "/einfach", search: id ? { helfer: id } : {} })
-      }
+      target={target}
+      onNavigate={(search) => void navigate({ to: "/einfach", search })}
     />
   );
 }

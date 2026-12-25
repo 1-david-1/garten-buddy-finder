@@ -50,8 +50,13 @@ describe("Zugriffe mit dem Zugang des Nutzers", () => {
     expect(bad.map((b) => `${b.table} ${b.where}`)).toEqual([]);
   });
   it("ruft nur freigegebene Datenbank-Funktionen auf", () => {
-    const sql = readFileSync(resolve(process.cwd(), "supabase/migrations/20261225000000_security_lockdown.sql"), "utf-8");
-    const granted = new Set([...sql.slice(sql.indexOf("GRANT EXECUTE ON FUNCTION public.get_public_settings")).matchAll(/public\.(\w+)\(/g)].map((m) => m[1]));
+    const migration = (name: string) => readFileSync(resolve(process.cwd(), "supabase/migrations", name), "utf-8");
+    const sql = migration("20261225000000_security_lockdown.sql");
+    const later = migration("20261225173604_reschedule_proposals.sql");
+    const granted = new Set([
+      ...[...sql.slice(sql.indexOf("GRANT EXECUTE ON FUNCTION public.get_public_settings")).matchAll(/public\.(\w+)\(/g)].map((m) => m[1]),
+      ...[...later.matchAll(/GRANT EXECUTE ON FUNCTION public\.(\w+)\(/g)].map((m) => m[1]),
+    ]);
     const called = files(src).flatMap((path) =>
       [...readFileSync(path, "utf-8").matchAll(/(?<![A-Za-z])supabase\.rpc\(\s*"(\w+)"/g)].map((m) => m[1]),
     );

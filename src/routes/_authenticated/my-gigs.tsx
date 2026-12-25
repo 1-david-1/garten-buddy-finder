@@ -1,3 +1,4 @@
+import { RescheduleBox } from "@/components/booking/reschedule-box";
 import { SafetyActions } from "@/components/safety-actions";
 import { CancelGigSection } from "@/components/cancel-gig-section";
 import { SafetyAbortButton } from "@/components/safety-abort-button";
@@ -983,6 +984,13 @@ function GigCard({
               >
                 {info.next}
               </p>
+            )}
+            {gig.scheduled_at && (
+              <RescheduleBox
+                gigId={gig.id}
+                status={gig.status}
+                scheduledAt={gig.scheduled_at}
+              />
             )}
           </div>
 

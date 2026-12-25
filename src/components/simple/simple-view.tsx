@@ -1,6 +1,5 @@
 import {
   useCallback,
-  useEffect,
   useLayoutEffect,
   useMemo,
   useState,
@@ -8,22 +7,47 @@ import {
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, LayoutDashboard, LogOut } from "lucide-react";
+import {
+  ArrowLeft,
+  CalendarCheck,
+  CalendarPlus,
+  Home,
+  LayoutDashboard,
+  LogOut,
+  Users,
+} from "lucide-react";
+import {
+  EMPTY_JOB_ADDRESS,
+} from "@/components/booking/job-address-fields";
 import { HelperPage } from "@/components/simple/helper-page";
+import {
+  BookPage,
+  HelpersPage,
+  JobsPage,
+  PageTitle,
+  StartPage,
+} from "@/components/simple/pages";
+import { PostJobForm } from "@/components/simple/post-job-form";
 import {
   BigButton,
   cardClass,
-  Initials,
   NoticeBar,
   NoticeContext,
   type Notice,
 } from "@/components/simple/simple-parts";
 import { useAuth } from "@/lib/auth";
+import { isGigDistrict } from "@/lib/gig-location";
 import { getMyGigs } from "@/lib/gigs.functions";
 import { getAvailableHelpers } from "@/lib/marketplace.functions";
 import { getMyConversations } from "@/lib/messaging.functions";
 import { getNegotiationsForGig } from "@/lib/negotiations.functions";
-import { buildMyHelpers, type SimpleBid } from "@/lib/simple-view";
+import {
+  buildMyHelpers,
+  buildTodos,
+  type SimpleBid,
+  type SimpleTarget,
+} from "@/lib/simple-view";
+import { useRescheduleProposals } from "@/lib/use-reschedule";
 import { useStoredState } from "@/lib/use-stored-state";
 import { cn } from "@/lib/utils";
 import { getMyVerification } from "@/lib/verification.functions";
@@ -37,7 +61,13 @@ const TEXT_SIZES = [
 const isTextSize = (v: unknown): v is number =>
   TEXT_SIZES.some((s) => s.percent === v);
 
-const NEW_HELPERS_SHOWN = 6;
+/** Die vier Bereiche, die immer oben stehen. */
+const PAGES = [
+  { seite: undefined, label: "Start", icon: Home },
+  { seite: "buchen", label: "Buchen", icon: CalendarPlus },
+  { seite: "termine", label: "Termine", icon: CalendarCheck },
+  { seite: "helfer", label: "Helfer", icon: Users },
+] as const;
 
 /** Gut lesbares App-Design auf <body> - so gilt es auch für Dialoge - und Schriftgröße auf <html>. */
 function useSimpleLook(percent: number) {
@@ -54,12 +84,13 @@ function useSimpleLook(percent: number) {
 }
 
 export function SimpleView({
-  helperId,
-  onSelect,
+  target,
+  onNavigate,
 }: {
-  helperId?: string;
-  onSelect: (id: string | undefined) => void;
+  target: SimpleTarget;
+  onNavigate: (target: SimpleTarget) => void;
 }) {
+  const { seite, helfer: helperId, teil } = target;
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const { signOut } = useAuth();
@@ -71,7 +102,6 @@ export function SimpleView({
   useSimpleLook(textSize);
 
   const [notice, setNotice] = useState<Notice | null>(null);
-  const [allNew, setAllNew] = useState(false);
 
   const gigsFn = useServerFn(getMyGigs);
   const conversationsFn = useServerFn(getMyConversations);
@@ -115,6 +145,7 @@ export function SimpleView({
       .filter((n) => n.status === "pending" || n.status === "countered")
       .map((n) => ({
         id: n.id,
+        gigId: g.id,
         gigTitle: g.title,
         helperId: n.helper_id,
         helperName: n.profiles?.display_name || "Helfer",
@@ -145,73 +176,88 @@ export function SimpleView({
     : mine.map((h) => h.id).filter((id) => !order.includes(id));
   if (newIds.length > 0) setOrder([...order, ...newIds]);
 
-  const mineIds = new Set(mine.map((h) => h.id));
-  const others = available.filter((h) => !mineIds.has(h.id));
-
-  // Am Computer steht rechts sofort der wichtigste Helfer; am Handy sieht man zuerst die Liste.
-  // Einmal gewählt bleibt er stehen, auch wenn sich die Reihenfolge der Liste ändert.
-  const [initialId, setInitialId] = useState<string>();
-  const firstId = mine[0]?.id ?? others[0]?.id;
-  useEffect(() => {
-    if (!loading && !initialId && firstId) setInitialId(firstId);
-  }, [loading, initialId, firstId]);
-  const shownId = helperId ?? initialId;
-  const profile = available.find((h) => h.id === shownId);
+  const proposals = useRescheduleProposals().data?.proposals;
+  const todos = buildTodos(gigs, bids, conversations, new Date(), proposals);
+  const profile = available.find((h) => h.id === helperId);
   const shownName =
-    mine.find((h) => h.id === shownId)?.name ?? profile?.displayName;
+    mine.find((h) => h.id === helperId)?.name ?? profile?.displayName;
+  const last = gigs.find((g) => g.address && g.postal_code);
 
-  const select = (id: string | undefined) => {
-    setNotice(null);
-    onSelect(id);
+  // Eine Rückmeldung ("Anfrage ist angekommen") soll den Seitenwechsel nach dem Abschicken überstehen,
+  // beim nächsten Antippen aber verschwinden.
+  const show = (next: SimpleTarget) => {
+    onNavigate(next);
     window.scrollTo({ top: 0 });
+  };
+  const go = (next: SimpleTarget) => {
+    setNotice(null);
+    show(next);
   };
   const refresh = useCallback(
     () => void queryClient.invalidateQueries(),
     [queryClient],
   );
 
-  const entry = (id: string, name: string, hint: string, needsYou = false) => {
-    const active = id === shownId;
-    return (
-      <li key={id}>
-        <button
-          type="button"
-          aria-current={active ? "page" : undefined}
-          onClick={() => select(id)}
-          className={cn(
-            "flex min-h-20 w-full items-center gap-4 rounded-2xl border px-4 py-3 text-left transition-colors",
-            active
-              ? "border-border hover:bg-accent/60 md:border-primary/60 md:bg-primary/15"
-              : "border-border hover:bg-accent/60 md:border-transparent",
-          )}
-        >
-          <Initials name={name} />
-          <span className="min-w-0 flex-1">
-            <span className="block break-words text-2xl font-semibold leading-tight">
-              {name}
-            </span>
-            <span
-              className={cn(
-                "mt-1 block text-lg leading-snug",
-                needsYou ? "text-amber-300" : "text-muted-foreground",
-              )}
-            >
-              {hint}
-            </span>
-          </span>
-          {needsYou && (
-            <span
-              className="flex size-9 shrink-0 items-center justify-center rounded-full bg-amber-300 text-xl font-bold text-amber-950"
-              role="img"
-              aria-label="Hier wartet etwas auf dich"
-            >
-              !
-            </span>
-          )}
-        </button>
-      </li>
+  let page;
+  if (helperId) {
+    page = shownName ? (
+      <HelperPage
+        key={`${seite}-${helperId}`}
+        id={helperId}
+        name={shownName}
+        profile={profile}
+        gigs={gigs}
+        bids={bids.filter((b) => b.helperId === helperId)}
+        conversations={conversations.filter((c) => c.otherUser.id === helperId)}
+        onChanged={refresh}
+        startBooking={seite === "buchen"}
+        toMessages={teil === "nachrichten"}
+        onBooked={() => show({ seite: "termine" })}
+      />
+    ) : (
+      <p className="text-xl">
+        {loading
+          ? "Einen Moment …"
+          : "Diesen Helfer gibt es hier nicht mehr. Wähle bitte jemand anderen."}
+      </p>
     );
-  };
+  } else if (seite === "buchen") {
+    page = (
+      <BookPage helpers={available} mine={mine} loading={loading} go={go} />
+    );
+  } else if (seite === "ausschreiben") {
+    page = (
+      <div className="space-y-8">
+        <PageTitle
+          title="Arbeit ausschreiben"
+          text="Helfer aus der Nähe machen dir ein Angebot. Du entscheidest."
+        />
+        {gigsQuery.isLoading ? (
+          <p className="text-xl">Einen Moment …</p>
+        ) : (
+          <PostJobForm
+            lastAddress={
+              last
+                ? {
+                    address: last.address ?? "",
+                    postalCode: last.postal_code ?? "",
+                    district: isGigDistrict(last.district) ? last.district : "",
+                  }
+                : EMPTY_JOB_ADDRESS
+            }
+            onSent={() => show({ seite: "termine" })}
+          />
+        )}
+      </div>
+    );
+  } else if (seite === "termine") {
+    page = <JobsPage gigs={gigs} bids={bids} loading={loading} go={go} />;
+  } else if (seite === "helfer") {
+    page = <HelpersPage mine={mine} loading={loading} go={go} />;
+  } else {
+    page = <StartPage todos={todos} gigs={gigs} loading={loading} go={go} />;
+  }
+  const activePage = seite === "ausschreiben" ? "buchen" : seite;
 
   const needsId =
     verificationQuery.data && verificationQuery.data.status !== "verified";
@@ -219,13 +265,7 @@ export function SimpleView({
   return (
     <NoticeContext.Provider value={setNotice}>
       <div className="flex min-h-screen flex-col bg-background text-foreground">
-        {/* Am Handy steht auf der Seite eines Helfers oben nur "Alle Helfer" - Einstellungen gibt es in der Liste */}
-        <header
-          className={cn(
-            "flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b border-border bg-sidebar px-4 py-3 sm:px-6",
-            helperId && "hidden md:flex",
-          )}
-        >
+        <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b border-border bg-sidebar px-4 py-3 sm:px-6">
           <span className="font-brand text-2xl text-primary">
             GreenMatch<span className="text-foreground">.</span>
           </span>
@@ -279,76 +319,61 @@ export function SimpleView({
           </nav>
         </header>
 
-        <div className="flex flex-1 flex-col md:flex-row">
-          <nav
-            aria-label="Helfer"
-            className={cn(
-              "shrink-0 border-border bg-sidebar px-4 py-8 md:block md:w-[min(24rem,38vw)] md:border-r md:py-0",
-              helperId ? "hidden" : "flex-1 md:flex-none",
-            )}
-          >
-            <div className="space-y-10 md:sticky md:top-0 md:max-h-screen md:overflow-y-auto md:py-8">
-              <div>
-                <h2 className="mb-3 px-2 font-brand text-xl">
-                  Deine Helfer
-                </h2>
-                {mine.length > 0 ? (
-                  <ul className="space-y-2">
-                    {mine.map((h) => entry(h.id, h.name, h.hint, h.needsYou))}
-                  </ul>
-                ) : (
-                  <p className="px-2 text-lg text-muted-foreground">
-                    {loading
-                      ? "Wird geladen …"
-                      : "Noch niemand. Such dir unten jemanden aus."}
-                  </p>
-                )}
-              </div>
-              {others.length > 0 && (
-                <div>
-                  <h2 className="mb-3 px-2 font-brand text-xl">
-                    Neue Helfer kennenlernen
-                  </h2>
-                  <ul className="space-y-2">
-                    {(allNew ? others : others.slice(0, NEW_HELPERS_SHOWN)).map(
-                      (h) =>
-                        entry(
-                          h.id,
-                          h.displayName,
-                          h.rating !== null
-                            ? `${h.rating.toFixed(1).replace(".", ",")} von 5 Sternen`
-                            : "Noch keine Bewertungen",
-                        ),
+        <nav
+          aria-label="Bereiche"
+          className="border-b border-border bg-sidebar px-4 py-3 sm:px-6"
+        >
+          <ul className="mx-auto grid max-w-4xl grid-cols-2 gap-3 md:grid-cols-4">
+            {PAGES.map(({ seite: key, label, icon: Icon }) => {
+              const active = key === activePage;
+              const count =
+                key === "termine"
+                  ? todos.filter((t) => t.target.seite === "termine").length
+                  : key === "helfer"
+                    ? todos.filter((t) => t.target.seite === "helfer").length
+                    : 0;
+              return (
+                <li key={label}>
+                  <button
+                    type="button"
+                    aria-current={active ? "page" : undefined}
+                    onClick={() => go(key ? { seite: key } : {})}
+                    className={cn(
+                      "relative flex min-h-14 w-full min-w-0 flex-col items-center justify-center gap-1 rounded-2xl border px-2 py-2 text-xl font-semibold leading-tight transition-colors md:flex-row md:gap-2",
+                      active
+                        ? "border-primary bg-primary text-primary-foreground"
+                        : "border-input hover:bg-accent",
                     )}
-                  </ul>
-                  {!allNew && others.length > NEW_HELPERS_SHOWN && (
-                    <button
-                      type="button"
-                      onClick={() => setAllNew(true)}
-                      className="mt-3 min-h-14 px-5 text-xl font-semibold text-primary underline underline-offset-4"
-                    >
-                      Alle {others.length} zeigen
-                    </button>
-                  )}
-                </div>
-              )}
-            </div>
-          </nav>
+                  >
+                    <Icon aria-hidden className="size-6 shrink-0" />
+                    {label}
+                    {count > 0 && (
+                      <span
+                        className="absolute -right-1 -top-2 flex size-7 items-center justify-center rounded-full bg-amber-300 text-base font-bold text-amber-950"
+                        aria-label={`${count} warten auf dich`}
+                      >
+                        {count}
+                      </span>
+                    )}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
 
-          <main
-            className={cn(
-              "min-w-0 flex-1 px-4 pb-40 pt-8 sm:px-10",
-              !helperId && "hidden md:block",
-            )}
-          >
+        <main className="min-w-0 flex-1 px-4 pb-40 pt-8 sm:px-10">
+          <div className="mx-auto max-w-4xl">
             {helperId && (
               <BigButton
                 look="plain"
-                className="mb-8 md:hidden"
-                onClick={() => select(undefined)}
+                className="mb-8"
+                onClick={() =>
+                  go({ seite: seite === "buchen" ? "buchen" : "helfer" })
+                }
               >
                 <ArrowLeft aria-hidden className="size-6" />
-                Alle Helfer
+                Zurück zur Auswahl
               </BigButton>
             )}
             {needsId && (
@@ -390,34 +415,9 @@ export function SimpleView({
                 </BigButton>
               </div>
             )}
-            {shownId && shownName ? (
-              <HelperPage
-                key={shownId}
-                id={shownId}
-                name={shownName}
-                profile={profile}
-                gigs={gigs}
-                bids={bids.filter((b) => b.helperId === shownId)}
-                conversations={conversations.filter(
-                  (c) => c.otherUser.id === shownId,
-                )}
-                onChanged={refresh}
-              />
-            ) : loading ? (
-              <p className={cn(cardClass, "mx-auto max-w-4xl p-6 text-xl")}>
-                Einen Moment, deine Helfer werden geladen …
-              </p>
-            ) : (
-              !failed && (
-                <p className="text-xl">
-                  {helperId
-                    ? "Diesen Helfer gibt es hier nicht mehr. Wähle bitte jemand anderen aus der Liste."
-                    : "Zurzeit ist leider kein Helfer verfügbar. Schau bitte später noch einmal vorbei."}
-                </p>
-              )
-            )}
-          </main>
-        </div>
+            {page}
+          </div>
+        </main>
         <NoticeBar notice={notice} onClose={() => setNotice(null)} />
       </div>
     </NoticeContext.Provider>
