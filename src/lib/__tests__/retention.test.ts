@@ -31,23 +31,23 @@ vi.mock("@/integrations/supabase/client.server", () => {
     return q;
   };
   const bucket = {
-    list: async (prefix: string) => {
-      const depth = prefix ? prefix.split("/").length : 0;
-      const names = new Map<string, string | null>();
-      for (const [path, created] of state.files) {
-        if (prefix && !path.startsWith(`${prefix}/`)) continue;
-        const parts = path.split("/");
-        names.set(parts[depth], parts.length === depth + 1 ? created : null);
-      }
-      return { data: [...names].map(([name, created_at]) => ({ name, created_at })), error: null };
-    },
     remove: async (paths: string[]) => {
       paths.forEach((p) => (state.files.delete(p), state.removed.push(p)));
       return { error: null };
     },
   };
   return {
-    supabaseAdmin: { from, storage: { from: () => bucket }, rpc: async (n: string) => ({ data: n === "check_rate_limit" ? state.due : {}, error: null }) },
+    supabaseAdmin: {
+      from,
+      storage: { from: () => bucket },
+      rpc: async (n: string) => {
+        if (n === "check_rate_limit") return { data: state.due, error: null };
+        if (n !== "orphaned_files") return { data: {}, error: null };
+        // Welche Dateien verwaist sind, prüft security-round3.test.ts an der echten Datenbankfunktion.
+        const orphans = [...state.files.keys()].filter((name) => name.startsWith("abbruch/"));
+        return { data: orphans.map((name) => ({ bucket_id: "verification-docs", name })), error: null };
+      },
+    },
   };
 });
 
@@ -85,5 +85,23 @@ describe("Löschfristen für Ausweiskopien", () => {
     state.due = false;
     await runRetentionIfDue();
     expect(state.removed).toEqual([]);
+  });
+});
+
+describe("Auslösen des Löschlaufs", () => {
+  it("startet auch, wenn der Hoster die Hintergrundfunktion an der Anfrage übergibt (Cloudflare über Nitro)", async () => {
+    vi.doMock("@tanstack/react-start/server-entry", () => ({ default: { fetch: async () => new Response("ok") } }));
+    state.files.clear();
+    state.removed.length = 0;
+    state.rows = [];
+    state.due = true;
+    state.files.set("abbruch/sub/identity_id.jpg", ago(3));
+    const { default: server } = await import("../../server");
+    const background: Promise<unknown>[] = [];
+    const request = Object.assign(new Request("https://app.test/"), { waitUntil: (p: Promise<unknown>) => void background.push(p) });
+    await server.fetch(request, undefined, undefined);
+    expect(background).toHaveLength(1);
+    await background[0];
+    expect(state.removed).toEqual(["abbruch/sub/identity_id.jpg"]);
   });
 });

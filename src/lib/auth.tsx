@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, useRouter } from "@tanstack/react-router";
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -18,12 +18,23 @@ const Ctx = createContext<AuthCtx>({
   signOut: async () => {},
 });
 
+const SIGN_OUT_TIMEOUT_MS = 6000;
+
+/** Entfernt die Anmeldung von diesem Gerät, auch wenn der Server nicht erreichbar ist. */
+export function removeStoredSession(): void {
+  for (const key of Object.keys(localStorage)) {
+    if (/^sb-.+-auth-token/.test(key)) localStorage.removeItem(key);
+  }
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const router = useRouter();
   const lastUserId = useRef<string | null>(null);
+  const signingOut = useRef(false);
 
   // Ist ein Link aus einer E-Mail abgelaufen, landet man auf der Startseite und der Grund steht nur hinter dem #.
   // Die Anmeldeseite kann ihn erklären.
@@ -42,8 +53,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // Abgemeldet oder anderes Konto: Zwischengespeicherte Daten der vorigen Person (Name, Chats, Einwilligungen)
         // dürfen auf einem gemeinsam genutzten Gerät nicht stehen bleiben.
         const nextId = s?.user.id ?? null;
-        if (lastUserId.current && lastUserId.current !== nextId) queryClient.clear();
+        const previousId = lastUserId.current;
         lastUserId.current = nextId;
+        if (previousId !== nextId) {
+          if (previousId) queryClient.clear();
+          // Auch beim Anmelden: Die zuletzt offene Seite wandert erst beim Verlassen in den Speicher des Routers.
+          router.clearCache();
+          // In einem anderen Tab abgemeldet: Der Seitenschutz läuft neu und schließt offene persönliche Seiten.
+          if (previousId && !nextId && !signingOut.current) void router.invalidate();
+        }
         setSession(s);
         setLoading(false);
       });
@@ -64,13 +82,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       console.warn("[Auth] Supabase auth initialization failed:", err);
       setLoading(false);
     }
-  }, [navigate, queryClient]);
+  }, [navigate, queryClient, router]);
 
   const signOut = async () => {
+    signingOut.current = true;
     try {
-      await supabase.auth.signOut();
-    } catch (err) {
-      console.warn("[Auth] Sign out failed:", err);
+      // Ohne Verbindung und mit abgelaufener Anmeldung hängt der Aufruf und lässt die Anmeldung im Gerät stehen.
+      const offline = new Promise<{ error: Error }>((resolve) =>
+        setTimeout(() => resolve({ error: new Error("timeout") }), SIGN_OUT_TIMEOUT_MS),
+      );
+      const { error } = await Promise.race([supabase.auth.signOut(), offline]).catch((e: Error) => ({ error: e }));
+      if (error) {
+        console.warn("[Auth] Sign out failed, removing the session from this device:", error);
+        removeStoredSession();
+        lastUserId.current = null;
+        queryClient.clear();
+        router.clearCache();
+        setSession(null);
+      }
+    } finally {
+      signingOut.current = false;
     }
   };
 

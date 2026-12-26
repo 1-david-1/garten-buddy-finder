@@ -107,7 +107,7 @@ function PrivacyPage() {
       <p>
         <strong>Fingerabdruck gegen Doppelkonten:</strong> Aus Name und Geburtsdatum berechnen wir mit einem geheimen Schlüssel
         eine Prüfsumme. Aus ihr lassen sich die Angaben nicht ablesen. Sie zeigt nur, ob dieselbe Person schon ein geprüftes
-        Konto hat oder dauerhaft gesperrt wurde. Wir löschen sie mit Ihrem Konto, bei gesperrten Personen am Ende des dritten
+        Konto hat oder gesperrt wurde. Wir löschen sie mit Ihrem Konto, bei gesperrten Personen am Ende des dritten
         Jahres danach. Grundlage ist unser berechtigtes Interesse am Schutz der Nutzer, vor allem Minderjähriger (Art. 6 Abs. 1
         lit. f DSGVO).
       </p>

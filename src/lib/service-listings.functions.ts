@@ -278,11 +278,13 @@ export function validateListingInput(data: ServiceListingInput): string | null {
 async function assertCanPublish(userId: string) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   // Alle Nutzer: nicht gesperrt/eingeschränkt, und - solange die Verifizierungspflicht gilt - verifiziert.
-  const { data: restricted } = await supabaseAdmin.rpc("is_restricted", { _user_id: userId, _scope: "jobs" });
+  const { data: restricted, error: restrictedError } = await supabaseAdmin.rpc("is_restricted", { _user_id: userId, _scope: "jobs" });
+  if (restrictedError) throw restrictedError;
   if (restricted) {
     throw new Error("Dein Konto ist derzeit eingeschränkt. Du kannst keine Angebote veröffentlichen.");
   }
-  const { data: required } = await supabaseAdmin.rpc("verification_required");
+  const { data: required, error: requiredError } = await supabaseAdmin.rpc("verification_required");
+  if (requiredError) throw requiredError;
   if (required) {
     const { data: verified } = await supabaseAdmin.rpc("is_verified", { _user_id: userId });
     if (!verified) {
@@ -292,10 +294,11 @@ async function assertCanPublish(userId: string) {
     }
   }
 
-  const { data: isYouth } = await supabaseAdmin.rpc("has_role", {
+  const { data: isYouth, error: youthError } = await supabaseAdmin.rpc("has_role", {
     _user_id: userId,
     _role: "helper_youth",
   });
+  if (youthError) throw youthError;
   if (!isYouth) return;
 
   const { data: profile } = await supabaseAdmin
@@ -1140,6 +1143,7 @@ export const purchaseServiceListing = createServerFn({ method: "POST" })
       p_address: where.address,
       p_postal_code: where.postalCode,
       p_district: input.district,
+      ...(input.expectedPriceCents !== undefined ? { p_expected_price_cents: input.expectedPriceCents } : {}),
     });
 
     if (error || !data) throw rpcError(error);
@@ -1203,6 +1207,7 @@ export const purchaseWithSchedule = createServerFn({ method: "POST" })
       p_address: where.address,
       p_postal_code: where.postalCode,
       p_district: input.district,
+      ...(input.expectedPriceCents !== undefined ? { p_expected_price_cents: input.expectedPriceCents } : {}),
     });
 
     if (error || !data) throw rpcError(error);

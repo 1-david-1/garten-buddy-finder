@@ -6,6 +6,7 @@ const RPC_MESSAGES: Record<string, string> = {
   // Angebote, Auktionen, Preisvorschläge
   listing_not_found: "Dieses Angebot gibt es nicht mehr.",
   listing_not_active: "Dieses Angebot ist nicht mehr verfügbar.",
+  price_changed: "Der Preis wurde gerade geändert. Bitte lade die Seite neu und prüfe das Angebot noch einmal.",
   listing_has_no_price: "Für dieses Angebot ist kein Preis hinterlegt.",
   cannot_purchase_own_listing: "Du kannst dein eigenes Angebot nicht buchen.",
   cannot_bid_own_listing: "Auf dein eigenes Angebot kannst du nicht bieten.",
@@ -36,6 +37,7 @@ const RPC_MESSAGES: Record<string, string> = {
   // Aufträge
   gig_not_found: "Dieser Auftrag wurde nicht gefunden.",
   gig_not_pending_helper: "Diese Anfrage wurde schon beantwortet.",
+  appointment_started: "Der Termin hat schon begonnen und kann nicht mehr einfach abgesagt werden. Bitte klärt es im Chat.",
   gig_not_cancellable: "Dieser Auftrag kann in seinem aktuellen Stand nicht mehr storniert werden.",
   gig_already_accepted:
     "Der Auftrag ist schon zugesagt. Bitte schlage einen neuen Termin vor, die andere Seite muss zustimmen.",

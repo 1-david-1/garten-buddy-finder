@@ -3,7 +3,8 @@
 //
 //  1. Ausweiskopien, die nach ID_COPY_MAX_DAYS noch niemand geprüft hat: löschen, Anfrage läuft ab, Person wird informiert.
 //  2. Kopien zu bereits entschiedenen Anfragen, bei denen das Löschen beim ersten Mal fehlschlug: nachholen.
-//  3. Hochgeladene Dateien ohne Anfrage (Formular abgebrochen): nach 2 Tagen löschen.
+//  3. Verwaiste Dateien: Ausweiskopien ohne offene Anfrage (Formular abgebrochen, Konto gelöscht) nach 2 Tagen,
+//     Angebotsfotos, die in keinem Angebot mehr stehen.
 //  4. Abgelaufene Nachweise und Löschprotokolle (Datenbankfunktion purge_expired_legal_data).
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { ID_COPY_MAX_DAYS } from "@/lib/id-check";
@@ -78,29 +79,17 @@ async function removeLeftovers() {
   for (const r of data ?? []) await removeCopies(r.id, (r.documents ?? {}) as StoredDocs);
 }
 
-async function removeOrphans(now: number) {
-  const { data: open } = await supabaseAdmin
-    .from("verification_requests")
-    .select("documents")
-    .in("kind", ["identity", "youth_documents"])
-    .eq("status", "pending");
-  const used = new Set((open ?? []).flatMap((r) => Object.values(((r.documents ?? {}) as StoredDocs).files ?? {})));
-  const bucket = supabaseAdmin.storage.from(BUCKET);
-  const { data: users } = await bucket.list("", { limit: 200 });
-  const remove: string[] = [];
-  for (const u of users ?? []) {
-    const { data: submissions } = await bucket.list(u.name, { limit: 50 });
-    for (const s of submissions ?? []) {
-      const folder = `${u.name}/${s.name}`;
-      const { data: files } = await bucket.list(folder, { limit: 20 });
-      for (const f of files ?? []) {
-        const path = `${folder}/${f.name}`;
-        const created = f.created_at ? new Date(f.created_at).getTime() : now;
-        if (!used.has(path) && created < now - 2 * DAY) remove.push(path);
-      }
-    }
+/** Welche Dateien verwaist sind, entscheidet die Datenbank in einer Abfrage: siehe public.orphaned_files(). */
+async function removeOrphans() {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { data, error } = await (supabaseAdmin as any).rpc("orphaned_files");
+  if (error) throw error;
+  const files = (data ?? []) as { bucket_id: string; name: string }[];
+  for (const bucketId of new Set(files.map((f) => f.bucket_id))) {
+    const paths = files.filter((f) => f.bucket_id === bucketId).map((f) => f.name);
+    const { error: removeError } = await supabaseAdmin.storage.from(bucketId).remove(paths);
+    if (removeError) console.error(`[retention] ${paths.length} verwaiste Dateien in ${bucketId} nicht gelöscht`, removeError.message);
   }
-  if (remove.length > 0) await bucket.remove(remove);
 }
 
 /** Führt die Löschläufe aus, höchstens alle 6 Stunden über alle Serverinstanzen hinweg. Wirft nie. */
@@ -113,7 +102,7 @@ export async function runRetentionIfDue(): Promise<void> {
     });
     if (error || due !== true) return;
     const now = Date.now();
-    for (const step of [() => expireOldRequests(now), removeLeftovers, () => removeOrphans(now)]) {
+    for (const step of [() => expireOldRequests(now), removeLeftovers, removeOrphans]) {
       try {
         await step();
       } catch (e) {

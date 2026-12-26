@@ -231,6 +231,14 @@ export const blockUser = createServerFn({ method: "POST" })
           // locked: Eine Blockierung der Eltern kann das Kind nicht selbst wieder aufheben
           .upsert({ blocker_id: blockerId, blocked_id: data.userId, locked: true }, { onConflict: "blocker_id,blocked_id" });
         if (error) throw error;
+        // „Immer erlauben“ und „blockiert“ passen nicht zusammen. Sonst gälte die alte Erlaubnis nach dem Entblocken still weiter.
+        const { error: standingError } = await supabaseAdmin
+          .from("guardian_standing_approvals")
+          .update({ revoked_at: new Date().toISOString() })
+          .eq("child_id", blockerId)
+          .eq("customer_id", data.userId)
+          .is("revoked_at", null);
+        if (standingError) throw standingError;
       } else {
         const { error } = await supabaseAdmin
           .from("user_blocks")
@@ -459,6 +467,7 @@ export const setRestriction = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data, context }) => {
+    if (data.userId === context.userId) throw new Error("Du kannst dein eigenes Konto nicht sperren.");
     const { applyRestriction } = await import("@/lib/server/safety.server");
     await applyRestriction({
       userId: data.userId,
@@ -587,6 +596,8 @@ export const setUserSuspended = createServerFn({ method: "POST" })
     z.object({ userId: z.string().uuid(), suspended: z.boolean() }).parse(input),
   )
   .handler(async ({ data, context }) => {
+    // Ein gesperrtes Admin-Konto verliert seine Rechte und könnte die Sperre selbst nicht mehr aufheben.
+    if (data.userId === context.userId) throw new Error("Du kannst dein eigenes Konto nicht sperren.");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { error } = await supabaseAdmin
       .from("profiles")

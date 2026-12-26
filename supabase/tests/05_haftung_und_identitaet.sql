@@ -62,7 +62,7 @@ UPDATE public.user_reports SET status = 'dismissed';
 SELECT pg_temp.expect('unbegründete Meldung hebt den Stopp auf', pg_temp.book(15), '^ok$');
 UPDATE public.profiles SET verified_at = NULL WHERE id = :'r';
 UPDATE public.user_reports SET status = 'open';
-SELECT pg_temp.expect('Meldung eines ungeprüften Kontos sperrt nicht automatisch', pg_temp.book(16), '^ok$');
+SELECT pg_temp.expect('der Stopp bleibt, auch wenn das meldende Konto später neu geprüft werden muss', pg_temp.book(16), 'zurzeit nicht möglich');
 
 -- Fingerabdruck
 INSERT INTO public.identity_fingerprints (user_id, fingerprint) VALUES (:'c','fp-c'),(:'r','fp-r');

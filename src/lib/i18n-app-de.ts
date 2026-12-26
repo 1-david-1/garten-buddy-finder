@@ -1169,6 +1169,7 @@ export const appDe: Record<string, string> = {
     "Die Verknüpfung wurde beendet. Neue Aufträge sind für Ihr Kind gesperrt.",
   "app.parents.theListingHasChangedSince":
     "Das Angebot wurde seit der Anfrage geändert. Ihr Kind muss es erneut zur Freigabe senden, damit Sie die aktuellen Angaben sehen.",
+  "app.parents.bidNotAllowed": "Dieses Gebot ist zurzeit nicht möglich. Bei Fragen hilft das GreenMatch-Team.",
   "app.parents.theListingOrJobIs":
     "Das Angebot bzw. der Auftrag ist nicht mehr verfügbar.",
   "app.parents.theRequestHasExpiredYour":

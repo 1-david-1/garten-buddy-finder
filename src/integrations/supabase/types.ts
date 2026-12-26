@@ -1512,7 +1512,6 @@ export type Database = {
       get_public_settings: { Args: Record<PropertyKey, never>; Returns: Json };
       has_guardian_consent: { Args: { _user_id: string | null }; Returns: boolean };
       has_open_severe_report: { Args: { _user_id: string | null }; Returns: boolean };
-      has_own_bid: { Args: { p_gig_id: string | null }; Returns: boolean };
       has_real_contact: { Args: { p_reporter: string | null; p_reported: string | null }; Returns: boolean };
       has_role: { Args: { _user_id: string | null; _role: Database["public"]["Enums"]["app_role"] | null }; Returns: boolean };
       is_helper: { Args: { _user_id: string | null }; Returns: boolean };
@@ -1526,11 +1525,12 @@ export type Database = {
       max_gig_budget: { Args: Record<PropertyKey, never>; Returns: number };
       minor_contact_allowed: { Args: { p_a: string | null; p_b: string | null }; Returns: boolean };
       normalize_contact_text: { Args: { _text: string | null }; Returns: string };
+      orphaned_files: { Args: Record<PropertyKey, never>; Returns: { bucket_id: string; name: string }[] };
       place_auction_bid: { Args: { p_listing_id: string | null; p_amount_cents: number | null; p_address: string | null; p_postal_code: string | null; p_district?: string | null }; Returns: Database["public"]["Tables"]["auction_bids"]["Row"] };
       propose_gig_date: { Args: { p_gig_id: string | null; p_scheduled_at: string | null }; Returns: Database["public"]["Tables"]["gigs"]["Row"] };
       propose_reschedule: { Args: { p_gig_id: string | null; p_scheduled_at: string | null }; Returns: Database["public"]["Tables"]["gig_reschedule_proposals"]["Row"] };
-      purchase_service_listing: { Args: { p_listing_id: string | null; p_buy_now: boolean | null; p_address: string | null; p_postal_code: string | null; p_district?: string | null }; Returns: Database["public"]["Tables"]["gigs"]["Row"] };
-      purchase_with_schedule: { Args: { p_listing_id: string | null; p_scheduled_at: string | null; p_scheduled_end: string | null; p_message: string | null; p_address: string | null; p_postal_code: string | null; p_district?: string | null }; Returns: Database["public"]["Tables"]["gigs"]["Row"] };
+      purchase_service_listing: { Args: { p_listing_id: string | null; p_buy_now: boolean | null; p_address: string | null; p_postal_code: string | null; p_district?: string | null; p_expected_price_cents?: number | null }; Returns: Database["public"]["Tables"]["gigs"]["Row"] };
+      purchase_with_schedule: { Args: { p_listing_id: string | null; p_scheduled_at: string | null; p_scheduled_end: string | null; p_message: string | null; p_address: string | null; p_postal_code: string | null; p_district?: string | null; p_expected_price_cents?: number | null }; Returns: Database["public"]["Tables"]["gigs"]["Row"] };
       purge_expired_legal_data: { Args: Record<PropertyKey, never>; Returns: Json };
       release_source_listing: { Args: { p_gig: Database["public"]["Tables"]["gigs"]["Row"] | null }; Returns: undefined };
       respond_reschedule: { Args: { p_proposal_id: string | null; p_accept: boolean | null }; Returns: Database["public"]["Tables"]["gig_reschedule_proposals"]["Row"] };

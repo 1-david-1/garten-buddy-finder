@@ -12,13 +12,20 @@ import { expandRecurringBlocks, type RecurringBlockRule } from "@/lib/recurring-
 
 export class BookingError extends Error {}
 
+/** Fragt eine Regel der Datenbank ab. Ein Fehler heißt „unbekannt“, nicht „alles in Ordnung“. */
+async function ask(...args: Parameters<typeof supabaseAdmin.rpc>): Promise<boolean> {
+  const { data, error } = await supabaseAdmin.rpc(...args);
+  if (error) throw error;
+  return data === true;
+}
+
 /**
  * Lädt alles, was für eine Buchung bei diesem Helfer zählt:
  * Helfer-Rolle, Konto-Status, Urlaub, Verifizierung/Eltern-Konto (Jugendliche), bestehende Termine,
  * buchbare Angebote mit Preis.
  */
 export async function loadHelperBookingInfo(helperId: string, customerId: string): Promise<HelperBookingInfo> {
-  const [{ data: roles }, { data: profile }] = await Promise.all([
+  const [{ data: roles, error: rolesError }, { data: profile, error: profileError }] = await Promise.all([
     supabaseAdmin.from("user_roles").select("role").eq("user_id", helperId),
     supabaseAdmin
       .from("profiles")
@@ -26,6 +33,8 @@ export async function loadHelperBookingInfo(helperId: string, customerId: string
       .eq("id", helperId)
       .maybeSingle(),
   ]);
+  if (rolesError) throw rolesError;
+  if (profileError) throw profileError;
   const roleList = (roles ?? []).map((r) => r.role as string);
   const isHelper = roleList.some((r) => ["helper_youth", "helper_adult", "helper_pro"].includes(r));
   const isYouth = roleList.includes("helper_youth");
@@ -47,16 +56,16 @@ export async function loadHelperBookingInfo(helperId: string, customerId: string
   if (helperId === customerId) return fail("Du kannst dich nicht selbst buchen.");
   if (profile.suspended_at) return fail("Dieser Helfer ist derzeit nicht buchbar.");
 
-  const { data: restricted } = await supabaseAdmin.rpc("is_restricted", { _user_id: helperId, _scope: "jobs" });
-  const { data: required } = await supabaseAdmin.rpc("verification_required");
-  const { data: verified } = await supabaseAdmin.rpc("is_verified", { _user_id: helperId });
-  const { data: blocked } = await supabaseAdmin.rpc("users_blocked", { _a: helperId, _b: customerId });
+  const restricted = await ask("is_restricted", { _user_id: helperId, _scope: "jobs" });
+  const required = await ask("verification_required");
+  const verified = await ask("is_verified", { _user_id: helperId });
+  const blocked = await ask("users_blocked", { _a: helperId, _b: customerId });
   if (restricted) return fail("Dieser Helfer ist derzeit nicht buchbar.");
   if (required && !verified) return fail("Dieser Helfer ist noch nicht verifiziert und kann nicht gebucht werden.");
   if (blocked) return fail("Dieser Helfer ist für dich nicht buchbar.");
 
   if (isYouth) {
-    const { data: consent } = await supabaseAdmin.rpc("has_guardian_consent", { _user_id: helperId });
+    const consent = await ask("has_guardian_consent", { _user_id: helperId });
     if (!consent) return fail("Dieser Helfer ist noch nicht freigeschaltet (Eltern-Zustimmung fehlt).");
   }
 
@@ -68,7 +77,7 @@ export async function loadHelperBookingInfo(helperId: string, customerId: string
 
   const now = new Date();
   const until = new Date(now.getTime() + BOOKING_WINDOW_DAYS * 24 * 3_600_000);
-  const { data: gigs } = await supabaseAdmin
+  const { data: gigs, error: gigsError } = await supabaseAdmin
     .from("gigs")
     .select("scheduled_at, duration_minutes")
     .eq("assigned_helper_id", helperId)
@@ -76,6 +85,7 @@ export async function loadHelperBookingInfo(helperId: string, customerId: string
     .not("scheduled_at", "is", null)
     .gte("scheduled_at", new Date(now.getTime() - 24 * 3_600_000).toISOString())
     .lte("scheduled_at", until.toISOString());
+  if (gigsError) throw gigsError;
   const busy: BusyInterval[] = (gigs ?? []).map((g) => {
     const start = new Date(g.scheduled_at as string);
     return {
@@ -85,10 +95,11 @@ export async function loadHelperBookingInfo(helperId: string, customerId: string
   });
 
   // Wiederkehrende Sperrzeiten (Stundenplan): nur als anonyme Zeitspannen weitergeben, nie die Regeln selbst.
-  const { data: blockRows } = await supabaseAdmin
+  const { data: blockRows, error: blocksError } = await supabaseAdmin
     .from("helper_recurring_blocks")
     .select("weekday, start_time, end_time, valid_from, valid_until")
     .eq("helper_id", helperId);
+  if (blocksError) throw blocksError;
   const rules: RecurringBlockRule[] = (blockRows ?? []).map((r) => ({
     weekday: r.weekday,
     startTime: String(r.start_time).slice(0, 5),

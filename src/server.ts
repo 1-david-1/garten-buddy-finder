@@ -114,12 +114,17 @@ function withSecurityHeaders(response: Response, nonce: string): Response {
 // ---------------------------------------------------------------------------
 let lastRetentionCheck = 0;
 
-function scheduleRetention(ctx: unknown): void {
-  const waitUntil = (ctx as { waitUntil?: (p: Promise<unknown>) => void } | undefined)?.waitUntil;
-  if (!waitUntil || Date.now() - lastRetentionCheck < 30 * 60_000) return;
+type Background = { waitUntil?: (p: Promise<unknown>) => void } | null | undefined;
+
+/**
+ * Nitro reicht beim Bau für Cloudflare nur die Anfrage weiter und hängt waitUntil an diese. Ein eigener ctx kommt hier nie an:
+ * Solange nur er geprüft wurde, lief kein einziger Löschlauf.
+ */
+function scheduleRetention(request: Request, ctx: unknown): void {
+  const owner = [ctx as Background, request as unknown as Background].find((o) => typeof o?.waitUntil === "function");
+  if (!owner?.waitUntil || Date.now() - lastRetentionCheck < 30 * 60_000) return;
   lastRetentionCheck = Date.now();
-  waitUntil.call(
-    ctx,
+  owner.waitUntil(
     import("@/lib/server/retention.server")
       .then((m) => m.runRetentionIfDue())
       .catch((e) => console.error("[retention]", e)),
@@ -140,16 +145,47 @@ function withNonce(request: Request, nonce: string): Request {
 /** Bilder gehen direkt in den Speicher, Server-Aufrufe enthalten nur Text. */
 const MAX_BODY_BYTES = 1_000_000;
 
+/**
+ * Ohne Längenangabe (chunked, HTTP/2) mitzählen: Sonst würde eine riesige Anfrage ganz eingelesen, bevor die Anmeldung geprüft
+ * wird. Liefert null, wenn sie zu groß ist.
+ */
+async function withLimitedBody(request: Request): Promise<Request | null> {
+  if (!request.body || request.method === "GET" || request.method === "HEAD") return request;
+  if (request.headers.has("content-length")) return request;
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  const reader = request.body.getReader();
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > MAX_BODY_BYTES) {
+      await reader.cancel().catch(() => undefined);
+      return null;
+    }
+    chunks.push(value);
+  }
+  const body = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    body.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new Request(request.url, { method: request.method, headers: request.headers, body, signal: request.signal });
+}
+
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     const nonce = crypto.randomUUID().replace(/-/g, "");
     try {
-      if (Number(request.headers.get("content-length") ?? 0) > MAX_BODY_BYTES) {
+      const tooLarge = Number(request.headers.get("content-length") ?? 0) > MAX_BODY_BYTES;
+      const limited = tooLarge ? null : await withLimitedBody(request);
+      if (!limited) {
         return withSecurityHeaders(new Response("Anfrage zu groß.", { status: 413 }), nonce);
       }
       const handler = await getServerEntry();
-      scheduleRetention(ctx);
-      const response = await handler.fetch(withNonce(request, nonce), env, ctx);
+      scheduleRetention(request, ctx);
+      const response = await handler.fetch(withNonce(limited, nonce), env, ctx);
       return withSecurityHeaders(await normalizeCatastrophicSsrResponse(response), nonce);
     } catch (error) {
       // Nur serverseitig loggen: Details (Pfade, Stacktrace) gehören nicht zum Client.

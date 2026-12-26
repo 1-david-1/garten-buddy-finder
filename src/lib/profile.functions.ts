@@ -370,19 +370,17 @@ export const deleteMyAccount = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((data: unknown) => parseInput(deleteAccountSchema, data))
   .handler(async ({ context, data }) => {
-    const { supabase, userId, claims } = context;
+    const { userId, claims } = context;
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-    const { data: isAdmin } = await supabase.rpc("has_role", {
-      _user_id: userId,
-      _role: "admin",
-    });
-    if (isAdmin) {
+    // Direkt aus der Tabelle: has_role sagt bei einem gesperrten Admin-Konto „nein“.
+    const { data: roles, error: rolesError } = await supabaseAdmin.from("user_roles").select("role").eq("user_id", userId);
+    if (rolesError) throw rolesError;
+    if ((roles ?? []).some((r) => r.role === "admin")) {
       throw new Error(
         "Admin-Konten können nicht selbst gelöscht werden. Bitte einen anderen Admin kontaktieren.",
       );
     }
-
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     // Solange eine schwere Sicherheitsmeldung geprüft wird, darf sich niemand durch Löschen der Prüfung entziehen.
     const { data: underReview, error: reviewError } = await supabaseAdmin.rpc("has_open_severe_report", {
@@ -395,10 +393,7 @@ export const deleteMyAccount = createServerFn({ method: "POST" })
       );
     }
 
-    const [{ data: profile }, { data: roles }] = await Promise.all([
-      supabaseAdmin.from("profiles").select("display_name").eq("id", userId).maybeSingle(),
-      supabaseAdmin.from("user_roles").select("role").eq("user_id", userId),
-    ]);
+    const { data: profile } = await supabaseAdmin.from("profiles").select("display_name").eq("id", userId).maybeSingle();
 
     const { error: logErr } = await supabaseAdmin.from("account_deletion_log").insert({
       deleted_user_id: userId,
@@ -411,6 +406,8 @@ export const deleteMyAccount = createServerFn({ method: "POST" })
     });
     if (logErr) throw logErr;
 
+    const { endAllGuardianLinks } = await import("@/lib/server/guardian.server");
+    await endAllGuardianLinks(userId);
     const { error: delErr } = await supabaseAdmin.auth.admin.deleteUser(userId);
     if (delErr) throw delErr;
     const { removeUserFiles } = await import("@/lib/server/user-files.server");

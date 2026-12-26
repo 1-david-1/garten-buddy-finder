@@ -125,6 +125,24 @@ export async function saveFingerprint(userId: string, fp: string | null) {
   if (error) throw error;
 }
 
+/**
+ * Die Anfrage für diese Entscheidung reservieren: Prüfen zwei Admins gleichzeitig, zählt nur die erste Entscheidung. `undo` macht sie
+ * wieder offen, wenn danach etwas schiefgeht.
+ */
+export async function claimRequest(requestId: string, status: "approved" | "declined", decidedAt: string) {
+  const { data, error } = await db
+    .from("verification_requests")
+    .update({ status, decided_at: decidedAt })
+    .eq("id", requestId)
+    .eq("status", "pending")
+    .select("id");
+  if (error) throw error;
+  if (!data?.length) throw new Error("already_decided");
+  return async function undo() {
+    await db.from("verification_requests").update({ status: "pending", decided_at: null }).eq("id", requestId).eq("status", status);
+  };
+}
+
 export async function hasLiveCheck(userId: string): Promise<boolean> {
   const { data, error } = await db
     .from("verification_results")

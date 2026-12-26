@@ -7,7 +7,8 @@ import { emailTemplate, escapeHtml } from "@/lib/server/email.server";
 import { notifyUserByEmail } from "@/lib/server/notifications.server";
 
 export async function isYouthUser(userId: string): Promise<boolean> {
-  const { data } = await supabaseAdmin.from("user_roles").select("role").eq("user_id", userId);
+  const { data, error } = await supabaseAdmin.from("user_roles").select("role").eq("user_id", userId);
+  if (error) throw error;
   return (data ?? []).some((r) => r.role === "helper_youth");
 }
 
@@ -25,46 +26,55 @@ export type RefusalOutcome = "reopened" | "cancelled" | "none";
  *  - war es eine Direktbuchung: wird abgebrochen (der Kunde wollte genau diesen Helfer).
  */
 export async function releaseGigAfterRefusal(gigId: string, helperId: string): Promise<RefusalOutcome> {
-  const { data: gig } = await supabaseAdmin
+  const { data: gig, error: gigError } = await supabaseAdmin
     .from("gigs")
     .select("id, status, assigned_helper_id")
     .eq("id", gigId)
     .maybeSingle();
+  if (gigError) throw gigError;
   if (!gig || gig.assigned_helper_id !== helperId || !["pending_helper", "assigned"].includes(gig.status)) {
     return "none";
   }
 
-  const { data: accepted } = await supabaseAdmin
+  const { data: accepted, error: acceptedError } = await supabaseAdmin
     .from("negotiations")
     .select("id")
     .eq("gig_id", gigId)
     .eq("helper_id", helperId)
     .eq("status", "accepted");
+  if (acceptedError) throw acceptedError;
 
-  let outcome: RefusalOutcome;
-  if ((accepted ?? []).length > 0) {
+  // Nur solange der Auftrag noch diesem Helfer gehört und nicht begonnen hat: Zwischen dem Lesen und hier kann er gestartet,
+  // abgeschlossen oder storniert worden sein.
+  const reopen = (accepted ?? []).length > 0;
+  const { data: released, error: releaseError } = await supabaseAdmin
+    .from("gigs")
+    .update(
+      reopen
+        ? { status: "open" as const, assigned_helper_id: null }
+        : {
+            status: "cancelled" as const,
+            cancellation_reason: "Die Eltern des Helfers haben den Auftrag nicht freigegeben.",
+            cancelled_at: new Date().toISOString(),
+          },
+    )
+    .eq("id", gigId)
+    .eq("assigned_helper_id", helperId)
+    .in("status", ["pending_helper", "assigned"])
+    .select("id");
+  if (releaseError) throw releaseError;
+  if (!released?.length) return "none";
+  if (reopen) {
     await supabaseAdmin
       .from("negotiations")
       .update({ status: "withdrawn" })
       .eq("gig_id", gigId)
       .eq("helper_id", helperId)
       .eq("status", "accepted");
-    await supabaseAdmin.from("gigs").update({ status: "open", assigned_helper_id: null }).eq("id", gigId);
-    outcome = "reopened";
-  } else {
-    await supabaseAdmin
-      .from("gigs")
-      .update({
-        status: "cancelled",
-        cancellation_reason: "Die Eltern des Helfers haben den Auftrag nicht freigegeben.",
-        cancelled_at: new Date().toISOString(),
-      })
-      .eq("id", gigId);
-    outcome = "cancelled";
   }
   // Noch nicht bezahlter Zahlungsvorgang entfällt.
   await supabaseAdmin.from("escrow_transactions").delete().eq("gig_id", gigId).eq("state", "pending");
-  return outcome;
+  return reopen ? "reopened" : "cancelled";
 }
 
 /** Die Eltern haben nicht zugestimmt: Der Kunde erfährt, dass der Helfer den Auftrag nicht übernehmen kann. */

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { containsPrivateContact } from "@/lib/contact-detection";
 
 /**
  * Zentrale Eingabe-Härtung gegen XSS / HTML-Injection.
@@ -89,6 +90,10 @@ export function checkName(raw: string, kind: NameKind = "displayName"): NameChec
   if (!HAS_LETTER.test(value)) return { ok: false, error: `${rule.label} muss mindestens einen Buchstaben enthalten.` };
   if (DOMAIN_LIKE.test(value)) {
     return { ok: false, error: `${rule.label}: Web-Adressen und E-Mail-Adressen sind hier nicht erlaubt.` };
+  }
+  // Name und Ort sehen auch Jugendliche: keine Telefonnummern oder Messenger-Namen
+  if (containsPrivateContact(value)) {
+    return { ok: false, error: `${rule.label}: Telefonnummern, E-Mail-Adressen und Messenger sind hier nicht erlaubt.` };
   }
   if (TOO_MANY_MARKS.test(value)) return { ok: false, error: `${rule.label}: ungültige Zeichenfolge.` };
   return { ok: true, value };

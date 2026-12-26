@@ -243,10 +243,11 @@ async function completeGuardianLink(
   if (link.child_id === guardianUserId) throw new VerificationError("own_account");
 
   // Ein Jugendlichen-Konto kann kein Eltern-Konto sein.
-  const { data: roles } = await supabaseAdmin
+  const { data: roles, error: rolesError } = await supabaseAdmin
     .from("user_roles")
     .select("role")
     .eq("user_id", guardianUserId);
+  if (rolesError) throw rolesError;
   if ((roles ?? []).some((r) => r.role === "helper_youth")) throw new VerificationError("guardian_is_youth");
 
   const { data: auth } = await supabaseAdmin.auth.admin.getUserById(guardianUserId);
@@ -528,13 +529,14 @@ export async function getGuardianOverview(
 
 /** Prüft, dass guardianUserId das aktive Eltern-Konto von childId ist. */
 export async function assertIsGuardianOf(guardianUserId: string, childId: string) {
-  const { data } = await supabaseAdmin
+  const { data, error } = await supabaseAdmin
     .from("guardian_links")
     .select("id")
     .eq("child_id", childId)
     .eq("guardian_user_id", guardianUserId)
     .eq("status", "active")
     .maybeSingle();
+  if (error) throw error;
   if (!data) throw new VerificationError("forbidden");
 }
 
@@ -729,6 +731,20 @@ export async function endGuardianLink(guardianUserId: string, childId: string) {
 }
 
 /**
+ * Vor dem Löschen eines Kontos: alle Verknüpfungen beenden, in denen es das Eltern-Konto ist. Sonst blieben zugesagte Aufträge der
+ * Kinder ohne Eltern bestehen, und niemand erführe davon.
+ */
+export async function endAllGuardianLinks(guardianUserId: string): Promise<void> {
+  const { data: links, error } = await supabaseAdmin
+    .from("guardian_links")
+    .select("child_id")
+    .eq("guardian_user_id", guardianUserId)
+    .eq("status", "active");
+  if (error) throw error;
+  for (const link of links ?? []) await endGuardianLink(guardianUserId, link.child_id);
+}
+
+/**
  * Lässt alle offenen und erteilten Auftragsfreigaben eines Kindes erlöschen. Noch nicht begonnene
  * Aufträge gehen zurück auf "wartet auf Helfer" - ohne neue Freigabe kann nichts starten.
  */
@@ -762,18 +778,21 @@ export async function cancelOpenApprovals(childId: string) {
 export async function pauseChildrenAndNotifyGuardians(childIds: string[], reasonText: string): Promise<string[]> {
   const paused: string[] = [];
   for (const childId of childIds) {
-    const { data: link } = await supabaseAdmin
+    const { data: link, error: linkError } = await supabaseAdmin
       .from("guardian_links")
       .select("guardian_user_id")
       .eq("child_id", childId)
       .eq("status", "active")
       .maybeSingle();
+    if (linkError) throw linkError;
     if (!link) continue;
-    await supabaseAdmin
+    const { error: pauseError } = await supabaseAdmin
       .from("guardian_links")
       .update({ paused_at: new Date().toISOString() })
       .eq("child_id", childId)
       .eq("status", "active");
+    // Sonst bekämen die Eltern die Mail „vorsorglich pausiert“, obwohl nichts pausiert ist.
+    if (pauseError) throw pauseError;
     paused.push(childId);
     await cancelOpenApprovals(childId);
 

@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
-import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/lib/auth";
 import { OPERATOR } from "@/lib/operator";
 import { acceptConsent, getMyConsents } from "@/lib/consents.functions";
 import { useI18n } from "@/lib/i18n";
@@ -21,6 +21,7 @@ const KEY = ["my-consents"] as const;
  */
 export function TermsGate({ children }: { children: ReactNode }) {
   const { t } = useI18n();
+  const { signOut } = useAuth();
   const queryClient = useQueryClient();
   const getFn = useServerFn(getMyConsents);
   const acceptFn = useServerFn(acceptConsent);
@@ -80,7 +81,7 @@ export function TermsGate({ children }: { children: ReactNode }) {
           <Button
             variant="ghost"
             onClick={async () => {
-              await supabase.auth.signOut();
+              await signOut();
               window.location.href = "/";
             }}
           >

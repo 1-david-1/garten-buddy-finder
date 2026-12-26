@@ -470,10 +470,11 @@ export const deleteAdminUser = createServerFn({ method: "POST" })
       throw new Error("Du kannst dein eigenes Admin-Konto hier nicht löschen.");
     }
 
-    const { data: targetRoles } = await db
+    const { data: targetRoles, error: rolesError } = await db
       .from("user_roles")
       .select("role")
       .eq("user_id", data.userId);
+    if (rolesError) throw rolesError;
     if ((targetRoles ?? []).some((r) => r.role === "admin")) {
       throw new Error("Andere Admin-Konten können nicht gelöscht werden.");
     }
@@ -510,6 +511,8 @@ export const deleteAdminUser = createServerFn({ method: "POST" })
       _metadata: { reason: data.reason },
     });
 
+    const { endAllGuardianLinks } = await import("@/lib/server/guardian.server");
+    await endAllGuardianLinks(data.userId);
     const { error: delErr } = await supabaseAdmin.auth.admin.deleteUser(data.userId);
     if (delErr) throw delErr;
     const { removeUserFiles } = await import("@/lib/server/user-files.server");

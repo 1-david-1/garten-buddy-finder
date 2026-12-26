@@ -188,7 +188,8 @@ const nullableCents = z
 export const serviceListingInputSchema = z.object({
   title: z.string().trim().max(150).regex(NO_MARKUP, NO_MARKUP_MESSAGE),
   description: z.string().trim().max(5000),
-  serviceType: z.string().trim().max(60),
+  // leer nur im Entwurf, veröffentlicht wird nur mit gültiger Tätigkeit
+  serviceType: z.union([z.literal(""), serviceTypeSchema]),
   listingType: z.enum(["fixed_price", "auction", "negotiable"]),
   priceCents: nullableCents,
   startPriceCents: nullableCents,
@@ -248,13 +249,22 @@ export const listingAmountSchema = z.object({ listingId: uuidSchema, amountCents
 
 export const offerAmountSchema = z.object({ offerId: uuidSchema, amountCents: centsSchema });
 
-export const buyListingSchema = z.object({ listingId: uuidSchema, buyNow: z.boolean().optional(), ...jobAddress });
+/** Preis, den die Kundin beim Klick vor sich sah. So bucht niemand zu einem heimlich geänderten Preis. */
+const expectedPriceCents = z.number().int().min(0).max(MAX_AMOUNT_CENTS).optional();
+
+export const buyListingSchema = z.object({
+  listingId: uuidSchema,
+  buyNow: z.boolean().optional(),
+  expectedPriceCents,
+  ...jobAddress,
+});
 
 export const purchaseWithScheduleSchema = z.object({
   listingId: uuidSchema,
   scheduledAt: isoDateTimeSchema,
   scheduledEnd: isoDateTimeSchema.optional(),
   message: preAcceptanceMessage.optional(),
+  expectedPriceCents,
   ...jobAddress,
 });
 

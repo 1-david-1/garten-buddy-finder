@@ -27,6 +27,26 @@ export function fillText(text: string, vars?: TextVars): string {
 }
 
 export const MESSAGES_EN: Record<string, string> = {
+  "Du kannst dein eigenes Konto nicht sperren.":
+    "You can't suspend your own account.",
+  "Auf diesen Auftrag kannst du zurzeit nicht bieten.":
+    "You can't bid on this job at the moment.",
+  "Dieser Auftrag ist nicht für Jugendliche ausgeschrieben.":
+    "This job isn't open to young people.",
+  "Das Gebot darf höchstens {betrag} sein.":
+    "The bid may be at most {betrag}.",
+  "Dieser Chat ist zurzeit nicht möglich, weil kein Eltern-Konto verknüpft ist.":
+    "This chat isn't possible at the moment because no parent account is linked.",
+  "Zum Schutz von Jugendlichen ist hier nur eine Bewertung mit Sternen möglich, ohne Text.":
+    "To protect young people, only a star rating without text is possible here.",
+  "Dein Konto ist derzeit eingeschränkt. Du kannst keine Bewertungen schreiben oder ändern.":
+    "Your account is currently restricted. You can't write or change reviews.",
+  "Der Preis wurde gerade geändert. Bitte lade die Seite neu und prüfe das Angebot noch einmal.":
+    "The price has just been changed. Please reload the page and check the listing again.",
+  "Der Termin hat schon begonnen und kann nicht mehr einfach abgesagt werden. Bitte klärt es im Chat.":
+    "The appointment has already started and can't simply be cancelled anymore. Please sort it out in the chat.",
+  "{label}: Telefonnummern, E-Mail-Adressen und Messenger sind hier nicht erlaubt.":
+    "{label}: phone numbers, email addresses and messenger names aren't allowed here.",
   // Sicherheits-Durchgang 26.12.2026
   "Der Betrag darf höchstens {betrag} sein.": "The amount may be at most {betrag}.",
   "Bitte keine Kontaktdaten und keine Adresse in den Grund schreiben.":

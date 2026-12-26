@@ -420,13 +420,17 @@ export const decideYouthVerification = createServerFn({ method: "POST" })
     const docs = (request.documents ?? {}) as StoredDocuments;
     const approved = data.decision === "approve";
 
+    const { claimRequest, saveFingerprint } = await import("@/lib/server/id-check.server");
+    const undo = await claimRequest(request.id, approved ? "approved" : "declined", nowIso);
     if (approved) {
       const { error } = await supabaseAdmin
         .from("profiles")
         .update({ verified_at: nowIso, verification_method: "guardian_consent", reverification_required_at: null })
         .eq("id", request.user_id);
-      if (error) throw error;
-      const { saveFingerprint } = await import("@/lib/server/id-check.server");
+      if (error) {
+        await undo();
+        throw error;
+      }
       await saveFingerprint(request.user_id, fingerprint);
     }
 
@@ -457,8 +461,6 @@ export const decideYouthVerification = createServerFn({ method: "POST" })
     await supabaseAdmin
       .from("verification_requests")
       .update({
-        status: approved ? "approved" : "declined",
-        decided_at: nowIso,
         note: approved ? null : data.reason,
         documents: remaining,
       })

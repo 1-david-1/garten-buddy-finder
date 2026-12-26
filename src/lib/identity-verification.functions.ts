@@ -202,9 +202,9 @@ export const decideIdentityVerification = createServerFn({ method: "POST" })
     if (data.decision === "reject" && !data.reason) throw new Error("reason_required");
 
     const nowIso = new Date().toISOString();
+    const { assertUniqueIdentity, claimRequest, saveFingerprint } = await import("@/lib/server/id-check.server");
     if (data.decision === "approve") {
       if (!data.facts) throw new Error("facts_missing");
-      const { assertUniqueIdentity, saveFingerprint } = await import("@/lib/server/id-check.server");
       const [{ data: profile }, { data: priv }] = await Promise.all([
         supabaseAdmin.from("profiles").select("display_name").eq("id", request.user_id).maybeSingle(),
         supabaseAdmin.from("profile_private").select("birthdate").eq("id", request.user_id).maybeSingle(),
@@ -216,25 +216,25 @@ export const decideIdentityVerification = createServerFn({ method: "POST" })
         berlinDateKey(new Date()),
       );
       if (problem) throw new Error(`id_mismatch: ${problem}`);
-      await saveFingerprint(
-        request.user_id,
-        await assertUniqueIdentity(request.user_id, data.facts, data.allowDuplicate === true),
-      );
+      const fingerprint = await assertUniqueIdentity(request.user_id, data.facts, data.allowDuplicate === true);
+      const undo = await claimRequest(request.id, "approved", nowIso);
       // Prüfergebnis, Prüfdatum und Prüfverfahren - mehr bleibt nicht gespeichert.
       const { error } = await supabaseAdmin
         .from("profiles")
         .update({ verified_at: nowIso, verification_method: "admin_review", reverification_required_at: null })
         .eq("id", request.user_id);
-      if (error) throw error;
+      if (error) {
+        await undo();
+        throw error;
+      }
+      await saveFingerprint(request.user_id, fingerprint);
+    } else {
+      await claimRequest(request.id, "declined", nowIso);
     }
 
     const { error: updateError } = await supabaseAdmin
       .from("verification_requests")
-      .update({
-        status: data.decision === "approve" ? "approved" : "declined",
-        decided_at: nowIso,
-        note: data.decision === "reject" ? data.reason : null,
-      })
+      .update({ note: data.decision === "reject" ? data.reason : null })
       .eq("id", request.id);
     if (updateError) throw updateError;
 

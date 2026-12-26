@@ -389,7 +389,9 @@ export async function guardianRecipients(
  * - Sonst: Mail an die Eltern (falls noch nicht geschehen) und JobApprovalRequired werfen.
  */
 export async function ensureJobApproval(userId: string, gigId: string): Promise<void> {
-  const { data: roles } = await supabaseAdmin.from("user_roles").select("role").eq("user_id", userId);
+  const { data: roles, error: rolesError } = await supabaseAdmin.from("user_roles").select("role").eq("user_id", userId);
+  // Bei einem Datenbankfehler nicht raten: „kein Jugendlicher“ würde die Freigabe der Eltern überspringen.
+  if (rolesError) throw rolesError;
   if (!(roles ?? []).some((r) => r.role === "helper_youth")) return;
 
   const [{ data: profile }, { data: priv }, { data: gig }, { data: link }] = await Promise.all([
@@ -427,9 +429,9 @@ export async function ensureJobApproval(userId: string, gigId: string): Promise<
   const details = await loadJobDetails(gigId);
   if (!details) throw new JobApprovalRequired("Auftrag nicht gefunden.");
 
-  const { data: existing } = await supabaseAdmin
+  const { data: existing, error: existingError } = await supabaseAdmin
     .from("verification_requests")
-    .select("status, expires_at")
+    .select("id, status, expires_at, documents")
     .eq("kind", "job_approval")
     .eq("gig_id", gigId)
     .eq("user_id", userId)
@@ -438,7 +440,19 @@ export async function ensureJobApproval(userId: string, gigId: string): Promise<
     .limit(1)
     .maybeSingle();
 
-  if (existing?.status === "approved") return;
+  if (existingError) throw existingError;
+
+  if (existing?.status === "approved") {
+    // Gilt nur für den Stand, dem zugestimmt wurde. Der Kunde kann den Termin genau in dem Moment geändert haben, in dem die Freigabe
+    // automatisch erteilt wurde.
+    const seen = (existing.documents as { snapshot?: JobSnapshot } | null)?.snapshot;
+    if (!seen || !requiresNewApproval(seen, toSnapshot(details))) return;
+    const { error: cancelError } = await supabaseAdmin
+      .from("verification_requests")
+      .update({ status: "cancelled", decided_at: new Date().toISOString() })
+      .eq("id", existing.id);
+    if (cancelError) throw cancelError;
+  }
   if (existing?.status === "pending" && existing.expires_at && new Date(existing.expires_at) > new Date()) {
     throw new JobApprovalRequired(
       "Deine Eltern wurden schon gefragt. Sobald sie diesen Auftrag in ihrem Eltern-Konto freigeben, kannst du ihn annehmen.",

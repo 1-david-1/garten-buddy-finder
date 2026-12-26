@@ -1149,6 +1149,7 @@ export const appEn: Record<string, string> = {
     "The link has been ended. New jobs are blocked for your child.",
   "app.parents.theListingHasChangedSince":
     "The listing has changed since the request. Your child has to submit it for approval again so that you see the current details.",
+  "app.parents.bidNotAllowed": "This bid is not possible right now. The GreenMatch team can help if you have questions.",
   "app.parents.theListingOrJobIs": "The listing or job is no longer available.",
   "app.parents.theRequestHasExpiredYour":
     "The request has expired. Your child can request the job again in the app.",

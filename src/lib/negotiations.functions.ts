@@ -487,7 +487,8 @@ export const rebid = createServerFn({ method: "POST" })
     if (n.status !== "countered") throw new Error(CHANGED_MSG);
     if (!["open", "negotiating"].includes(gig.status)) throw new Error("Dieser Auftrag ist nicht mehr offen.");
 
-    const { data: roles } = await supabaseAdmin.from("user_roles").select("role").eq("user_id", context.userId);
+    const { data: roles, error: rolesError } = await supabaseAdmin.from("user_roles").select("role").eq("user_id", context.userId);
+    if (rolesError) throw rolesError;
     if ((roles ?? []).some((r) => r.role === "helper_youth")) {
       const { requestBidApproval, tryAutoApproveBid, OfferApprovalRequired } = await import("@/lib/server/youth-offers.server");
       try {

@@ -139,7 +139,7 @@ function ServiceListingDetailPage() {
   const addressOk = isJobAddressComplete(jobAddress);
 
   const purchaseMutation = useMutation({
-    mutationFn: async () => purchaseFn({ data: { listingId: id, buyNow: true, ...requireAddress() } }),
+    mutationFn: async () => purchaseFn({ data: { listingId: id, buyNow: true, expectedPriceCents: listing?.buyNowPriceCents ?? undefined, ...requireAddress() } }),
     onSuccess: (gig) => {
       toast.success(t("app.listingDetail.bookedNowSuggestAnAppointment"));
       if (gig.guardian) toast.info(tm(gig.guardian.message));
@@ -159,6 +159,7 @@ function ServiceListingDetailPage() {
           scheduledAt: start.toISOString(),
           scheduledEnd: end?.toISOString(),
           message: bookingMessage,
+          expectedPriceCents: listing?.priceCents ?? undefined,
           ...requireAddress(),
         },
       });

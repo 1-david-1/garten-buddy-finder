@@ -71,6 +71,7 @@ function decisionError(e: unknown, t: (key: string) => string): string {
   if (m.includes("offer_changed"))
     return t("app.parents.theListingHasChangedSince");
   if (m.includes("offer_gone")) return t("app.parents.theListingOrJobIs");
+  if (m.includes("bid_not_allowed")) return t("app.parents.bidNotAllowed");
   if (m.includes("account_paused")) return t("app.parents.theAccountIsPausedPlease");
   if (m.includes("forbidden")) return t("app.parents.youDontHavePermissionTo");
   return t("app.parents.thatDidntWorkPleaseTry");
