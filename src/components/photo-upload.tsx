@@ -10,6 +10,7 @@ import {
   UPLOAD_MIME,
   prepareImageForUpload,
 } from "@/lib/image-upload";
+import { useI18n } from "@/lib/i18n";
 
 const MAX_PHOTOS = 5;
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB, muss zum Bucket-Limit in der Migration passen
@@ -35,6 +36,7 @@ export function PhotoUpload({
   onChange: (photos: string[]) => void;
   disabled?: boolean;
 }) {
+  const { t, tm } = useI18n();
   const [isUploading, setIsUploading] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -42,7 +44,7 @@ export function PhotoUpload({
     if (!files || files.length === 0) return;
     const remaining = MAX_PHOTOS - photos.length;
     if (remaining <= 0) {
-      toast.error(`Maximal ${MAX_PHOTOS} Fotos pro Angebot.`);
+      toast.error(t("app.photoUpload.atMostPhotosPerListing", { MAXPHOTOS: MAX_PHOTOS }));
       return;
     }
 
@@ -62,7 +64,7 @@ export function PhotoUpload({
         } catch (e) {
           toast.error(
             `${original.name}: ${
-              e instanceof ImageValidationError ? e.message : "Das Bild konnte nicht verarbeitet werden."
+              e instanceof ImageValidationError ? tm(e.message) : t("app.common.theImageCouldntBeProcessed")
             }`,
           );
           continue;
@@ -79,7 +81,7 @@ export function PhotoUpload({
           });
         if (error) {
           toast.error(
-            `${original.name}: Upload fehlgeschlagen (${error.message}).`,
+            t("app.photoUpload.uploadFailed", { name: original.name, message: tm(error.message) }),
           );
           continue;
         }
@@ -123,19 +125,19 @@ export function PhotoUpload({
         {photos.map((url) => (
           <div
             key={url}
-            className="group relative aspect-square overflow-hidden rounded-xl border border-glass-border"
+            className="group relative aspect-square overflow-hidden rounded-xl border border-border"
           >
             <img
               src={url}
-              alt="Angebotsfoto"
+              alt={t("app.photoUpload.listingPhoto")}
               className="h-full w-full object-cover"
             />
             <button
               type="button"
               onClick={() => handleRemove(url)}
               disabled={disabled}
-              className="absolute right-1.5 top-1.5 flex size-6 items-center justify-center rounded-full bg-background/80 text-foreground opacity-0 backdrop-blur transition group-hover:opacity-100 disabled:opacity-0"
-              aria-label="Foto entfernen"
+              className="absolute right-1.5 top-1.5 flex size-6 items-center justify-center rounded-full bg-background text-foreground opacity-0  transition group-hover:opacity-100 disabled:opacity-0"
+              aria-label={t("app.photoUpload.removePhoto")}
             >
               <X className="size-3.5" />
             </button>
@@ -147,14 +149,14 @@ export function PhotoUpload({
             type="button"
             onClick={() => inputRef.current?.click()}
             disabled={disabled || isUploading}
-            className="flex aspect-square flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-glass-border bg-glass/30 text-muted-foreground transition hover:border-primary/40 hover:text-primary disabled:opacity-50"
+            className="flex aspect-square flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-border bg-muted/50 text-muted-foreground transition hover:border-primary/40 hover:text-primary disabled:opacity-50"
           >
             {isUploading ? (
               <Loader2 className="size-5 animate-spin" />
             ) : (
               <ImagePlus className="size-5" />
             )}
-            <span className="text-xs">Foto hinzufügen</span>
+            <span className="text-xs">{t("app.photoUpload.addPhoto")}</span>
           </button>
         )}
       </div>
@@ -169,7 +171,7 @@ export function PhotoUpload({
       />
 
       <p className="text-xs text-muted-foreground">
-        Bis zu {MAX_PHOTOS} Fotos, je max. 5 MB. Nur Bilder (JPEG, PNG, WebP), keine PDFs oder anderen Dateien.
+        {t("app.photoUpload.upToPhotosMax5", { MAXPHOTOS: MAX_PHOTOS })}
       </p>
     </div>
   );

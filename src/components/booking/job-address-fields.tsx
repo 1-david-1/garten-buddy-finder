@@ -3,6 +3,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { addressExample, checkFreiburgAddress } from "@/lib/address-rules";
 import { ADDRESS_AFTER_ACCEPTANCE_NOTE, GIG_DISTRICTS, type GigDistrict } from "@/lib/gig-location";
+import { useI18n } from "@/lib/i18n";
 
 export interface JobAddress {
   address: string;
@@ -19,6 +20,7 @@ export function isJobAddressComplete(v: JobAddress): v is JobAddress & { distric
 
 /** Wo soll gearbeitet werden? Für Buchung, Preisvorschlag, Auktionsgebot und Sofortpreis. */
 export function JobAddressFields({ value, onChange }: { value: JobAddress; onChange: (v: JobAddress) => void }) {
+  const { t, tm } = useI18n();
   const id = useId();
   const issues = value.address.trim()
     ? checkFreiburgAddress(value.address, value.postalCode || null).issues.filter(
@@ -27,9 +29,9 @@ export function JobAddressFields({ value, onChange }: { value: JobAddress; onCha
     : [];
   return (
     <fieldset className="space-y-3">
-      <legend className="text-sm font-medium">Wo soll gearbeitet werden?</legend>
+      <legend className="text-sm font-medium">{t("app.jobAddressFields.whereIsTheWork")}</legend>
       <div>
-        <Label htmlFor={`${id}-street`}>Straße und Hausnummer *</Label>
+        <Label htmlFor={`${id}-street`}>{t("app.common.streetAndHouseNumber")}</Label>
         <Input
           id={`${id}-street`}
           value={value.address}
@@ -43,7 +45,7 @@ export function JobAddressFields({ value, onChange }: { value: JobAddress; onCha
       </div>
       <div className="grid grid-cols-[7rem_1fr] gap-3">
         <div>
-          <Label htmlFor={`${id}-plz`}>PLZ *</Label>
+          <Label htmlFor={`${id}-plz`}>{t("app.jobAddressFields.postalCode")}</Label>
           <Input
             id={`${id}-plz`}
             value={value.postalCode}
@@ -55,14 +57,14 @@ export function JobAddressFields({ value, onChange }: { value: JobAddress; onCha
           />
         </div>
         <div>
-          <Label htmlFor={`${id}-district`}>Stadtteil *</Label>
+          <Label htmlFor={`${id}-district`}>{t("app.jobAddressFields.district")}</Label>
           <select
             id={`${id}-district`}
             value={value.district}
             onChange={(e) => onChange({ ...value, district: e.target.value as GigDistrict | "" })}
-            className="mt-1 flex h-9 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+            className="mt-1 flex h-11 w-full rounded-md border border-input bg-card px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
           >
-            <option value="">Bitte wählen</option>
+            <option value="">{t("app.jobAddressFields.pleaseChoose")}</option>
             {GIG_DISTRICTS.map((d) => (
               <option key={d} value={d}>
                 {d}
@@ -75,11 +77,11 @@ export function JobAddressFields({ value, onChange }: { value: JobAddress; onCha
         {issues.length > 0 ? (
           issues.map((i) => (
             <p key={i.code} className="text-destructive">
-              {i.message}
+              {tm(i.message)}
             </p>
           ))
         ) : (
-          <p className="text-muted-foreground">{ADDRESS_AFTER_ACCEPTANCE_NOTE}</p>
+          <p className="text-muted-foreground">{tm(ADDRESS_AFTER_ACCEPTANCE_NOTE)}</p>
         )}
       </div>
     </fieldset>

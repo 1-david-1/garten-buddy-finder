@@ -19,9 +19,11 @@ import {
 import { cancelGig, proposeGigDate } from "@/lib/gigs.functions";
 import { plainTitle, whenInWords } from "@/lib/simple-view";
 import { cn, formatEuros } from "@/lib/utils";
+import { useI18n } from "@/lib/i18n";
 
 /** Eine ausgeschriebene Arbeit, für die noch niemand ausgewählt ist: ansehen, Termin ändern, zurückziehen. */
 export function OpenJobCard({ gig, offers }: { gig: MyGig; offers: number }) {
+  const { t, tm, intl } = useI18n();
   const notify = useNotice();
   const refresh = useRefresh();
   const cancelFn = useServerFn(cancelGig);
@@ -33,12 +35,12 @@ export function OpenJobCard({ gig, offers }: { gig: MyGig; offers: number }) {
   const [time, setTime] = useState("10:00");
 
   const onError = (e: unknown) =>
-    notify({ tone: "bad", text: problemText(e) });
+    notify({ tone: "bad", text: problemText(e, t, tm) });
   const cancel = useMutation({
     mutationFn: (why: string) =>
       cancelFn({ data: { gigId: gig.id, reason: why } }),
     onSuccess: () =>
-      notify({ tone: "good", text: "Die Arbeit ist zurückgezogen." }),
+      notify({ tone: "good", text: t("app.openJobCard.theWorkHasBeenWithdrawn") }),
     onError,
     onSettled: () => {
       setAsking(false);
@@ -50,7 +52,7 @@ export function OpenJobCard({ gig, offers }: { gig: MyGig; offers: number }) {
       proposeFn({ data: { gigId: gig.id, scheduledAt } }),
     onSuccess: () => {
       setChanging(false);
-      notify({ tone: "good", text: "Der neue Termin ist gespeichert." });
+      notify({ tone: "good", text: t("app.openJobCard.theNewAppointmentHasBeen") });
     },
     onError,
     onSettled: refresh,
@@ -62,20 +64,20 @@ export function OpenJobCard({ gig, offers }: { gig: MyGig; offers: number }) {
         <CalendarSheet iso={gig.scheduled_at} />
         <div className="min-w-[min(100%,18rem)] flex-1 space-y-3">
           <h3 className="font-brand text-3xl leading-tight">
-            {plainTitle(gig.title)}
+            {tm(plainTitle(gig.title))}
           </h3>
           <p className="text-xl">
-            Preis: <strong>{formatEuros(gig.budget_cents)}</strong>.{" "}
+            {t("app.common.price")}{" "}<strong>{formatEuros(gig.budget_cents, intl)}</strong>.{" "}
             {gig.scheduled_at
-              ? `Gewünscht ${whenInWords(gig.scheduled_at)}.`
-              : "Noch ohne Termin."}
+              ? t("app.openJobCard.requestedFor", { scheduledat: whenInWords(gig.scheduled_at, undefined, intl) })
+              : t("app.openJobCard.noAppointmentYet")}
           </p>
           <p className="text-xl">
             {offers === 0
-              ? "Es hat sich noch niemand gemeldet. Du musst nichts tun."
+              ? t("app.openJobCard.nobodyHasRepliedYetYou")
               : offers === 1
-                ? "Ein Angebot ist da. Du findest es oben."
-                : `${offers} Angebote sind da. Du findest sie oben.`}
+                ? t("app.openJobCard.thereIsOneOfferYoull")
+                : t("app.openJobCard.thereAreOffersYoullFind", { offers })}
           </p>
         </div>
       </div>
@@ -87,14 +89,14 @@ export function OpenJobCard({ gig, offers }: { gig: MyGig; offers: number }) {
             e.preventDefault();
             const when = new Date(`${date}T${time}`);
             if (!date || Number.isNaN(when.getTime())) {
-              notify({ tone: "bad", text: "Bitte wähle zuerst einen Tag." });
+              notify({ tone: "bad", text: t("app.openJobCard.pleaseChooseADayFirst") });
               return;
             }
             propose.mutate(when.toISOString());
           }}
         >
           <label className="block text-xl">
-            Tag
+            {t("app.common.day")}
             <input
               type="date"
               value={date}
@@ -103,7 +105,7 @@ export function OpenJobCard({ gig, offers }: { gig: MyGig; offers: number }) {
             />
           </label>
           <label className="block text-xl">
-            Uhrzeit
+            {t("app.common.time")}
             <input
               type="time"
               value={time}
@@ -112,7 +114,7 @@ export function OpenJobCard({ gig, offers }: { gig: MyGig; offers: number }) {
             />
           </label>
           <BigButton type="submit" disabled={propose.isPending}>
-            Termin speichern
+            {t("app.openJobCard.saveAppointment")}
           </BigButton>
         </form>
       )}
@@ -120,29 +122,29 @@ export function OpenJobCard({ gig, offers }: { gig: MyGig; offers: number }) {
       <div className="flex flex-col gap-4 sm:flex-row sm:flex-wrap">
         <BigButton look="plain" onClick={() => setChanging(!changing)}>
           <CalendarClock aria-hidden className="size-6" />
-          {changing ? "Termin doch behalten" : "Termin ändern"}
+          {changing ? t("app.common.keepAppointmentAfterAll") : t("app.openJobCard.changeAppointment")}
         </BigButton>
         <BigButton look="danger" onClick={() => setAsking(true)}>
           <X aria-hidden className="size-6" />
-          Zurückziehen
+          {t("app.common.withdraw")}
         </BigButton>
       </div>
 
       <AskFirst
         open={asking}
-        title="Arbeit wirklich zurückziehen?"
-        text="Wer schon ein Angebot gemacht hat, bekommt Bescheid. Was ist der Grund?"
-        yes="Ja, zurückziehen"
+        title={t("app.openJobCard.reallyWithdrawTheWork")}
+        text={t("app.openJobCard.anyoneWhoHasAlreadyMade")}
+        yes={t("app.common.yesWithdraw")}
         danger
         pending={cancel.isPending}
         onYes={() =>
           reason
             ? cancel.mutate(reason)
-            : notify({ tone: "bad", text: "Bitte wähle zuerst einen Grund." })
+            : notify({ tone: "bad", text: t("app.openJobCard.pleaseChooseAReasonFirst") })
         }
         onClose={() => setAsking(false)}
       >
-        <div role="radiogroup" aria-label="Grund" className="grid gap-2">
+        <div role="radiogroup" aria-label={t("app.common.reason")} className="grid gap-2">
           {CANCEL_REASONS.map((r) => (
             <label
               key={r}
@@ -155,7 +157,7 @@ export function OpenJobCard({ gig, offers }: { gig: MyGig; offers: number }) {
                 onChange={() => setReason(r)}
                 className="size-6 shrink-0 accent-primary"
               />
-              {r}
+              {tm(r)}
             </label>
           ))}
         </div>

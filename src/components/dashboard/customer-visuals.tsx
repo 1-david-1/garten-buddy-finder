@@ -14,6 +14,7 @@ import { useReducedMotion } from "framer-motion";
 import { Check, Leaf, Star } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, Tooltip, XAxis, YAxis } from "recharts";
 import { ChartContainer, type ChartConfig } from "@/components/ui/chart";
+import { ServiceIcon } from "@/components/service-icon";
 import { cn } from "@/lib/utils";
 import { BERLIN_TIME_ZONE, berlinParts } from "@/lib/berlin-time";
 import { euros, serviceParts } from "@/lib/dashboard-format";
@@ -25,6 +26,7 @@ import {
   type GigJourney,
   type ServiceShare,
 } from "@/lib/customer-dashboard-data";
+import { useI18n } from "@/lib/i18n";
 
 /* ------------------------------------------------------------------ *
  * Gemeinsames
@@ -59,7 +61,7 @@ export function LegendItem({
   compact?: boolean;
 }) {
   return (
-    <li className={cn("flex items-center", compact ? "gap-1.5 text-[11px]" : "gap-2 text-sm")}>
+    <li className={cn("flex items-center", compact ? "gap-1.5 text-xs" : "gap-2 text-sm")}>
       <span
         aria-hidden
         className={cn("shrink-0 rounded-[3px]", compact ? "size-2" : "size-2.5", hatched && "hatch-planned")}
@@ -128,7 +130,7 @@ export function ProgressRing({
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
         <span className="font-brand text-3xl leading-none tabular-nums">{center}</span>
-        {caption && <span className="mt-1 text-[11px] text-muted-foreground">{caption}</span>}
+        {caption && <span className="mt-1 text-xs text-muted-foreground">{caption}</span>}
       </div>
     </div>
   );
@@ -139,11 +141,12 @@ export function ProgressRing({
  * ------------------------------------------------------------------ */
 
 export function BudgetBars({ months }: { months: BudgetMonth[] }) {
+  const { t, tm, intl } = useI18n();
   const drawn = useDrawIn();
   const max = Math.max(1, ...months.map((m) => m.paidCents + m.plannedCents));
   const summary = months
     .filter((m) => m.paidCents + m.plannedCents > 0)
-    .map((m) => `${m.title}: ${euros(m.paidCents)} bezahlt, ${euros(m.plannedCents)} geplant`)
+    .map((m) => t("app.customerVisuals.paidPlanned", { title: tm(m.title), paidCents: euros(m.paidCents, intl), plannedCents: euros(m.plannedCents, intl) }))
     .join("; ");
 
   return (
@@ -178,15 +181,15 @@ export function BudgetBars({ months }: { months: BudgetMonth[] }) {
           <span
             key={m.key}
             className={cn(
-              "min-w-0 flex-1 text-center text-[10px]",
+              "min-w-0 flex-1 text-center text-xs",
               m.current ? "font-semibold text-foreground" : "text-muted-foreground",
             )}
           >
-            {m.label}
+            {tm(m.label)}
           </span>
         ))}
       </div>
-      <p className="sr-only">{summary || "In diesem Zeitraum ist noch kein Budget im Spiel."}</p>
+      <p className="sr-only">{summary || t("app.common.thereIsNoBudgetIn")}</p>
     </div>
   );
 }
@@ -195,34 +198,35 @@ export function BudgetBars({ months }: { months: BudgetMonth[] }) {
  * Mini-Kalender: zwei Wochen, Termine als Punkte
  * ------------------------------------------------------------------ */
 
-const WEEKDAYS = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"] as const;
-const WEEKDAYS_LONG = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"] as const;
+const WEEKDAYS = ["app.common.mon", "app.common.tue", "app.common.wed", "app.common.thu", "app.common.fri", "app.common.sat", "app.common.sun"] as const;
+const WEEKDAYS_LONG = ["app.common.monday", "app.common.tuesday", "app.common.wednesday", "app.common.thursday", "app.common.friday", "app.common.saturday", "app.common.sunday"] as const;
 const MONTHS_LONG = [
-  "Januar", "Februar", "März", "April", "Mai", "Juni",
-  "Juli", "August", "September", "Oktober", "November", "Dezember",
+  "app.common.january", "app.common.february", "app.common.march", "app.common.april", "app.common.may", "app.common.june",
+  "app.common.july", "app.common.august", "app.common.september", "app.common.october", "app.common.november", "app.common.december",
 ] as const;
 
-function dayLabel(d: CalendarDay): string {
+function dayLabel(d: CalendarDay, t: ReturnType<typeof useI18n>["t"]): string {
   const parts: string[] = [];
-  if (d.today) parts.push("heute");
-  if (d.confirmed > 0) parts.push(d.confirmed === 1 ? "1 bestätigter Termin" : `${d.confirmed} bestätigte Termine`);
-  if (d.requested > 0) parts.push(d.requested === 1 ? "1 Anfrage offen" : `${d.requested} Anfragen offen`);
-  return `${WEEKDAYS_LONG[d.isoWeekday - 1]}, ${d.day}. ${MONTHS_LONG[d.month - 1]}${parts.length ? `: ${parts.join(", ")}` : ""}`;
+  if (d.today) parts.push(t("app.common.today2"));
+  if (d.confirmed > 0) parts.push(d.confirmed === 1 ? t("app.common.1ConfirmedAppointment") : t("app.common.confirmedAppointments", { confirmed: d.confirmed }));
+  if (d.requested > 0) parts.push(d.requested === 1 ? t("app.common.1OpenRequest") : t("app.common.openRequests", { requested: d.requested }));
+  return `${t("app.common.monthDay", { weekday: t(WEEKDAYS_LONG[d.isoWeekday - 1]), day: d.day, month: t(MONTHS_LONG[d.month - 1]) })}${parts.length ? `: ${parts.join(", ")}` : ""}`;
 }
 
 export function MiniCalendar({ days }: { days: CalendarDay[] }) {
+  const { t } = useI18n();
   return (
     <div>
-      <div className="mb-1 grid grid-cols-7 gap-1 text-center text-[10px] text-muted-foreground" aria-hidden>
+      <div className="mb-1 grid grid-cols-7 gap-1 text-center text-xs text-muted-foreground" aria-hidden>
         {WEEKDAYS.map((w) => (
-          <span key={w}>{w}</span>
+          <span key={w}>{t(w)}</span>
         ))}
       </div>
-      <ol className="grid grid-cols-7 gap-1" aria-label="Termine der laufenden und der nächsten Woche">
+      <ol className="grid grid-cols-7 gap-1" aria-label={t("app.common.appointmentsThisWeekAndNext")}>
         {days.map((d) => (
           <li
             key={d.key}
-            aria-label={dayLabel(d)}
+            aria-label={dayLabel(d, t)}
             aria-current={d.today ? "date" : undefined}
             className={cn(
               "flex h-9 flex-col items-center justify-center gap-0.5 rounded-lg text-xs tabular-nums",
@@ -239,12 +243,12 @@ export function MiniCalendar({ days }: { days: CalendarDay[] }) {
           </li>
         ))}
       </ol>
-      <ul className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted-foreground" aria-hidden>
+      <ul className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground" aria-hidden>
         <li className="flex items-center gap-1.5">
-          <span className="size-1.5 rounded-full bg-primary" /> bestätigt
+          <span className="size-1.5 rounded-full bg-primary" />{" "}{t("app.common.confirmed2")}
         </li>
         <li className="flex items-center gap-1.5">
-          <span className="size-1.5 rounded-full border border-primary" /> angefragt
+          <span className="size-1.5 rounded-full border border-primary" />{" "}{t("app.common.requested")}
         </li>
       </ul>
     </div>
@@ -255,37 +259,41 @@ export function MiniCalendar({ days }: { days: CalendarDay[] }) {
  * Terminkachel (wie ein Abreißkalender)
  * ------------------------------------------------------------------ */
 
-const monthShortFmt = new Intl.DateTimeFormat("de-DE", { timeZone: BERLIN_TIME_ZONE, month: "short" });
-const weekdayShortFmt = new Intl.DateTimeFormat("de-DE", { timeZone: BERLIN_TIME_ZONE, weekday: "short" });
 const stripDot = (s: string) => s.replace(/\.$/, "");
+const monthShort = (date: Date, intl: string) =>
+  stripDot(date.toLocaleDateString(intl, { timeZone: BERLIN_TIME_ZONE, month: "short" }));
+const weekdayShort = (date: Date, intl: string) =>
+  stripDot(date.toLocaleDateString(intl, { timeZone: BERLIN_TIME_ZONE, weekday: "short" }));
 
 export function DateTile({ iso }: { iso: string }) {
+  const { intl } = useI18n();
   const date = new Date(iso);
   const day = berlinParts(date).day;
   return (
     <div
-      className="w-[4.5rem] shrink-0 overflow-hidden rounded-xl border border-glass-border bg-card text-center"
+      className="w-[4.5rem] shrink-0 overflow-hidden rounded-xl border border-border bg-card text-center"
       aria-hidden
     >
-      <div className="bg-primary py-0.5 text-[10px] font-semibold uppercase tracking-wider text-primary-foreground">
-        {stripDot(monthShortFmt.format(date))}
+      <div className="bg-primary py-0.5 text-xs font-semibold text-primary-foreground">
+        {monthShort(date, intl)}
       </div>
       <div className="pt-1.5 font-brand text-3xl leading-none tabular-nums">{day}</div>
-      <div className="pb-1.5 pt-1 text-[11px] text-muted-foreground">{stripDot(weekdayShortFmt.format(date))}</div>
+      <div className="pb-1.5 pt-1 text-xs text-muted-foreground">{weekdayShort(date, intl)}</div>
     </div>
   );
 }
 
 /** Kleine Datumsmarke für Listen (Tag und Wochentag). */
 export function DateChip({ iso }: { iso: string }) {
+  const { intl } = useI18n();
   const date = new Date(iso);
   return (
     <div
-      className="flex size-10 shrink-0 flex-col items-center justify-center rounded-lg border border-glass-border bg-card leading-none"
+      className="flex size-10 shrink-0 flex-col items-center justify-center rounded-lg border border-border bg-card leading-none"
       aria-hidden
     >
       <span className="text-sm font-semibold tabular-nums">{berlinParts(date).day}</span>
-      <span className="mt-0.5 text-[10px] text-muted-foreground">{stripDot(weekdayShortFmt.format(date))}</span>
+      <span className="mt-0.5 text-xs text-muted-foreground">{weekdayShort(date, intl)}</span>
     </div>
   );
 }
@@ -323,13 +331,14 @@ export function JourneyTrack({
   compact?: boolean;
   className?: string;
 }) {
+  const { t, tm } = useI18n();
   const last = JOURNEY_STEPS.length - 1;
   return (
-    <ol className={cn("grid grid-cols-5", className)} aria-label="Fortschritt des Auftrags">
+    <ol className={cn("grid grid-cols-5", className)} aria-label={t("app.common.jobProgress")}>
       {JOURNEY_STEPS.map((step, i) => {
         const done = i < journey.reached || (journey.finished && i === journey.reached);
         const current = i === journey.reached && !journey.finished;
-        const status = done ? "erreicht" : current ? "aktuell" : "noch offen";
+        const status = done ? t("app.common.reached") : current ? t("app.common.current") : t("app.common.stillOpen");
         return (
           <li key={step.key} aria-current={current ? "step" : undefined} className="relative flex flex-col items-center">
             {i > 0 && (
@@ -352,31 +361,31 @@ export function JourneyTrack({
             )}
             <span className="relative z-10 flex size-[18px] items-center justify-center" aria-hidden>
               {current && needsAction && (
-                <span className="absolute inline-flex size-full rounded-full bg-amber-400/50 motion-safe:animate-ping" />
+                <span className="absolute inline-flex size-full rounded-full bg-sun motion-safe:animate-ping" />
               )}
               <span
                 className={cn(
                   "relative flex size-full items-center justify-center rounded-full border-2",
                   done && "border-primary bg-primary text-primary-foreground",
                   current && !needsAction && "border-primary bg-background",
-                  current && needsAction && "border-amber-400 bg-background",
+                  current && needsAction && "border-warning-line bg-background",
                   !done && !current && "border-muted-foreground/35 bg-background",
                 )}
               >
                 {done && <Check className="size-2.5" strokeWidth={4} />}
                 {current && (
-                  <span className={cn("size-1.5 rounded-full", needsAction ? "bg-amber-400" : "bg-primary")} />
+                  <span className={cn("size-1.5 rounded-full", needsAction ? "bg-warning-line" : "bg-primary")} />
                 )}
               </span>
             </span>
             <span
               className={cn(
-                "mt-1.5 text-center text-[10px] leading-tight",
+                "mt-1.5 text-center text-xs leading-tight",
                 current ? "font-medium text-foreground" : "text-muted-foreground",
                 compact && !current && "sr-only",
               )}
             >
-              {step.label}
+              {tm(step.label)}
               <span className="sr-only"> ({status})</span>
             </span>
           </li>
@@ -416,8 +425,8 @@ function barPath(x: number, y: number, w: number, h: number, radius: number): st
 }
 
 const chartConfig = {
-  paid: { label: "Bezahlt", color: "var(--primary)" },
-  planned: { label: "Geplant", color: "var(--primary)" },
+  paid: { color: "var(--primary)" },
+  planned: { color: "var(--primary)" },
 } satisfies ChartConfig;
 
 function MonthTick({
@@ -450,37 +459,39 @@ function MonthTick({
 }
 
 function BudgetTooltip({ active, payload }: { active?: boolean; payload?: Array<{ payload?: ChartRow }> }) {
+  const { t, intl } = useI18n();
   const row = payload?.[0]?.payload;
   if (!active || !row) return null;
   return (
-    <div className="rounded-xl border border-glass-border bg-popover px-3 py-2 text-xs shadow-lg">
+    <div className="rounded-xl border border-border bg-popover px-3 py-2 text-xs shadow-lg">
       <p className="mb-1 font-medium">{row.title}</p>
       <p className="flex items-center justify-between gap-4 text-muted-foreground">
-        <span>Bezahlt</span>
-        <span className="font-medium tabular-nums text-foreground">{euros(row.paid)}</span>
+        <span>{t("app.common.paid")}</span>
+        <span className="font-medium tabular-nums text-foreground">{euros(row.paid, intl)}</span>
       </p>
       <p className="flex items-center justify-between gap-4 text-muted-foreground">
-        <span>Geplant</span>
-        <span className="font-medium tabular-nums text-foreground">{euros(row.planned)}</span>
+        <span>{t("app.common.planned")}</span>
+        <span className="font-medium tabular-nums text-foreground">{euros(row.planned, intl)}</span>
       </p>
     </div>
   );
 }
 
 export function BudgetChart({ months }: { months: BudgetMonth[] }) {
+  const { t, tm, intl } = useI18n();
   const reduced = useReducedMotion();
   const hatchId = `hatch-${useId().replace(/:/g, "")}`;
   const rows: ChartRow[] = months.map((m) => ({
     key: m.key,
-    label: m.label,
-    title: m.title,
+    label: tm(m.label),
+    title: tm(m.title),
     paid: m.paidCents / 100,
     planned: m.plannedCents / 100,
     current: m.current,
   }));
   const summary = months
     .filter((m) => m.paidCents + m.plannedCents > 0)
-    .map((m) => `${m.title}: ${euros(m.paidCents)} bezahlt, ${euros(m.plannedCents)} geplant`)
+    .map((m) => t("app.customerVisuals.paidPlanned", { title: tm(m.title), paidCents: euros(m.paidCents, intl), plannedCents: euros(m.plannedCents, intl) }))
     .join("; ");
 
   const paidShape = (p: SegmentProps) => {
@@ -520,7 +531,7 @@ export function BudgetChart({ months }: { months: BudgetMonth[] }) {
             axisLine={false}
             tickCount={4}
             allowDecimals={false}
-            tickFormatter={(v: number) => euros(v * 100)}
+            tickFormatter={(v: number) => euros(v * 100, intl)}
             tick={{ fontSize: 11, style: { fill: "var(--muted-foreground)" } }}
           />
           <Tooltip cursor={{ style: { fill: "var(--muted)", fillOpacity: 0.4 } }} content={<BudgetTooltip />} />
@@ -528,7 +539,7 @@ export function BudgetChart({ months }: { months: BudgetMonth[] }) {
           <Bar dataKey="planned" stackId="budget" shape={plannedShape} isAnimationActive={!reduced} animationDuration={700} />
         </BarChart>
       </ChartContainer>
-      <p className="sr-only">{summary || "In diesem Zeitraum ist noch kein Budget im Spiel."}</p>
+      <p className="sr-only">{summary || t("app.common.thereIsNoBudgetIn")}</p>
     </div>
   );
 }
@@ -546,6 +557,7 @@ const SERVICE_COLORS = [
 ] as const;
 
 export function ServiceBar({ shares }: { shares: ServiceShare[] }) {
+  const { tm } = useI18n();
   const drawn = useDrawIn();
   const colorOf = (s: ServiceShare, i: number) =>
     s.value === OTHER_SERVICE ? "var(--muted-foreground)" : SERVICE_COLORS[i % SERVICE_COLORS.length];
@@ -569,7 +581,7 @@ export function ServiceBar({ shares }: { shares: ServiceShare[] }) {
       </div>
       <ul className="mt-3 grid gap-x-6 gap-y-1.5 @md:grid-cols-2">
         {shares.map((s, i) => {
-          const { emoji, name } = serviceParts(s.value);
+          const name = tm(serviceParts(s.value).name);
           return (
             <li key={s.value} className="flex items-center gap-2 text-sm">
               <span
@@ -577,7 +589,7 @@ export function ServiceBar({ shares }: { shares: ServiceShare[] }) {
                 className="size-2.5 shrink-0 rounded-[3px]"
                 style={{ backgroundColor: colorOf(s, i), opacity: s.value === OTHER_SERVICE ? 0.5 : 1 }}
               />
-              <span aria-hidden>{emoji}</span>
+              {s.value !== OTHER_SERVICE && <ServiceIcon type={s.value} className="size-5" />}
               <span className="min-w-0 truncate text-muted-foreground">{name}</span>
               <span className="ml-auto font-medium tabular-nums">{s.count}</span>
             </li>
@@ -594,19 +606,20 @@ export function ServiceBar({ shares }: { shares: ServiceShare[] }) {
 
 /** Bewertung als fünf Sterne, anteilig gefüllt (4,6 = vier ganze und ein fast voller). */
 export function RatingStars({ rating }: { rating: number }) {
+  const { t, intl } = useI18n();
   const percent = Math.max(0, Math.min(100, (rating / 5) * 100));
   const stars = (cls: string) =>
     Array.from({ length: 5 }, (_, i) => <Star key={i} className={cn("size-3.5 shrink-0", cls)} />);
   return (
     <span
       role="img"
-      aria-label={`${rating.toFixed(1).replace(".", ",")} von 5 Sternen`}
+      aria-label={t("app.common.of5Stars", { x: rating.toLocaleString(intl, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) })}
       className="relative inline-flex"
     >
       <span className="inline-flex text-muted-foreground/35" aria-hidden>
         {stars("")}
       </span>
-      <span className="absolute inset-y-0 left-0 inline-flex overflow-hidden text-amber-400" style={{ width: `${percent}%` }} aria-hidden>
+      <span className="absolute inset-y-0 left-0 inline-flex overflow-hidden text-warning" style={{ width: `${percent}%` }} aria-hidden>
         {stars("fill-current")}
       </span>
     </span>

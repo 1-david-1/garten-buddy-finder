@@ -5,9 +5,11 @@ import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { getAppStatus } from "@/lib/app-status.functions";
 import { useAuth } from "@/lib/auth";
+import { useI18n } from "@/lib/i18n";
 
 /** Wartungsmodus aus dem Admin-Bereich: Nur Admins kommen weiter. Der Server lehnt Anfragen zusätzlich ab. */
 export function MaintenanceGate({ children }: { children: ReactNode }) {
+  const { t } = useI18n();
   const { user, signOut } = useAuth();
   const statusFn = useServerFn(getAppStatus);
   const status = useQuery({ queryKey: ["app-status"], queryFn: () => statusFn(), staleTime: 60_000, refetchInterval: 60_000 });
@@ -25,20 +27,19 @@ export function MaintenanceGate({ children }: { children: ReactNode }) {
   return (
     <main className="flex min-h-screen items-center justify-center bg-background px-4 text-foreground">
       <div className="max-w-md space-y-4 text-center">
-        <h1 className="font-brand text-3xl">Kurze Pause</h1>
+        <h1 className="font-brand text-3xl">{t("app.maintenanceGate.shortBreak")}</h1>
         <p className="text-sm text-muted-foreground">
-          Wir arbeiten gerade an GreenMatch. Deine Aufträge und Nachrichten sind sicher gespeichert. Bitte schau in Kürze
-          wieder vorbei.
+          {t("app.maintenanceGate.wereWorkingOnGreenmatchRight")}
         </p>
         <p className="text-sm">
-          Bei Gefahr: <strong>Notruf 112</strong>.
+          {t("app.maintenanceGate.inDanger")}{" "}<strong>{t("app.common.emergencyNumber112")}</strong>.
         </p>
         <div className="flex justify-center gap-2">
           <Button onClick={() => status.refetch()} disabled={status.isFetching}>
-            Erneut prüfen
+            {t("app.maintenanceGate.checkAgain")}
           </Button>
           <Button variant="outline" onClick={() => signOut()}>
-            Abmelden
+            {t("app.common.signOut")}
           </Button>
         </div>
       </div>

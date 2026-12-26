@@ -1,75 +1,74 @@
-import { Megaphone } from "lucide-react";
+import { } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
 import { useChecklist } from "@/lib/use-checklist";
+import { useI18n } from "@/lib/i18n";
 
 const GROWTH_TIPS = [
   {
     id: "photos",
-    label: "Profilfoto und Fotos früherer Arbeiten hochladen",
+    label: "app.growthChecklistWidget.uploadAProfilePhotoAnd",
   },
   {
     id: "bio",
-    label: "Aussagekräftige Beschreibung deiner Leistungen schreiben",
+    label: "app.growthChecklistWidget.writeAMeaningfulDescriptionOf",
   },
   {
     id: "fast-reply",
-    label: "Schnell auf Anfragen und Nachrichten antworten (unter 1 Stunde)",
+    label: "app.growthChecklistWidget.replyQuicklyToRequestsAnd",
   },
   {
     id: "reviews",
-    label: "Nach jedem Auftrag freundlich um eine Bewertung bitten",
+    label: "app.growthChecklistWidget.politelyAskForAReview",
   },
   {
     id: "available",
-    label: '"Heute verfügbar" aktivieren, wenn du wirklich Zeit hast',
+    label: "app.growthChecklistWidget.turnOnAvailableTodayWhen",
   },
   {
     id: "services",
-    label: "Mehrere Leistungsarten anbieten (Rasen, Hecke, Laub, ...)",
+    label: "app.growthChecklistWidget.offerSeveralTypesOfWork",
   },
   {
     id: "price",
-    label: "Fairen, wettbewerbsfähigen Preis festlegen",
+    label: "app.growthChecklistWidget.setAFairCompetitivePrice",
   },
   {
     id: "bid",
-    label: "Aktiv im Marktplatz auf offene Aufträge bieten, statt zu warten",
+    label: "app.growthChecklistWidget.activelyBidOnOpenJobs",
   },
 ];
 
 export function GrowthChecklistWidget({ userId }: { userId: string }) {
+  const { t } = useI18n();
   const { checked, toggle } = useChecklist(`growth-checklist:${userId}`);
   const doneCount = GROWTH_TIPS.filter((tip) => checked[tip.id]).length;
 
   return (
-    <div className="flex h-full flex-col p-5">
+    <div className="flex h-full flex-col p-4 sm:p-6">
       <div className="flex items-start justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <Megaphone className="size-4 text-primary" />
-          <h3 className="font-brand font-semibold">Mehr Kunden gewinnen</h3>
-        </div>
-        <span className="shrink-0 text-xs font-medium text-muted-foreground">
+        <h3 className="font-brand text-xl leading-none">{t("app.common.winMoreCustomers")}</h3>
+        <span className="shrink-0 text-sm tabular-nums text-muted-foreground">
           {doneCount}/{GROWTH_TIPS.length}
         </span>
       </div>
-      <p className="mt-1 text-xs text-muted-foreground">
-        Eine kleine Checkliste, die wirklich mehr Anfragen bringt.
+      <p className="mt-2 text-sm text-muted-foreground">
+        {t("app.growthChecklistWidget.thisHelpsToGetMore")}
       </p>
       <Progress
         value={(doneCount / GROWTH_TIPS.length) * 100}
         className="mt-3 h-1.5"
       />
-      <div className="mt-3 flex-1 space-y-2 overflow-y-auto pr-1">
+      <div className="-mx-2 mt-3">
         {GROWTH_TIPS.map((tip) => (
           <label
             key={tip.id}
-            className="flex cursor-pointer items-start gap-2.5 rounded-lg px-1.5 py-1 text-xs transition-colors hover:bg-muted/40"
+            className="flex cursor-pointer min-h-10 items-start gap-3 rounded-lg px-2 py-2 text-sm hover:bg-muted"
           >
             <input
               type="checkbox"
               checked={!!checked[tip.id]}
               onChange={() => toggle(tip.id)}
-              className="mt-0.5 size-3.5 shrink-0 rounded border-border accent-primary"
+              className="mt-0.5 size-4 shrink-0 rounded border-border accent-primary"
             />
             <span
               className={
@@ -78,7 +77,7 @@ export function GrowthChecklistWidget({ userId }: { userId: string }) {
                   : "text-foreground"
               }
             >
-              {tip.label}
+              {t(tip.label)}
             </span>
           </label>
         ))}

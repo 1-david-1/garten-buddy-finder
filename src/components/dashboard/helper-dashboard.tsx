@@ -1,24 +1,17 @@
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { motion } from "framer-motion";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
   CalendarClock,
-  ChevronRight,
-  Euro,
   MapPin,
   MessageSquare,
   Palmtree,
-  Rocket,
   Star,
-  TrendingDown,
-  TrendingUp,
   XCircle,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Progress } from "@/components/ui/progress";
 import { Switch } from "@/components/ui/switch";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Input } from "@/components/ui/input";
@@ -33,7 +26,6 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
-import { StatsCard } from "./stats-card";
 import {
   CustomizableDashboard,
   type DashboardWidget,
@@ -58,18 +50,17 @@ import { toast } from "sonner";
 import { GuardianConsentBanner } from "@/components/verification-card";
 import { publicLocationLabel } from "@/lib/gig-location";
 import { RecurringBlocksCard } from "@/components/booking/recurring-blocks-card";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { ServiceTile } from "@/components/service-icon";
 import { JourneyTrack } from "@/components/dashboard/dashboard-visuals";
+import { gigJourney } from "@/lib/customer-dashboard-data";
+import { HELPER_JOURNEY_LABELS } from "@/lib/helper-dashboard-data";
+import { describeGigStatus, type PaymentState } from "@/lib/gig-status";
 import {
   EarningsWidget,
   GigStatusWidget,
   HelperStats,
   ScheduleWidget,
 } from "@/components/dashboard/helper-widgets";
-import { tintFor } from "@/lib/dashboard-format";
-import { gigJourney } from "@/lib/customer-dashboard-data";
-import { HELPER_JOURNEY_LABELS } from "@/lib/helper-dashboard-data";
-import { describeGigStatus, type PaymentState } from "@/lib/gig-status";
 
 interface RecentGig {
   id: string;
@@ -84,6 +75,19 @@ interface RecentGig {
   paymentState: string | null;
   customerId: string;
   customerName: string;
+}
+
+/** Wie weit der Auftrag ist: angefragt, zugesagt, läuft, erledigt, ausgezahlt. */
+function GigProgress({ gig }: { gig: RecentGig }) {
+  const journey = gigJourney({ status: gig.status, payment_state: gig.paymentState });
+  if (!journey || journey.finished) return null;
+  const info = describeGigStatus(gig.status, "helper", {
+    paymentState: gig.paymentState as PaymentState,
+    hasScheduledDate: !!gig.scheduledAt,
+  });
+  return (
+    <JourneyTrack className="mb-3 px-2" journey={journey} labels={HELPER_JOURNEY_LABELS} needsAction={info.needsAction} />
+  );
 }
 
 interface PendingBooking {
@@ -113,13 +117,13 @@ function formatEuros(cents: number, locale: string) {
 }
 
 const statusColors: Record<string, string> = {
-  completed: "text-emerald-400 border-emerald-400/30 bg-emerald-400/10",
+  completed: "text-success border-success-line bg-success-soft",
   in_progress: "text-primary border-primary/30 bg-primary/10",
-  assigned: "text-sky-400 border-sky-400/30 bg-sky-400/10",
-  pending_helper: "text-sky-400 border-sky-400/30 bg-sky-400/10",
-  negotiating: "text-amber-400 border-amber-400/30 bg-amber-400/10",
+  assigned: "text-info border-info-line bg-info-soft",
+  pending_helper: "text-info border-info-line bg-info-soft",
+  negotiating: "text-warning border-warning-line bg-warning-soft",
   open: "text-muted-foreground border-muted/30 bg-muted/10",
-  cancelled: "text-red-400 border-red-400/30 bg-red-400/10",
+  cancelled: "text-destructive border-destructive/40 bg-destructive/10",
   draft: "text-muted-foreground border-muted/30 bg-muted/10",
 };
 
@@ -132,22 +136,8 @@ function ageFromISO(iso: string): number {
   return a;
 }
 
-// Animation variants
-const containerVariants = {
-  hidden: { opacity: 0 },
-  show: {
-    opacity: 1,
-    transition: { staggerChildren: 0.07 },
-  },
-};
-
-const itemVariants = {
-  hidden: { opacity: 0, y: 18 },
-  show: { opacity: 1, y: 0, transition: { duration: 0.35, ease: "easeOut" as const } },
-};
-
 export function HelperDashboard() {
-  const { t, locale } = useI18n();
+  const { t, tm, locale } = useI18n();
   const intlLocale = locale === "de" ? "de-DE" : "en-GB";
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -163,8 +153,8 @@ export function HelperDashboard() {
       queryClient.invalidateQueries({ queryKey: ["helper-dashboard"] });
       toast.success(
         availableToday
-          ? "Du bist jetzt online. Du wirst benachrichtigt, sobald eine neue Anfrage reinkommt."
-          : "Du bist jetzt offline.",
+          ? t("app.helperDashboard.youreNowOnlineYoullBe")
+          : t("app.helperDashboard.youreNowOffline"),
       );
     },
   });
@@ -214,18 +204,18 @@ export function HelperDashboard() {
       });
 
       if (variables.accept && result.conversationId) {
-        toast.success("Buchungsanfrage angenommen! Chat wird geöffnet...");
+        toast.success(t("app.common.bookingRequestAcceptedOpeningChat"));
         queryClient.invalidateQueries({ queryKey: ["helper-dashboard"] });
         navigate({
           to: "/messages/$conversationId",
           params: { conversationId: result.conversationId },
         });
       } else {
-        toast.success("Buchungsanfrage abgelehnt.");
+        toast.success(t("app.common.bookingRequestDeclined"));
         queryClient.invalidateQueries({ queryKey: ["helper-dashboard"] });
       }
     },
-    onError: (err) => toast.error((err as Error).message),
+    onError: (err) => toast.error(tm((err as Error).message)),
   });
 
   // ── Kunde bewerten (nach abgeschlossenem Auftrag) ──
@@ -267,7 +257,7 @@ export function HelperDashboard() {
         : createReviewFn({ data: payload });
     },
     onSuccess: (res, vars) => {
-      toast.success("Bewertung gespeichert.");
+      toast.success(t("app.helperDashboard.reviewSaved"));
       queryClient.setQueryData(
         ["gig-review-of-customer", vars.gigId],
         (old: Awaited<ReturnType<typeof getGigReviewFn>> | undefined) => ({
@@ -283,7 +273,7 @@ export function HelperDashboard() {
     },
     onError: (err) =>
       toast.error(
-        err instanceof Error ? err.message : "Bewertung konnte nicht gespeichert werden.",
+        err instanceof Error ? tm(err.message) : t("app.helperDashboard.theReviewCouldntBeSaved"),
       ),
   });
 
@@ -299,12 +289,12 @@ export function HelperDashboard() {
     mutationFn: (input: { gigId: string; reason: string }) =>
       cancelGigFn({ data: input }),
     onSuccess: () => {
-      toast.success("Auftrag storniert.");
+      toast.success(t("app.helperDashboard.jobCancelled"));
       queryClient.invalidateQueries({ queryKey: ["helper-dashboard"] });
       setSelectedGig(null);
     },
     onError: (err) =>
-      toast.error(err instanceof Error ? err.message : "Stornierung fehlgeschlagen."),
+      toast.error(err instanceof Error ? tm(err.message) : t("app.helperDashboard.cancellationFailed")),
   });
 
   const { navItems } = useAppNavItems();
@@ -319,7 +309,7 @@ export function HelperDashboard() {
         <Alert variant="destructive">
           <AlertTitle>{t("dashboard.helper.error.title")}</AlertTitle>
           <AlertDescription>
-            {(q.error as Error)?.message ?? t("dashboard.helper.error.body")}
+            {tm((q.error as Error)?.message) ?? t("dashboard.helper.error.body")}
           </AlertDescription>
         </Alert>
       </DashboardShell>
@@ -334,13 +324,13 @@ export function HelperDashboard() {
         activeKey="dashboard"
       >
         <div className="space-y-4 animate-pulse">
-          <div className="h-8 w-48 rounded-xl bg-glass" />
+          <div className="h-8 w-48 rounded-xl bg-card" />
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {[...Array(4)].map((_, i) => (
-              <div key={i} className="h-28 rounded-2xl bg-glass" />
+              <div key={i} className="h-28 rounded-2xl bg-card" />
             ))}
           </div>
-          <div className="h-64 rounded-2xl bg-glass" />
+          <div className="h-64 rounded-2xl bg-card" />
         </div>
       </DashboardShell>
     );
@@ -366,61 +356,43 @@ export function HelperDashboard() {
   const widgets: DashboardWidget[] = [
     {
       id: "requests",
-      title: "Offene Buchungsanfragen",
-      description: "Neue Anfragen von Kunden, die auf deine Antwort warten.",
+      title: t("app.helperDashboard.openBookingRequests"),
+      description: t("app.helperDashboard.newRequestsFromCustomersWaiting"),
       defaultWidth: "full",
       essential: true,
       render: () =>
         pendingBookings && pendingBookings.length > 0 ? (
-          <div>
-            <div className="flex items-center gap-3 mb-4">
-              <h2 className="font-brand text-xl font-bold">Offene Buchungsanfragen</h2>
-              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary text-[11px] font-bold text-primary-foreground">
+          <Card className="border-border bg-card">
+            <CardHeader className="flex-row items-center justify-between space-y-0">
+              <CardTitle className="font-brand text-xl">{t("app.common.customersAreWaitingForYour")}</CardTitle>
+              <span className="flex h-7 min-w-7 items-center justify-center rounded-full bg-sun px-2 text-sm font-semibold tabular-nums">
                 {pendingBookings.length}
               </span>
-            </div>
-            <div className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(16rem,1fr))]">
-              {pendingBookings.map((booking: PendingBooking) => (
-                <Card key={booking.id} className="relative border-primary/50 bg-glass backdrop-blur shadow-[0_0_20px_rgba(var(--color-primary-rgb),0.12)] overflow-hidden">
-                  {/* Glow accent */}
-                  <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-primary/8 via-transparent to-transparent" />
-                  <CardContent className="relative p-5 space-y-4">
-                    <div className="space-y-2">
-                      <div className="flex items-start justify-between gap-2">
-                        <h3 className="font-semibold leading-tight">{booking.title}</h3>
-                        <Badge variant="outline" className="shrink-0 text-[10px] text-amber-400 border-amber-400/30 bg-amber-400/10">
-                          Wartet
-                        </Badge>
-                      </div>
-                      <div className="space-y-1 text-sm text-muted-foreground">
-                        <p className="flex items-center gap-1.5">
-                          <span className="font-medium text-foreground">{booking.customerName}</span>
-                          möchte buchen
-                        </p>
-                        {booking.scheduledAt && (
-                          <p className="flex items-center gap-1.5">
-                            <CalendarClock className="size-3.5 shrink-0" />
-                            {new Date(booking.scheduledAt).toLocaleString(intlLocale, {
+            </CardHeader>
+            <CardContent>
+              <ul className="divide-y divide-border">
+                {pendingBookings.map((booking: PendingBooking) => (
+                  <li key={booking.id} className="space-y-4 py-5 first:pt-0 last:pb-0">
+                    <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
+                      <div className="min-w-0">
+                        <h3 className="font-medium leading-snug">{tm(booking.title)}</h3>
+                        <p className="mt-0.5 text-sm text-muted-foreground">
+                          {t("app.common.wouldLikeToBookYou", { customerName: booking.customerName })}
+                          {booking.scheduledAt &&
+                            `: ${new Date(booking.scheduledAt).toLocaleString(intlLocale, {
                               weekday: "short",
                               day: "2-digit",
                               month: "2-digit",
-                              year: "numeric",
                               hour: "2-digit",
                               minute: "2-digit",
-                            })}
-                          </p>
-                        )}
-                        <p className="flex items-center gap-1.5 font-semibold text-primary">
-                          <Euro className="size-3.5 shrink-0" />
-                          {formatEuros(booking.budgetCents, intlLocale)}
+                            })}`}
                         </p>
                       </div>
+                      <p className="font-brand text-xl tabular-nums">{formatEuros(booking.budgetCents, intlLocale)}</p>
                     </div>
                     <ContractNotice partner="customer" />
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2">
                       <Button
-                        className="flex-1 gap-1.5"
-                        size="sm"
                         disabled={respondMutation.isPending}
                         onClick={() =>
                           respondMutation.mutate({
@@ -430,12 +402,10 @@ export function HelperDashboard() {
                           })
                         }
                       >
-                        <MessageSquare className="size-3.5" />
-                        {booking.scheduledAt ? "Termin bestätigen" : "Annehmen & Chatten"}
+                        {booking.scheduledAt ? t("app.common.confirmAppointment") : t("app.common.acceptAndWrite")}
                       </Button>
                       <Button
                         variant="outline"
-                        size="sm"
                         disabled={respondMutation.isPending}
                         onClick={() =>
                           respondMutation.mutate({
@@ -445,36 +415,36 @@ export function HelperDashboard() {
                           })
                         }
                       >
-                        Ablehnen
+                        {t("app.common.decline")}
                       </Button>
                     </div>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-          </div>
+                  </li>
+                ))}
+              </ul>
+            </CardContent>
+          </Card>
         ) : null,
     },
     {
       id: "stats",
-      title: "Kennzahlen",
-      description: "Verdienst der Woche, Bewertung, Abschlussquote und erledigte Aufträge.",
+      title: t("app.helperDashboard.keyFigures"),
+      description: t("app.helperDashboard.ratingCompletedJobsAndCompletion"),
       defaultWidth: "full",
       essential: true,
-      render: () => <HelperStats stats={stats} chart={chart} locale={intlLocale} />,
+      render: () => <HelperStats stats={stats} locale={intlLocale} />,
     },
     {
       id: "schedule",
-      title: "Deine Einsätze",
-      description: "Nächster Einsatz, was danach kommt, und ein Mini-Kalender mit Einsätzen und offenen Anfragen.",
+      title: t("app.helperDashboard.yourJobs"),
+      description: t("app.helperDashboard.yourNextJobWhatComes"),
       defaultWidth: "full",
       essential: true,
       render: () => <ScheduleWidget agenda={agenda} requests={pendingBookings} />,
     },
     {
       id: "earnings-chart",
-      title: "Verdienst",
-      description: "Als bezahlt bestätigte Aufträge der letzten 7 Tage oder 6 Monate und was noch offen ist.",
+      title: t("app.helperDashboard.earnings"),
+      description: t("app.helperDashboard.jobsConfirmedAsPaidIn"),
       essential: true,
       render: () => (
         <EarningsWidget chart={chart} months={earningsMonths} stats={stats} locale={intlLocale} />
@@ -482,40 +452,37 @@ export function HelperDashboard() {
     },
     {
       id: "gig-status",
-      title: "Auftrags-Status",
-      description: "Wie viele deiner letzten Aufträge offen, laufend oder erledigt sind. Standardmäßig ausgeblendet – die Erfolgsquote oben und die Liste „Letzte Aufträge“ zeigen das Wichtigste schon.",
+      title: t("app.helperDashboard.jobStatus"),
+      description: t("app.helperDashboard.howManyOfYourRecent"),
       defaultVisible: false,
       render: () => <GigStatusWidget statuses={recentGigs.map((g) => g.status)} />,
     },
     {
       id: "pre-job",
-      title: "Vor dem Einsatz",
-      description: "Checkliste für deinen nächsten bestätigten Auftrag.",
+      title: t("app.common.beforeTheJob"),
+      description: t("app.helperDashboard.checklistForYourNextConfirmed"),
       essential: true,
       render: () => (
-        <Card className="h-[28rem] overflow-hidden border-glass-border bg-glass backdrop-blur">
+        <Card className="h-full overflow-hidden border-border bg-card">
           <PreJobChecklistWidget jobs={upcomingJobs} intlLocale={intlLocale} />
         </Card>
       ),
     },
     {
       id: "recent-orders",
-      title: "Letzte Aufträge",
-      description: "Deine neuesten Aufträge. Ein Klick öffnet die Details.",
+      title: t("app.helperDashboard.recentJobs"),
+      description: t("app.helperDashboard.yourLatestJobsClickOne"),
       defaultWidth: "full",
       essential: true,
       render: () => (
         <Card
           id="recent-gigs"
-          className="border-glass-border bg-glass backdrop-blur"
+          className="border-border bg-card"
         >
           <CardHeader>
-            <CardTitle className="font-brand text-lg">
+            <CardTitle className="font-brand text-xl">
               {t("dashboard.helper.orders.title")}
             </CardTitle>
-            <p className="text-sm text-muted-foreground">
-              {t("dashboard.helper.orders.sub")}
-            </p>
           </CardHeader>
           <CardContent>
             {recentGigs.length === 0 ? (
@@ -527,75 +494,43 @@ export function HelperDashboard() {
                   {t("dashboard.helper.orders.empty")}
                 </p>
                 <Button asChild variant="outline" size="sm">
-                  <Link to="/marketplace">Aufträge finden</Link>
+                  <Link to="/marketplace">{t("app.common.findJobs")}</Link>
                 </Button>
               </div>
             ) : (
-              <div className="space-y-2">
-                {recentGigs.slice(0, 8).map((gig) => (
-                  <motion.div
-                    key={gig.id}
-                    whileHover={{ x: 3 }}
-                    transition={{ type: "spring", stiffness: 400 }}
-                    onClick={() => setSelectedGig(gig)}
-                    className="cursor-pointer rounded-xl border border-glass-border px-4 py-3 transition-colors hover:bg-glass"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-                    <div className="flex min-w-0 flex-1 basis-48 items-center gap-3">
-                      <Avatar className="size-9 shrink-0">
-                        <AvatarFallback className="text-xs" style={tintFor(gig.customerName)}>
-                          {gig.customerName.slice(0, 2).toUpperCase()}
-                        </AvatarFallback>
-                      </Avatar>
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate font-medium text-sm">{gig.title}</p>
-                        <p className="mt-0.5 text-xs text-muted-foreground">
+              <ul className="-mx-2">
+                {recentGigs.slice(0, 6).map((gig) => (
+                  <li key={gig.id}>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedGig(gig)}
+                      className="flex w-full items-start gap-3 rounded-lg px-2 py-3 text-left hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <ServiceTile type={gig.serviceType} className="size-11" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block font-medium leading-snug">{tm(gig.title)}</span>
+                        <span className="mt-0.5 block text-sm text-muted-foreground">
                           {gig.customerName}
-                          {gig.scheduledAt && (
-                            <> · {new Date(gig.scheduledAt).toLocaleDateString(intlLocale)}</>
-                          )}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="ml-auto flex shrink-0 items-center gap-3">
-                      <span className="font-semibold text-sm tabular-nums">
+                          {gig.scheduledAt && `, ${new Date(gig.scheduledAt).toLocaleDateString(intlLocale)}`}
+                        </span>
+                        <Badge variant="outline" className={`mt-1.5 ${statusColors[gig.status] ?? ""}`}>
+                          {t(`status.${gig.status}`)}
+                        </Badge>
+                      </span>
+                      <span className="shrink-0 font-medium tabular-nums">
                         {formatEuros(gig.budgetCents, intlLocale)}
                       </span>
-                      <Badge
-                        variant="outline"
-                        className={`shrink-0 text-[11px] ${statusColors[gig.status] ?? ""}`}
-                      >
-                        {t(`status.${gig.status}`)}
-                      </Badge>
-                      <ChevronRight className="size-4 text-muted-foreground" />
-                    </div>
-                    </div>
-                    {(() => {
-                      const journey = gigJourney({ status: gig.status, payment_state: gig.paymentState });
-                      if (!journey || journey.finished) return null;
-                      const info = describeGigStatus(gig.status, "helper", {
-                        paymentState: gig.paymentState as PaymentState,
-                        hasScheduledDate: !!gig.scheduledAt,
-                      });
-                      return (
-                        <JourneyTrack
-                          className="mt-3"
-                          journey={journey}
-                          labels={HELPER_JOURNEY_LABELS}
-                          needsAction={info.needsAction}
-                        />
-                      );
-                    })()}
-                  </motion.div>
+                    </button>
+                    <GigProgress gig={gig} />
+                  </li>
                 ))}
-              </div>
+              </ul>
             )}
             {recentGigs.length > 0 && (
-              <div className="mt-4 text-right">
-                <Button asChild variant="ghost" size="sm" className="gap-1">
+              <div className="mt-2">
+                <Button asChild variant="outline" size="sm">
                   <Link to="/gigs">
-                    Alle Aufträge ansehen
-                    <ChevronRight className="size-4" />
+                    {t("app.helperDashboard.viewAllJobs")}
                   </Link>
                 </Button>
               </div>
@@ -606,46 +541,30 @@ export function HelperDashboard() {
     },
     {
       id: "growth",
-      title: "Mehr Kunden gewinnen",
-      description: "Kleine Checkliste, die mehr Anfragen bringen soll.",
+      title: t("app.common.winMoreCustomers"),
+      description: t("app.helperDashboard.aSmallChecklistMeantTo"),
       render: () => (
-        <Card className="h-[28rem] overflow-hidden border-glass-border bg-glass backdrop-blur">
+        <Card className="h-full overflow-hidden border-border bg-card">
           <GrowthChecklistWidget userId={user?.id ?? "anon"} />
         </Card>
       ),
     },
     {
       id: "find-orders",
-      title: "Neue Aufträge finden",
-      description: "Schnellzugriff auf den Marktplatz mit offenen Aufträgen.",
+      title: t("app.helperDashboard.findNewJobs"),
+      description: t("app.helperDashboard.quickAccessToTheMarketplace"),
       render: () => (
-        <div className="relative flex h-full flex-col justify-center overflow-hidden rounded-2xl border border-primary/30 bg-gradient-to-r from-primary/15 via-primary/5 to-transparent p-6">
-          {/* Decorative blobs */}
-          <div className="pointer-events-none absolute -right-12 -top-12 h-40 w-40 rounded-full bg-primary/10 blur-2xl" />
-          <div className="pointer-events-none absolute -bottom-8 right-20 h-24 w-24 rounded-full bg-primary/10 blur-xl" />
-          <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <div className="mb-2 flex items-center gap-2">
-                <Rocket className="size-5 text-primary" />
-                <span className="text-sm font-semibold text-primary uppercase tracking-widest">
-                  Neue Aufträge
-                </span>
-              </div>
-              <h2 className="font-brand text-xl font-bold">
-                Bereit für deinen nächsten Auftrag?
-              </h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Durchstöbere offene Aufträge in deiner Nähe und biete jetzt mit.
-              </p>
-            </div>
-            <Button asChild className="shrink-0 gap-2" size="lg">
-              <Link to="/marketplace">
-                Marktplatz öffnen
-                <ChevronRight className="size-4" />
-              </Link>
+        <Card className="h-full border-border bg-card">
+          <CardHeader>
+            <CardTitle className="font-brand text-xl">{t("app.helperDashboard.newJobsNearYou")}</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="text-muted-foreground">{t("app.helperDashboard.seeWhatCustomersAreLooking")}</p>
+            <Button asChild className="mt-4">
+              <Link to="/marketplace">{t("app.common.findJobs")}</Link>
             </Button>
-          </div>
-        </div>
+          </CardContent>
+        </Card>
       ),
     },
   ];
@@ -656,130 +575,104 @@ export function HelperDashboard() {
       navItems={navItems}
       activeKey="dashboard"
     >
-      <motion.div
-        variants={containerVariants}
-        initial="hidden"
-        animate="show"
-      >
-        {/* ── Header row ── */}
-        <motion.div
-          variants={itemVariants}
-          className="flex flex-wrap items-start justify-between gap-4"
-          id="top"
-        >
-          <div>
-            <h1 className="font-brand text-2xl">
-              {t("dashboard.helper.greeting")}
-              {profile.displayName ? `, ${profile.displayName}` : ""}
-            </h1>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {t("dashboard.helper.title")}
-            </p>
-          </div>
+      <div id="top">
+        <h1 className="font-brand text-3xl">
+          {t("dashboard.helper.greeting")}
+          {profile.displayName ? `, ${profile.displayName.split(" ")[0]}` : ""}
+        </h1>
+        <p className="mt-1 text-muted-foreground">
+          {pendingBookings.length === 0
+            ? t("app.helperDashboard.noRequestIsWaitingFor")
+            : pendingBookings.length === 1
+              ? t("app.helperDashboard.oneRequestIsWaitingFor")
+              : t("app.helperDashboard.requestsAreWaitingForYour", { count: pendingBookings.length })}
+        </p>
 
-          {/* Availability & Vacation toggles */}
-          <div className="flex flex-col items-end gap-2">
-            <div className="flex items-center gap-3 rounded-2xl border border-glass-border bg-glass px-4 py-2.5 backdrop-blur">
-              <span
-                className={`h-2.5 w-2.5 rounded-full transition-colors ${profile.availableToday ? "bg-primary shadow-[0_0_8px_var(--color-primary)]" : "bg-muted-foreground"}`}
-              />
-              <span className="text-sm font-medium">
-                {profile.availableToday
-                  ? t("dashboard.helper.available")
-                  : t("dashboard.helper.unavailable")}
-              </span>
-              <Switch
-                checked={profile.availableToday}
-                onCheckedChange={(checked) =>
-                  availabilityMutation.mutate(checked)
+        {/* Wann bin ich buchbar? Alles dazu in einer Zeile, am Handy untereinander. */}
+        <div data-tour="availability" className="mt-6 flex flex-col divide-y divide-border rounded-xl border border-border bg-card px-4 lg:flex-row lg:items-center lg:divide-x lg:divide-y-0 lg:px-0 [&>*]:min-h-14 lg:[&>*]:px-5">
+          <label className="flex items-center justify-between gap-4 text-sm font-medium">
+            {profile.availableToday ? t("dashboard.helper.available") : t("dashboard.helper.unavailable")}
+            <Switch
+              checked={profile.availableToday}
+              onCheckedChange={(checked) => availabilityMutation.mutate(checked)}
+              disabled={availabilityMutation.isPending || profile.vacationMode}
+              aria-label={
+                profile.availableToday ? t("dashboard.helper.available") : t("dashboard.helper.unavailable")
+              }
+            />
+          </label>
+          <div className="flex flex-1 flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2 text-sm md:justify-start">
+            <span className="font-medium">{t("dashboard.helper.vacation.label")}</span>
+            <Switch
+              className="md:order-none"
+              checked={profile.vacationMode}
+              disabled={vacationMutation.isPending}
+              onCheckedChange={(checked) => {
+                if (!checked) {
+                  vacationMutation.mutate({ vacationMode: false, returnDate: null });
+                  return;
                 }
-                disabled={availabilityMutation.isPending || profile.vacationMode}
-                aria-label={
-                  profile.availableToday
-                    ? t("dashboard.helper.available")
-                    : t("dashboard.helper.unavailable")
-                }
-              />
-            </div>
-            {availabilityMutation.isError && (
-              <span className="text-xs text-destructive">
-                {t("dashboard.helper.error.generic")}
-              </span>
+                vacationMutation.mutate({
+                  vacationMode: true,
+                  returnDate: vacationReturnDateInput || null,
+                });
+              }}
+              aria-label={t("dashboard.helper.vacation.label")}
+            />
+            {profile.vacationMode ? (
+              <p className="text-muted-foreground">
+                {profile.vacationReturnDate
+                  ? `${t("dashboard.helper.vacation.backOn")} ${new Date(profile.vacationReturnDate).toLocaleDateString(intlLocale, { day: "2-digit", month: "2-digit", year: "numeric" })}`
+                  : t("dashboard.helper.vacation.activeNoDate")}
+              </p>
+            ) : (
+              <label className="flex w-full items-center justify-between gap-3 text-muted-foreground md:w-auto">
+                {t("dashboard.helper.vacation.returnDateLabel")}
+                <Input
+                  type="date"
+                  value={vacationReturnDateInput}
+                  onChange={(e) => setVacationReturnDateInput(e.target.value)}
+                  className="h-10 w-40"
+                />
+              </label>
             )}
-            <div className="flex flex-col items-end gap-2 rounded-2xl border border-glass-border bg-glass px-4 py-2.5 backdrop-blur">
-              <div className="flex items-center gap-3">
-                <Palmtree
-                  className={`size-4 ${profile.vacationMode ? "text-primary" : "text-muted-foreground"}`}
-                />
-                <span className="text-sm font-medium">
-                  {t("dashboard.helper.vacation.label")}
-                </span>
-                <Switch
-                  checked={profile.vacationMode}
-                  disabled={vacationMutation.isPending}
-                  onCheckedChange={(checked) => {
-                    if (!checked) {
-                      vacationMutation.mutate({ vacationMode: false, returnDate: null });
-                      return;
-                    }
-                    vacationMutation.mutate({
-                      vacationMode: true,
-                      returnDate: vacationReturnDateInput || null,
-                    });
-                  }}
-                  aria-label={t("dashboard.helper.vacation.label")}
-                />
-              </div>
-              {profile.vacationMode ? (
-                <p className="text-xs text-muted-foreground">
-                  {profile.vacationReturnDate
-                    ? `${t("dashboard.helper.vacation.backOn")} ${new Date(profile.vacationReturnDate).toLocaleDateString(intlLocale, { day: "2-digit", month: "2-digit", year: "numeric" })}`
-                    : t("dashboard.helper.vacation.activeNoDate")}
-                </p>
-              ) : (
-                <div className="flex items-center gap-2">
-                  <Input
-                    type="date"
-                    value={vacationReturnDateInput}
-                    onChange={(e) => setVacationReturnDateInput(e.target.value)}
-                    className="h-8 w-36 text-xs"
-                    aria-label={t("dashboard.helper.vacation.returnDateLabel")}
-                  />
-                </div>
-              )}
-            </div>
+          </div>
+          <div className="flex items-center">
             <RecurringBlocksCard variant="pill" pillLabel={t("dashboard.helper.blocks.button")} />
           </div>
-        </motion.div>
+        </div>
+        {availabilityMutation.isError && (
+          <p className="mt-2 text-sm text-destructive">{t("dashboard.helper.error.generic")}</p>
+        )}
 
         {/* ── Alerts ── */}
         {profile.vacationMode && (
-          <motion.div variants={itemVariants}>
+          <div>
             <Alert className="mt-6 border-primary/30 bg-primary/5">
               <Palmtree className="size-4 text-primary" />
               <AlertTitle>{t("dashboard.helper.vacation.bannerTitle")}</AlertTitle>
               <AlertDescription>{t("dashboard.helper.vacation.bannerBody")}</AlertDescription>
             </Alert>
-          </motion.div>
+          </div>
         )}
         {isYouth && (
-          <motion.div variants={itemVariants} className="mt-6 empty:hidden">
+          <div className="mt-6 empty:hidden">
             <GuardianConsentBanner />
-          </motion.div>
+          </div>
         )}
         {isYouth && (
-          <motion.div variants={itemVariants}>
+          <div>
             <Alert className="mt-6 border-primary/30 bg-primary/5">
               <CalendarClock className="size-4 text-primary" />
               <AlertTitle>{t("dashboard.helper.youth.title")}</AlertTitle>
               <AlertDescription>{t("dashboard.helper.youth.banner")}</AlertDescription>
             </Alert>
-          </motion.div>
+          </div>
         )}
 
         {/* ── Anpassbare Bereiche ── */}
-        <CustomizableDashboard scope="helper" widgets={widgets} title="Dein Überblick" />
-      </motion.div>
+        <CustomizableDashboard scope="helper" widgets={widgets} />
+      </div>
 
       {/* ── Gig detail sheet ── */}
       <Sheet
@@ -790,19 +683,19 @@ export function HelperDashboard() {
           {selectedGig && (
             <>
               <SheetHeader>
-                <SheetTitle>{selectedGig.title}</SheetTitle>
+                <SheetTitle>{tm(selectedGig.title)}</SheetTitle>
                 <SheetDescription>
                   {t("dashboard.helper.detail.title")}
                 </SheetDescription>
               </SheetHeader>
               <div className="mt-6 space-y-4 px-1 text-sm">
-                <div className="flex items-center justify-between border-b border-glass-border pb-3">
+                <div className="flex items-center justify-between border-b border-border pb-3">
                   <span className="text-muted-foreground">
                     {t("dashboard.helper.detail.customer")}
                   </span>
                   <span className="font-medium">{selectedGig.customerName}</span>
                 </div>
-                <div className="flex items-center justify-between border-b border-glass-border pb-3">
+                <div className="flex items-center justify-between border-b border-border pb-3">
                   <span className="text-muted-foreground">
                     {t("dashboard.helper.detail.date")}
                   </span>
@@ -812,7 +705,7 @@ export function HelperDashboard() {
                       : "—"}
                   </span>
                 </div>
-                <div className="flex items-center justify-between border-b border-glass-border pb-3">
+                <div className="flex items-center justify-between border-b border-border pb-3">
                   <span className="text-muted-foreground">
                     {t("dashboard.helper.detail.address")}
                   </span>
@@ -820,7 +713,7 @@ export function HelperDashboard() {
                     {selectedGig.address ?? publicLocationLabel(selectedGig.district)}
                   </span>
                 </div>
-                <div className="flex items-center justify-between border-b border-glass-border pb-3">
+                <div className="flex items-center justify-between border-b border-border pb-3">
                   <span className="text-muted-foreground">
                     {t("dashboard.helper.detail.amount")}
                   </span>
@@ -859,7 +752,7 @@ export function HelperDashboard() {
                       }
                     >
                       <MessageSquare className="size-3.5" />
-                      {selectedGig.scheduledAt ? "Termin bestätigen" : "Annehmen & Chatten"}
+                      {selectedGig.scheduledAt ? t("app.common.confirmAppointment") : t("app.helperDashboard.acceptAndChat")}
                     </Button>
                     <Button
                       variant="outline"
@@ -873,7 +766,7 @@ export function HelperDashboard() {
                         })
                       }
                     >
-                      Ablehnen
+                      {t("app.common.decline")}
                     </Button>
                   </div>
                 )}
@@ -891,7 +784,7 @@ export function HelperDashboard() {
                 )}
 
                 <div className="mt-6 space-y-2">
-                  <p className="text-xs text-muted-foreground">Sicherheit: Auftraggeber</p>
+                  <p className="text-xs text-muted-foreground">{t("app.common.safetyCustomer")}</p>
                   <SafetyActions
                     userId={selectedGig.customerId}
                     userName={selectedGig.customerName}
@@ -902,12 +795,12 @@ export function HelperDashboard() {
                 {(selectedGig.status === "assigned" || selectedGig.status === "in_progress") && (
                   <div className="mt-6 rounded-xl border border-destructive/30 bg-destructive/5 p-4">
                     <h4 className="mb-2 text-sm font-semibold text-destructive">
-                      Auftrag stornieren
+                      {t("app.common.cancelJob")}
                     </h4>
                     {showCancelForm ? (
                       <div className="space-y-2">
                         <Textarea
-                          placeholder="Grund für die Stornierung..."
+                          placeholder={t("app.helperDashboard.reasonForTheCancellation")}
                           value={cancelReason}
                           onChange={(e) => setCancelReason(e.target.value)}
                           rows={2}
@@ -925,22 +818,21 @@ export function HelperDashboard() {
                               })
                             }
                           >
-                            Stornierung bestätigen
+                            {t("app.helperDashboard.confirmCancellation")}
                           </Button>
                           <Button
                             size="sm"
                             variant="ghost"
                             onClick={() => setShowCancelForm(false)}
                           >
-                            Abbrechen
+                            {t("app.common.cancel")}
                           </Button>
                         </div>
                       </div>
                     ) : (
                       <>
                         <p className="mb-3 text-xs text-muted-foreground">
-                          {selectedGig.customerName} wird per E-Mail über die
-                          Stornierung informiert.
+                          {t("app.helperDashboard.willBeInformedAboutThe", { customerName: selectedGig.customerName })}
                         </p>
                         <Button
                           size="sm"
@@ -948,7 +840,7 @@ export function HelperDashboard() {
                           onClick={() => setShowCancelForm(true)}
                         >
                           <XCircle className="mr-2 size-4" />
-                          Auftrag stornieren
+                          {t("app.common.cancelJob")}
                         </Button>
                       </>
                     )}
@@ -956,12 +848,12 @@ export function HelperDashboard() {
                 )}
 
                 {selectedGig.status === "completed" && (
-                  <div className="mt-6 border-t border-glass-border pt-4">
+                  <div className="mt-6 border-t border-border pt-4">
                     <p className="mb-2 text-sm font-medium">
-                      {selectedGig.customerName} bewerten
+                      {t("app.helperDashboard.review", { customerName: selectedGig.customerName })}
                     </p>
                     {customerReviewQuery.isLoading ? (
-                      <p className="text-xs text-muted-foreground">Lädt...</p>
+                      <p className="text-xs text-muted-foreground">{t("app.helperDashboard.loading")}</p>
                     ) : (
                       <>
                         <div className="flex gap-1">
@@ -971,12 +863,12 @@ export function HelperDashboard() {
                               type="button"
                               onClick={() => setCustomerReviewRating(star)}
                               className="p-0.5"
-                              aria-label={`${star} Sterne`}
+                              aria-label={t("app.helperDashboard.stars", { star })}
                             >
                               <Star
                                 className={`size-5 ${
                                   star <= customerReviewRating
-                                    ? "fill-amber-400 text-amber-400"
+                                    ? "fill-star text-star"
                                     : "text-muted-foreground"
                                 }`}
                               />
@@ -985,7 +877,7 @@ export function HelperDashboard() {
                         </div>
                         <Textarea
                           className="mt-2"
-                          placeholder="Wie war die Zusammenarbeit mit dem Kunden? (optional)"
+                          placeholder={t("app.helperDashboard.howWasWorkingWithThe")}
                           rows={2}
                           value={customerReviewComment}
                           onChange={(e) => setCustomerReviewComment(e.target.value)}
@@ -1004,8 +896,8 @@ export function HelperDashboard() {
                           }
                         >
                           {customerReviewQuery.data?.review
-                            ? "Bewertung aktualisieren"
-                            : "Bewertung abgeben"}
+                            ? t("app.common.updateReview")
+                            : t("app.common.writeAReview")}
                         </Button>
                       </>
                     )}

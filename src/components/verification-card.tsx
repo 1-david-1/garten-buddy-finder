@@ -19,6 +19,7 @@ import {
   type MyVerification,
   type RequestState,
 } from "@/lib/verification.functions";
+import { useI18n } from "@/lib/i18n";
 
 const QUERY_KEY = ["my-verification"] as const;
 
@@ -27,8 +28,8 @@ function useVerification() {
   return useQuery({ queryKey: QUERY_KEY, queryFn: () => fn() });
 }
 
-function formatDate(iso: string | null | undefined) {
-  return iso ? new Date(iso).toLocaleDateString("de-DE") : "";
+function formatDate(iso: string | null | undefined, intl: string) {
+  return iso ? new Date(iso).toLocaleDateString(intl) : "";
 }
 
 function StatusRow({
@@ -43,7 +44,7 @@ function StatusRow({
   tone: "ok" | "wait" | "todo";
 }) {
   const color =
-    tone === "ok" ? "text-primary" : tone === "wait" ? "text-amber-400" : "text-muted-foreground";
+    tone === "ok" ? "text-primary" : tone === "wait" ? "text-warning" : "text-muted-foreground";
   return (
     <div className="flex items-start gap-3 text-sm">
       <span className={`mt-0.5 ${color}`}>{icon}</span>
@@ -55,28 +56,32 @@ function StatusRow({
   );
 }
 
-function youthRow(g: NonNullable<MyVerification["guardian"]>): {
+function youthRow(
+  g: NonNullable<MyVerification["guardian"]>,
+  { t, tm, intl }: Pick<ReturnType<typeof useI18n>, "t" | "tm" | "intl">,
+): {
   tone: "ok" | "wait" | "todo";
   detail: string;
 } {
   const map: Record<RequestState, { tone: "ok" | "wait" | "todo"; detail: string }> = {
-    none: { tone: "todo", detail: "Noch keine Unterlagen eingereicht." },
+    none: { tone: "todo", detail: t("app.verificationCard.noDocumentsSubmittedYet") },
     pending: {
       tone: "wait",
-      detail: `Eingereicht${g.sentAt ? ` am ${formatDate(g.sentAt)}` : ""} – unser Team prüft die Unterlagen.`,
+      detail: t("app.verificationCard.submittedOurTeamIsChecking", { x: g.sentAt ? t("app.verificationCard.on", { sentAt: formatDate(g.sentAt, intl) }) : "" }),
     },
-    approved: { tone: "ok", detail: "Unterlagen geprüft." },
+    approved: { tone: "ok", detail: t("app.verificationCard.documentsChecked") },
     declined: {
       tone: "todo",
-      detail: g.reason ? `Nicht bestätigt: ${g.reason}` : "Nicht bestätigt. Bitte reiche die Unterlagen erneut ein.",
+      detail: g.reason ? t("app.verificationCard.notConfirmed", { reason: tm(g.reason) }) : t("app.verificationCard.notConfirmedPleaseSubmitThe"),
     },
-    expired: { tone: "todo", detail: "Bitte reiche die Unterlagen erneut ein." },
+    expired: { tone: "todo", detail: t("app.verificationCard.pleaseSubmitTheDocumentsAgain") },
   };
   return map[g.state];
 }
 
 /** Vollständige Karte für die Profilseite. */
 export function VerificationCard() {
+  const { t, tm, intl } = useI18n();
   const queryClient = useQueryClient();
   const { data, isLoading, isError } = useVerification();
   const changeEmailFn = useServerFn(changeGuardianEmailFn);
@@ -90,24 +95,24 @@ export function VerificationCard() {
     mutationFn: (email: string) => changeEmailFn({ data: { email } }),
     onSuccess: () => {
       setEditingEmail(false);
-      toast.success("Eltern-E-Mail gespeichert. Offene Freigabe-Anfragen gehen beim nächsten Annehmen an die neue Adresse.");
+      toast.success(t("app.verificationCard.parentEmailSavedOpenApproval"));
       refresh();
     },
-    onError: () => toast.error("Die Adresse konnte nicht gespeichert werden."),
+    onError: () => toast.error(t("app.verificationCard.theAddressCouldntBeSaved")),
   });
   const emailLooksValid = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(guardianEmail.trim());
 
   return (
-    <Card id="verification" className="border-glass-border bg-glass backdrop-blur">
-      <CardContent className="space-y-4 pt-5">
-        <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+    <Card id="verification" data-tour="verification" className="scroll-mt-20 border-border bg-card">
+      <CardContent className="space-y-4 pt-[var(--card-pad)]">
+        <p className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
           <BadgeCheck className="size-3.5" />
-          Verifizierung
+          {t("app.verificationCard.verification")}
         </p>
 
-        {isLoading && <p className="text-sm text-muted-foreground">Lädt…</p>}
+        {isLoading && <p className="text-sm text-muted-foreground">{t("app.common.loading2")}</p>}
         {isError && (
-          <p className="text-sm text-muted-foreground">Der Status konnte nicht geladen werden.</p>
+          <p className="text-sm text-muted-foreground">{t("app.verificationCard.theStatusCouldntBeLoaded")}</p>
         )}
 
         {data && (
@@ -116,35 +121,35 @@ export function VerificationCard() {
               <div className="flex items-start gap-3 rounded-xl border border-primary/30 bg-primary/10 p-3">
                 <BadgeCheck className="mt-0.5 size-5 text-primary" />
                 <div>
-                  <p className="text-sm font-semibold text-primary">Verifizierung abgeschlossen</p>
+                  <p className="text-sm font-semibold text-primary">{t("app.common.verificationComplete")}</p>
                   <p className="text-xs text-muted-foreground">
                     {data.method === "guardian_consent"
-                      ? "Identität geprüft · Alter geprüft (Einverständnis und Ausweis)"
-                      : "Identität geprüft · Alter geprüft"}
-                    {" · "}
-                    {formatDate(data.verifiedAt)}
+                      ? t("app.verificationCard.identityAndAgeCheckedConsent")
+                      : t("app.verificationCard.identityAndAgeChecked")}
+                    {" "}
+                    {t("app.verificationCard.onDate", { date: formatDate(data.verifiedAt, intl) })}
                   </p>
                 </div>
               </div>
             ) : (
               <p className="text-xs text-muted-foreground">
                 {data.kind === "youth"
-                  ? "Zwei Schritte: (1) Ein Elternteil legt ein Eltern-Konto an und weist sich dort aus – das ist Pflicht für deine Sicherheit. (2) Du reichst die unterschriebene Einverständniserklärung und deinen eigenen Ausweis ein. Nach der Prüfung durch unser Team bist du verifiziert und kannst bieten."
-                  : "Nach erfolgreicher Prüfung erscheint die Kennzeichnung „Identität geprüft“ bei Angeboten und auf dem Profil. Ohne abgeschlossene Verifizierung kannst du keine Aufträge erstellen oder annehmen und keine Nachrichten senden."}
+                  ? t("app.verificationCard.twoSteps1AParent")
+                  : t("app.verificationCard.afterASuccessfulCheckThe")}
               </p>
             )}
 
             <p className="text-xs">
-              <span className="text-muted-foreground">Status: </span>
-              <strong>{VERIFICATION_STATUS_LABEL[data.status]}</strong>
+              <span className="text-muted-foreground">{t("app.verificationCard.status")}{" "}</span>
+              <strong>{tm(VERIFICATION_STATUS_LABEL[data.status])}</strong>
             </p>
 
             <div className="space-y-3">
               {data.emailConfirmed !== null && (
                 <StatusRow
                   icon={<MailCheck className="size-4" />}
-                  title="E-Mail-Adresse"
-                  detail={data.emailConfirmed ? "Bestätigt." : "Noch nicht bestätigt."}
+                  title={t("app.verificationCard.email")}
+                  detail={data.emailConfirmed ? t("app.common.confirmed") : t("app.verificationCard.notConfirmedYet")}
                   tone={data.emailConfirmed ? "ok" : "todo"}
                 />
               )}
@@ -160,17 +165,17 @@ export function VerificationCard() {
                       <Users className="size-4" />
                     )
                   }
-                  title="Eltern-Konto"
+                  title={t("app.verificationCard.parentAccount")}
                   detail={
                     data.guardianAccount.state === "active"
                       ? data.guardianAccount.paused
-                        ? "Verknüpft – von deinen Eltern pausiert."
+                        ? t("app.verificationCard.linkedPausedByYourParents")
                         : data.guardianAccount.parentConfirmation === "complete"
-                          ? "Verknüpft, verifiziert, Einwilligung liegt vor."
-                          : "Elternbestätigung ausstehend: Deine Eltern müssen ihr Konto noch verifizieren lassen und die Einwilligung abgeben."
+                          ? t("app.verificationCard.linkedVerifiedConsentGiven")
+                          : t("app.verificationCard.parentalConfirmationPendingYourParents")
                       : data.guardianAccount.state === "invited"
-                        ? "Eingeladen – deine Eltern haben das Konto noch nicht angelegt."
-                        : "Noch nicht angelegt (Pflicht)."
+                        ? t("app.verificationCard.invitedYourParentsHaventSet")
+                        : t("app.verificationCard.notSetUpYetRequired")
                   }
                   tone={
                     data.guardianAccount.state === "active" && data.guardianAccount.parentConfirmation === "complete"
@@ -195,9 +200,9 @@ export function VerificationCard() {
                       <ShieldAlert className="size-4" />
                     )
                   }
-                  title="Einverständnis & Ausweis"
-                  detail={youthRow(data.guardian).detail}
-                  tone={youthRow(data.guardian).tone}
+                  title={t("app.verificationCard.consentId")}
+                  detail={youthRow(data.guardian, { t, tm, intl }).detail}
+                  tone={youthRow(data.guardian, { t, tm, intl }).tone}
                 />
               )}
 
@@ -212,15 +217,15 @@ export function VerificationCard() {
                       <ShieldAlert className="size-4" />
                     )
                   }
-                  title={data.kind === "pro" ? "Gewerbe & Profil geprüft" : "Profil geprüft"}
+                  title={data.kind === "pro" ? t("app.verificationCard.businessProfileChecked") : t("app.verificationCard.profileChecked")}
                   detail={
                     data.verifiedAt
-                      ? "Geprüft vom GreenMatch-Team."
+                      ? t("app.verificationCard.checkedByTheGreenmatchTeam")
                       : data.identity.state === "pending"
-                        ? `Anfrage vom ${formatDate(data.identity.sentAt)} wird geprüft.`
+                        ? t("app.verificationCard.requestFromIsBeingChecked", { sentAt: formatDate(data.identity.sentAt, intl) })
                         : data.kind === "pro"
-                          ? "Halte Gewerbeanmeldung und USt-IdNr. bereit – wir melden uns bei Rückfragen."
-                          : "Noch nicht beantragt."
+                          ? t("app.verificationCard.haveYourTradeRegistrationAnd")
+                          : t("app.verificationCard.notRequestedYet")
                   }
                   tone={data.verifiedAt ? "ok" : data.identity.state === "pending" ? "wait" : "todo"}
                 />
@@ -264,12 +269,11 @@ export function VerificationCard() {
             {data.guardian && (
               <div className="space-y-2">
                 <p className="text-xs text-muted-foreground">
-                  Freigabe-Anfragen für einzelne Aufträge gehen an{" "}
-                  <strong>{data.guardian.emailMasked ?? "die Login-Adresse des Eltern-Kontos"}</strong>
-                  {data.guardian.emailMasked && data.guardianAccount?.state === "active"
-                    ? " und an die Login-Adresse des Eltern-Kontos"
-                    : ""}
-                  . Entschieden wird im Eltern-Konto.
+                  {t("app.verificationCard.approvalRequestsForIndividualJobs")}{" "}
+                  <strong>{data.guardian.emailMasked ?? t("app.verificationCard.theParentAccountsLoginAddress")}</strong>
+                  {t("app.verificationCard.decisionsAreMadeInThe", { x: data.guardian.emailMasked && data.guardianAccount?.state === "active"
+                    ? t("app.verificationCard.andToTheParentAccounts")
+                    : "" })}
                 </p>
                 {editingEmail ? (
                   <div className="space-y-2">
@@ -277,7 +281,7 @@ export function VerificationCard() {
                       type="email"
                       value={guardianEmail}
                       onChange={(e) => setGuardianEmail(e.target.value)}
-                      placeholder="E-Mail-Adresse deiner Eltern"
+                      placeholder={t("app.common.yourParentsEmailAddress")}
                     />
                     <div className="flex gap-2">
                       <Button
@@ -286,10 +290,10 @@ export function VerificationCard() {
                         disabled={!emailLooksValid || changeEmail.isPending}
                         onClick={() => changeEmail.mutate(guardianEmail.trim())}
                       >
-                        Speichern
+                        {t("app.common.save")}
                       </Button>
                       <Button size="sm" variant="ghost" onClick={() => setEditingEmail(false)}>
-                        Abbrechen
+                        {t("app.common.cancel")}
                       </Button>
                     </div>
                   </div>
@@ -299,7 +303,7 @@ export function VerificationCard() {
                     onClick={() => setEditingEmail(true)}
                     className="text-xs text-muted-foreground underline hover:text-foreground"
                   >
-                    Eltern-E-Mail ändern
+                    {t("app.verificationCard.changeParentEmail")}
                   </button>
                 )}
               </div>
@@ -316,12 +320,12 @@ export function VerificationCard() {
                       }}
                     />
                     <Button variant="ghost" size="sm" onClick={() => setShowIdForm(false)}>
-                      Abbrechen
+                      {t("app.common.cancel")}
                     </Button>
                   </div>
                 ) : (
                   <Button className="w-full" onClick={() => setShowIdForm(true)}>
-                    Ausweisprüfung starten
+                    {t("app.verificationCard.startIdCheck")}
                   </Button>
                 )}
               </>
@@ -340,30 +344,31 @@ export function VerificationCard() {
  * weil sie bis dahin nicht bieten können. Führt zur Unterlagen-Einreichung im Profil.
  */
 export function GuardianConsentBanner() {
+  const { t } = useI18n();
   const { data } = useVerification();
 
   if (!data || data.kind !== "youth" || data.verifiedAt || !data.guardian) return null;
   const pending = data.guardian.state === "pending";
 
   return (
-    <div className="flex flex-col gap-3 rounded-2xl border border-amber-400/30 bg-amber-400/10 p-4 sm:flex-row sm:items-center sm:justify-between">
+    <div className="flex flex-col gap-3 rounded-2xl border border-warning-line bg-warning-soft p-4 sm:flex-row sm:items-center sm:justify-between">
       <div className="flex items-start gap-3">
-        <ShieldAlert className="mt-0.5 size-5 shrink-0 text-amber-400" />
+        <ShieldAlert className="mt-0.5 size-5 shrink-0 text-warning" />
         <div>
           <p className="text-sm font-semibold">
-            {pending ? "Wir prüfen deine Unterlagen" : "Verifizierung fehlt"}
+            {pending ? t("app.verificationCard.wereCheckingYourDocuments") : t("app.verificationCard.verificationMissing")}
           </p>
           <p className="text-xs text-muted-foreground">
             {pending
-              ? "Sobald unser Team alles geprüft hat, kannst du bieten und Angebote einstellen."
-              : "Lade deine Eltern zum Eltern-Konto ein und reiche die Einverständniserklärung und deinen Ausweis ein – erst nach der Prüfung kannst du bieten und Angebote einstellen."}
+              ? t("app.verificationCard.onceOurTeamHasChecked")
+              : t("app.verificationCard.inviteYourParentsToThe")}
           </p>
         </div>
       </div>
       {!pending && (
         <Button asChild size="sm">
           <Link to="/profile" hash="verification">
-            Jetzt starten
+            {t("app.verificationCard.startNow")}
           </Link>
         </Button>
       )}

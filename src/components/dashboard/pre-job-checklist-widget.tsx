@@ -1,6 +1,8 @@
+import { serviceParts } from "@/lib/dashboard-format";
 import { useState } from "react";
 import { ClipboardCheck, MapPin } from "lucide-react";
 import { useChecklist } from "@/lib/use-checklist";
+import { useI18n } from "@/lib/i18n";
 
 export interface UpcomingJob {
   id: string;
@@ -14,23 +16,23 @@ export interface UpcomingJob {
 const PACKING_ITEMS = [
   {
     id: "details",
-    label: "Auftragsdetails nochmal gelesen – Adresse, Uhrzeit, Wunsch des Kunden",
+    label: "app.preJobChecklistWidget.readTheJobDetailsAgain",
   },
   {
     id: "tools",
-    label: "Passendes Werkzeug eingepackt (z. B. Rasenmäher, Heckenschere, Harke)",
+    label: "app.preJobChecklistWidget.packedTheRightToolsE",
   },
-  { id: "safety", label: "Handschuhe & Schutzausrüstung dabei" },
-  { id: "water", label: "Wasser bzw. Verpflegung für dich selbst eingepackt" },
+  { id: "safety", label: "app.preJobChecklistWidget.glovesProtectiveEquipmentWithMe" },
+  { id: "water", label: "app.preJobChecklistWidget.packedWaterAndFoodFor" },
   {
     id: "photo-before",
-    label: "Vorher-Foto machen (für Nachweis & spätere Bewertung)",
+    label: "app.preJobChecklistWidget.takeABeforePhotoAs",
   },
   {
     id: "contact",
-    label: "Chat mit dem Kunden geöffnet, falls niemand da ist",
+    label: "app.preJobChecklistWidget.chatWithTheCustomerOpen",
   },
-  { id: "invoice", label: "Quittung bzw. Zahlungsbeleg vorbereitet" },
+  { id: "invoice", label: "app.preJobChecklistWidget.receiptOrProofOfPayment" },
 ];
 
 function formatWhen(iso: string | null, intlLocale: string) {
@@ -51,6 +53,7 @@ export function PreJobChecklistWidget({
   jobs: UpcomingJob[];
   intlLocale: string;
 }) {
+  const { t, tm } = useI18n();
   const [activeIndex, setActiveIndex] = useState(0);
   const job = jobs[activeIndex];
   const { checked, toggle } = useChecklist(
@@ -63,33 +66,29 @@ export function PreJobChecklistWidget({
       <div className="flex h-full flex-col items-center justify-center gap-2 p-6 text-center">
         <ClipboardCheck className="size-6 text-muted-foreground/40" />
         <p className="text-sm text-muted-foreground">
-          Sobald ein Auftrag bestätigt ist, siehst du hier vor dem Einsatz
-          nochmal alle Details und eine Packliste.
+          {t("app.preJobChecklistWidget.asSoonAsAJob")}
         </p>
       </div>
     );
   }
 
   return (
-    <div className="flex h-full flex-col p-5">
+    <div className="flex h-full flex-col p-4 sm:p-6">
       <div className="flex items-start justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <ClipboardCheck className="size-4 text-primary" />
-          <h3 className="font-brand font-semibold">Vor dem Einsatz</h3>
-        </div>
-        <span className="shrink-0 text-xs font-medium text-muted-foreground">
+        <h3 className="font-brand text-xl leading-none">{t("app.common.beforeTheJob")}</h3>
+        <span className="shrink-0 text-sm tabular-nums text-muted-foreground">
           {doneCount}/{PACKING_ITEMS.length}
         </span>
       </div>
 
       {jobs.length > 1 && (
-        <div className="mt-2 flex gap-1.5 overflow-x-auto pb-0.5">
+        <div className="no-scrollbar mt-3 flex gap-1.5 overflow-x-auto">
           {jobs.map((j, i) => (
             <button
               key={j.id}
               type="button"
               onClick={() => setActiveIndex(i)}
-              className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors ${
+              className={`shrink-0 rounded-full px-3 py-1.5 text-sm font-medium ${
                 i === activeIndex
                   ? "bg-primary text-primary-foreground"
                   : "bg-muted text-muted-foreground hover:bg-muted/70"
@@ -101,20 +100,20 @@ export function PreJobChecklistWidget({
         </div>
       )}
 
-      <div className="mt-3 space-y-1.5 rounded-xl border border-border/60 bg-muted/20 p-3 text-xs">
+      <div className="mt-4 space-y-1.5 rounded-lg bg-muted p-3 text-sm">
         <p>
-          <span className="text-muted-foreground">Kunde: </span>
+          <span className="text-muted-foreground">{t("app.preJobChecklistWidget.customer")}{" "}</span>
           <span className="font-medium text-foreground">{job.customerName}</span>
         </p>
         <p>
-          <span className="text-muted-foreground">Was wollte der Kunde: </span>
+          <span className="text-muted-foreground">{t("app.preJobChecklistWidget.task")}{" "}</span>
           <span className="font-medium text-foreground">
-            {job.serviceType}
+            {tm(serviceParts(job.serviceType).name)}
             {job.description ? ` – ${job.description}` : ""}
           </span>
         </p>
         <p>
-          <span className="text-muted-foreground">Termin: </span>
+          <span className="text-muted-foreground">{t("app.preJobChecklistWidget.appointment")}{" "}</span>
           <span className="font-medium text-foreground">
             {formatWhen(job.scheduledAt, intlLocale)}
           </span>
@@ -127,17 +126,17 @@ export function PreJobChecklistWidget({
         </p>
       </div>
 
-      <div className="mt-3 flex-1 space-y-2 overflow-y-auto pr-1">
+      <div className="-mx-2 mt-3">
         {PACKING_ITEMS.map((item) => (
           <label
             key={item.id}
-            className="flex cursor-pointer items-start gap-2.5 rounded-lg px-1.5 py-1 text-xs transition-colors hover:bg-muted/40"
+            className="flex cursor-pointer min-h-10 items-start gap-3 rounded-lg px-2 py-2 text-sm hover:bg-muted"
           >
             <input
               type="checkbox"
               checked={!!checked[item.id]}
               onChange={() => toggle(item.id)}
-              className="mt-0.5 size-3.5 shrink-0 rounded border-border accent-primary"
+              className="mt-0.5 size-4 shrink-0 rounded border-border accent-primary"
             />
             <span
               className={
@@ -146,7 +145,7 @@ export function PreJobChecklistWidget({
                   : "text-foreground"
               }
             >
-              {item.label}
+              {t(item.label)}
             </span>
           </label>
         ))}

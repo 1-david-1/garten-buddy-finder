@@ -24,6 +24,7 @@ import {
 } from "@/lib/messaging.functions";
 import { whenInWords, type SimpleConversation } from "@/lib/simple-view";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/lib/i18n";
 
 const SHOWN = 4;
 
@@ -41,6 +42,7 @@ export function SimpleChat({
   /** Unterhaltungen mit diesem Helfer, die neueste zuerst */
   conversations: SimpleConversation[];
 }) {
+  const { t, tm, intl } = useI18n();
   const queryClient = useQueryClient();
   const notify = useNotice();
   const getFn = useServerFn(getConversationMessages);
@@ -138,13 +140,13 @@ export function SimpleChat({
       setText("");
       notify({
         tone: "good",
-        text: `Deine Nachricht an ${helperName} ist verschickt.`,
+        text: t("app.simpleChat.yourMessageToHasBeen", { helperName }),
       });
       void queryClient.invalidateQueries({
         queryKey: ["simple-messages", helperId],
       });
     },
-    onError: (e) => notify({ tone: "bad", text: problemText(e) }),
+    onError: (e) => notify({ tone: "bad", text: problemText(e, t, tm) }),
     onSettled: () =>
       queryClient.invalidateQueries({ queryKey: ["dashboard-conversations"] }),
   });
@@ -153,26 +155,26 @@ export function SimpleChat({
   const shown = all ? messages : messages.slice(-SHOWN);
 
   return (
-    <Section id="nachrichten" title="Nachrichten" icon={<MessageSquare />}>
+    <Section id="nachrichten" title={t("app.common.messages")} icon={<MessageSquare />}>
       <div className={cn(cardClass, "space-y-5 p-5 sm:p-7")}>
       {query.isError && (
         <div className="space-y-3">
           <p className="text-xl text-destructive">
-            Die Nachrichten konnten nicht geladen werden.
+            {t("app.simpleChat.theMessagesCouldntBeLoaded")}
           </p>
           <BigButton look="plain" onClick={() => query.refetch()}>
-            Noch einmal versuchen
+            {t("app.common.tryAgain")}
           </BigButton>
         </div>
       )}
       {messages.length > shown.length && (
         <BigButton look="plain" onClick={() => setAll(true)}>
-          Ältere Nachrichten zeigen
+          {t("app.simpleChat.showOlderMessages")}
         </BigButton>
       )}
       <div ref={listRef} className="space-y-4">
         {query.isLoading && (
-          <p className="text-xl">Nachrichten werden geladen …</p>
+          <p className="text-xl">{t("app.simpleChat.loadingMessages")}</p>
         )}
         {shown.map((m) => {
           const theirs = m.senderId === helperId;
@@ -188,9 +190,9 @@ export function SimpleChat({
             >
               <p className="text-lg text-muted-foreground">
                 <strong className="text-foreground">
-                  {theirs ? helperName : "Du"}
+                  {theirs ? helperName : t("app.simpleChat.you")}
                 </strong>
-                , {whenInWords(m.createdAt)}
+                , {whenInWords(m.createdAt, undefined, intl)}
               </p>
               <p className="mt-1 whitespace-pre-wrap break-words text-xl">
                 {m.body}
@@ -208,7 +210,7 @@ export function SimpleChat({
           if (!text.trim()) {
             notify({
               tone: "bad",
-              text: "Bitte schreib zuerst etwas in das Feld.",
+              text: t("app.simpleChat.pleaseWriteSomethingInThe"),
             });
             return;
           }
@@ -216,7 +218,7 @@ export function SimpleChat({
         }}
       >
         <label htmlFor="simple-message" className="block text-xl font-semibold">
-          Schreib {helperName} etwas
+          {t("app.simpleChat.writeSomethingTo", { helperName })}
         </label>
         <textarea
           id="simple-message"
@@ -231,12 +233,12 @@ export function SimpleChat({
         />
         {containsPrivateContact(text) && (
           <p role="alert" className="text-lg font-semibold text-destructive">
-            {CONTACT_WARNING}
+            {tm(CONTACT_WARNING)}
           </p>
         )}
         <BigButton type="submit" disabled={send.isPending}>
           <Send aria-hidden className="size-6" />
-          {send.isPending ? "Wird verschickt …" : "Nachricht abschicken"}
+          {send.isPending ? t("app.common.sending") : t("app.simpleChat.sendMessage")}
         </BigButton>
       </form>
       </div>

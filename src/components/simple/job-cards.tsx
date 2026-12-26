@@ -45,6 +45,7 @@ import {
 } from "@/lib/simple-view";
 import { useReschedule, useRescheduleProposals } from "@/lib/use-reschedule";
 import { cn, formatEuros } from "@/lib/utils";
+import { useI18n } from "@/lib/i18n";
 
 export type MyGig = Awaited<ReturnType<typeof getMyGigs>>["gigs"][number];
 
@@ -85,6 +86,7 @@ export function JobCard({
   /** Nur in der Liste aller Termine: führt zu den Nachrichten mit diesem Helfer */
   onMessage?: () => void;
 }) {
+  const { t, tm, intl } = useI18n();
   const notify = useNotice();
   const refresh = useRefresh();
   const [changing, setChanging] = useState(false);
@@ -132,7 +134,7 @@ export function JobCard({
       : infoQuery.data;
 
   const settled = {
-    onError: (e: unknown) => notify({ tone: "bad", text: problemText(e) }),
+    onError: (e: unknown) => notify({ tone: "bad", text: problemText(e, t, tm) }),
     onSettled: () => {
       setAsking(null);
       refresh();
@@ -145,8 +147,8 @@ export function JobCard({
         tone: "good",
         text:
           res.payout === "disputed"
-            ? "Die Arbeit ist als erledigt eingetragen. Die Bezahlung wird noch geklärt."
-            : "Alles eingetragen: Die Arbeit ist erledigt und bezahlt.",
+            ? t("app.jobCards.theWorkIsRecordedAs")
+            : t("app.jobCards.allRecordedTheWorkIs"),
       }),
     ...settled,
   });
@@ -156,7 +158,7 @@ export function JobCard({
     onSuccess: () =>
       notify({
         tone: "good",
-        text: `Der Termin ist abgesagt. ${helperName} bekommt Bescheid.`,
+        text: t("app.jobCards.theAppointmentIsCancelledWill", { helperName }),
       }),
     ...settled,
   });
@@ -169,21 +171,21 @@ export function JobCard({
       notify({
         tone: "good",
         text:
-          res.guardian?.message ??
-          `Dein Termin ist bei ${helperName} angekommen.`,
+          tm(res.guardian?.message) ??
+          t("app.jobCards.hasReceivedYourAppointment", { helperName }),
       });
     },
     ...settled,
   });
 
-  const title = plainTitle(gig.title);
-  const price = formatEuros(gig.budget_cents);
+  const title = tm(plainTitle(gig.title));
+  const price = formatEuros(gig.budget_cents, intl);
   const headline = {
-    planned: `${helperName} kommt ${gig.scheduled_at ? whenInWords(gig.scheduled_at) : ""}.`,
-    waiting: `Du hast ${helperName} gefragt. Die Zusage fehlt noch.`,
-    date: `Wann soll ${helperName} kommen?`,
-    finish: "Ist die Arbeit fertig?",
-    pay: `Hast du ${helperName} bezahlt?`,
+    planned: t("app.jobCards.isComing", { helperName, x: gig.scheduled_at ? whenInWords(gig.scheduled_at, undefined, intl) : "" }),
+    waiting: t("app.jobCards.youveAskedTheyHaventAccepted", { helperName }),
+    date: t("app.jobCards.whenShouldCome", { helperName }),
+    finish: t("app.jobCards.isTheWorkFinished"),
+    pay: t("app.jobCards.haveYouPaid", { helperName }),
     review: "",
     done: "",
   }[step];
@@ -195,33 +197,29 @@ export function JobCard({
         <div className="min-w-[min(100%,18rem)] flex-1 space-y-4">
           <h3 className="font-brand text-3xl leading-tight">{headline}</h3>
           <p className="text-xl leading-relaxed">
-            {title}
-            {gig.address ? `, ${gig.address}` : ""}. Preis:{" "}
+            {t("app.jobCards.price", { title, x: gig.address ? `, ${gig.address}` : "" })}{" "}
             <strong>{price}</strong>.
           </p>
           {step === "waiting" && gig.scheduled_at && (
             <p className="text-xl">
-              Gewünschter Termin: {whenInWords(gig.scheduled_at)}. Du musst
-              nichts weiter tun.
+              {t("app.jobCards.requestedAppointmentYouDontHave", { scheduledat: whenInWords(gig.scheduled_at, undefined, intl) })}
             </p>
           )}
           {step === "planned" && (
             <p className="text-xl">
-              Bezahle {helperName} nach der Arbeit direkt, zum Beispiel bar.
+              {t("app.jobCards.payDirectlyAfterTheWork", { helperName })}
               {movable &&
-                " Passt der Tag nicht mehr? Dann schlag einen anderen vor."}
+                t("app.jobCards.doesTheDayNoLonger")}
             </p>
           )}
           {step === "finish" && (
             <p className="text-xl">
-              Gib {helperName} die {price} direkt, zum Beispiel bar. Drücke
-              danach auf den Knopf.
+              {t("app.jobCards.giveTheDirectlyForExample", { helperName, price })}
             </p>
           )}
           {step === "pay" && (
             <p className="text-xl">
-              Die Arbeit ist fertig. Bezahle {helperName} direkt und drücke
-              danach auf den Knopf.
+              {t("app.jobCards.theWorkIsFinishedPay", { helperName })}
             </p>
           )}
         </div>
@@ -230,12 +228,12 @@ export function JobCard({
       <Progress done={simpleProgress(step, gig.status)} />
 
       {proposal && !proposal.mine && (
-        <div className="space-y-4 rounded-2xl border border-amber-300/50 bg-amber-300/10 p-5">
+        <div className="space-y-4 rounded-2xl border border-warning-line bg-warning-soft p-5">
           <p className="text-xl">
-            {helperName} schlägt einen neuen Termin vor:{" "}
-            <strong>{whenInWords(proposal.newScheduledAt)}</strong>.
+            {t("app.jobCards.suggestsANewAppointment", { helperName })}{" "}
+            <strong>{whenInWords(proposal.newScheduledAt, undefined, intl)}</strong>.
             {gig.scheduled_at &&
-              ` Bisher: ${whenInWords(gig.scheduled_at)}.`}
+              ` ${t("app.jobCards.before", { when: whenInWords(gig.scheduled_at, undefined, intl) })}`}
           </p>
           <div className="flex flex-col gap-4 sm:flex-row sm:flex-wrap">
             <BigButton
@@ -245,7 +243,7 @@ export function JobCard({
               }
             >
               <Check aria-hidden className="size-6" />
-              Neuen Termin annehmen
+              {t("app.jobCards.acceptNewAppointment")}
             </BigButton>
             <BigButton
               look="danger"
@@ -255,7 +253,7 @@ export function JobCard({
               }
             >
               <X aria-hidden className="size-6" />
-              Ablehnen
+              {t("app.common.decline")}
             </BigButton>
           </div>
         </div>
@@ -263,23 +261,22 @@ export function JobCard({
       {proposal?.mine && (
         <div className="space-y-4 rounded-2xl border border-border p-5">
           <p className="text-xl">
-            Du hast <strong>{whenInWords(proposal.newScheduledAt)}</strong>{" "}
-            vorgeschlagen. {helperName} muss noch antworten.
-            {gig.scheduled_at && " Bis dahin gilt der alte Termin."}
+            {t("app.jobCards.youSuggested")}{" "}<strong>{whenInWords(proposal.newScheduledAt, undefined, intl)}</strong>{" "}{t("app.jobCards.stillHasToAnswer", { helperName })}
+            {gig.scheduled_at && t("app.jobCards.untilThenTheOldAppointment")}
           </p>
           <BigButton
             look="plain"
             disabled={move.pending}
             onClick={() => move.withdraw.mutate(proposal.id)}
           >
-            Vorschlag zurückziehen
+            {t("app.jobCards.withdrawSuggestion")}
           </BigButton>
         </div>
       )}
       {moving && movable && (
         <div className="space-y-5">
           {infoQuery.isLoading ? (
-            <p className="text-xl">Freie Zeiten werden geladen …</p>
+            <p className="text-xl">{t("app.common.loadingFreeTimes")}</p>
           ) : info?.bookable ? (
             <>
               <TimePicker info={info} value={newDate} onChange={setNewDate} />
@@ -294,14 +291,13 @@ export function JobCard({
                   }
                 >
                   <CalendarCheck aria-hidden className="size-6" />
-                  {helperName} diesen Termin vorschlagen
+                  {t("app.jobCards.suggestThisAppointmentTo", { helperName })}
                 </BigButton>
               )}
             </>
           ) : (
             <p className="text-xl">
-              Die freien Zeiten sind gerade nicht zu sehen. {info?.reason}{" "}
-              Schreib {helperName} am besten eine Nachricht.
+              {t("app.jobCards.theFreeTimesCantBe", { reason: tm(info?.reason), helperName })}
             </p>
           )}
         </div>
@@ -309,7 +305,7 @@ export function JobCard({
 
       {(step === "date" || changing) &&
         (infoQuery.isLoading ? (
-          <p className="text-xl">Freie Zeiten werden geladen …</p>
+          <p className="text-xl">{t("app.common.loadingFreeTimes")}</p>
         ) : infoQuery.data?.bookable ? (
           <div className="space-y-5">
             <TimePicker info={infoQuery.data} value={when} onChange={setWhen} />
@@ -320,16 +316,14 @@ export function JobCard({
               >
                 <CalendarCheck aria-hidden className="size-6" />
                 {propose.isPending
-                  ? "Wird verschickt …"
-                  : "Diesen Termin vorschlagen"}
+                  ? t("app.common.sending")
+                  : t("app.jobCards.suggestThisAppointment")}
               </BigButton>
             )}
           </div>
         ) : (
           <p className="text-xl">
-            Die freien Zeiten sind gerade nicht zu sehen.{" "}
-            {infoQuery.data?.reason} Schreib {helperName} am besten eine
-            Nachricht.
+            {t("app.jobCards.theFreeTimesCantBe", { reason: tm(infoQuery.data?.reason), helperName })}
           </p>
         ))}
 
@@ -337,45 +331,45 @@ export function JobCard({
         {(step === "finish" || step === "pay") && (
           <BigButton onClick={() => setAsking("done")}>
             <Check aria-hidden className="size-6" />
-            {step === "pay" ? "Ja, ich habe bezahlt" : "Ja, fertig und bezahlt"}
+            {step === "pay" ? t("app.jobCards.yesIvePaid") : t("app.jobCards.yesFinishedAndPaid")}
           </BigButton>
         )}
         {step === "date" && gig.status === "assigned" && (
           <BigButton look="plain" onClick={() => setAsking("done")}>
-            Die Arbeit ist schon fertig und bezahlt
+            {t("app.jobCards.theWorkIsAlreadyFinished")}
           </BigButton>
         )}
         {step === "waiting" && (
           <BigButton look="plain" onClick={() => setChanging(!changing)}>
             <CalendarClock aria-hidden className="size-6" />
-            {changing ? "Termin doch behalten" : "Anderen Tag wählen"}
+            {changing ? t("app.common.keepAppointmentAfterAll") : t("app.jobCards.chooseAnotherDay")}
           </BigButton>
         )}
         {movable && (
           <BigButton look="plain" onClick={() => setMoving(!moving)}>
             <CalendarClock aria-hidden className="size-6" />
-            {moving ? "Termin doch behalten" : "Anderen Tag vorschlagen"}
+            {moving ? t("app.common.keepAppointmentAfterAll") : t("app.jobCards.suggestAnotherDay")}
           </BigButton>
         )}
         {onMessage && (
           <BigButton look="plain" onClick={onMessage}>
             <MessageSquare aria-hidden className="size-6" />
-            Nachricht schreiben
+            {t("app.common.writeAMessage")}
           </BigButton>
         )}
         {step !== "pay" && (
           <BigButton look="danger" onClick={() => setAsking("cancel")}>
             <X aria-hidden className="size-6" />
-            {step === "waiting" ? "Anfrage zurückziehen" : "Absagen"}
+            {step === "waiting" ? t("app.jobCards.withdrawRequest") : t("app.common.cancel2")}
           </BigButton>
         )}
       </div>
 
       <AskFirst
         open={asking === "done"}
-        title={`Hast du ${helperName} ${price} gegeben?`}
-        text="Drücke nur auf „Ja“, wenn die Arbeit fertig ist und du bezahlt hast. Das lässt sich nicht zurücknehmen. GreenMatch überweist kein Geld."
-        yes="Ja, bezahlt"
+        title={t("app.jobCards.didYouGive", { helperName, price })}
+        text={t("app.jobCards.onlyPressYesIfThe")}
+        yes={t("app.common.yesPaid")}
         pending={complete.isPending}
         onYes={() => complete.mutate()}
         onClose={() => setAsking(null)}
@@ -384,18 +378,18 @@ export function JobCard({
         open={asking === "cancel"}
         title={
           step === "waiting"
-            ? "Möchtest du die Anfrage zurückziehen?"
-            : "Möchtest du wirklich absagen?"
+            ? t("app.jobCards.wouldYouLikeToWithdraw")
+            : t("app.jobCards.doYouReallyWantTo")
         }
-        text={`${helperName} bekommt sofort Bescheid und sieht den Grund. Was ist der Grund?`}
-        yes={step === "waiting" ? "Ja, zurückziehen" : "Ja, absagen"}
-        no="Nein, zurück"
+        text={t("app.jobCards.willBeToldRightAway", { helperName })}
+        yes={step === "waiting" ? t("app.common.yesWithdraw") : t("app.jobCards.yesCancel")}
+        no={t("app.common.noGoBack")}
         danger
         pending={cancel.isPending}
         onYes={() => (reason ? cancel.mutate(reason) : setReasonMissing(true))}
         onClose={() => setAsking(null)}
       >
-        <div role="radiogroup" aria-label="Grund" className="grid gap-2">
+        <div role="radiogroup" aria-label={t("app.common.reason")} className="grid gap-2">
           {(step === "finish"
             ? [NO_SHOW, ...CANCEL_REASONS]
             : CANCEL_REASONS
@@ -411,14 +405,14 @@ export function JobCard({
                 onChange={() => setReason(r)}
                 className="size-6 shrink-0 accent-primary"
               />
-              {r}
+              {tm(r)}
             </label>
           ))}
         </div>
         <div role="alert">
           {reasonMissing && !reason && (
             <p className="font-semibold text-destructive">
-              Bitte wähle zuerst einen Grund aus.
+              {t("app.jobCards.pleaseChooseAReasonFirst")}
             </p>
           )}
         </div>
@@ -429,6 +423,7 @@ export function JobCard({
 
 /** Ein Helfer möchte einen ausgeschriebenen Auftrag übernehmen. */
 export function OfferCard({ bid }: { bid: SimpleBid }) {
+  const { t, tm, intl } = useI18n();
   const notify = useNotice();
   const refresh = useRefresh();
   const acceptFn = useServerFn(acceptBid);
@@ -438,7 +433,7 @@ export function OfferCard({ bid }: { bid: SimpleBid }) {
   const [countering, setCountering] = useState(false);
   const [counterText, setCounterText] = useState("");
   const settled = {
-    onError: (e: unknown) => notify({ tone: "bad", text: problemText(e) }),
+    onError: (e: unknown) => notify({ tone: "bad", text: problemText(e, t, tm) }),
     onSettled: () => {
       setAsking(null);
       refresh();
@@ -450,8 +445,8 @@ export function OfferCard({ bid }: { bid: SimpleBid }) {
       notify({
         tone: "good",
         text:
-          res.guardian?.message ??
-          `Du hast das Angebot von ${bid.helperName} angenommen.`,
+          tm(res.guardian?.message) ??
+          t("app.jobCards.youveAcceptedTheOfferFrom", { helperName: bid.helperName }),
       }),
     ...settled,
   });
@@ -460,7 +455,7 @@ export function OfferCard({ bid }: { bid: SimpleBid }) {
     onSuccess: () =>
       notify({
         tone: "good",
-        text: `Du hast das Angebot von ${bid.helperName} abgelehnt.`,
+        text: t("app.jobCards.youveDeclinedTheOfferFrom", { helperName: bid.helperName }),
       }),
     ...settled,
   });
@@ -471,7 +466,7 @@ export function OfferCard({ bid }: { bid: SimpleBid }) {
       setCountering(false);
       notify({
         tone: "good",
-        text: `Dein Preis ist bei ${bid.helperName} angekommen.`,
+        text: t("app.jobCards.hasReceivedYourPrice", { helperName: bid.helperName }),
       });
     },
     ...settled,
@@ -481,14 +476,14 @@ export function OfferCard({ bid }: { bid: SimpleBid }) {
     if (!cents) {
       notify({
         tone: "bad",
-        text: "Bitte schreib einen Betrag in Euro, zum Beispiel 30.",
+        text: t("app.jobCards.pleaseWriteAnAmountIn"),
       });
       return;
     }
     counter.mutate(cents);
   };
-  const title = plainTitle(bid.gigTitle);
-  const price = formatEuros(bid.priceCents);
+  const title = tm(plainTitle(bid.gigTitle));
+  const price = formatEuros(bid.priceCents, intl);
 
   return (
     <article className={cn(cardClass, "space-y-5 p-5 sm:p-7")}>
@@ -496,17 +491,17 @@ export function OfferCard({ bid }: { bid: SimpleBid }) {
         <Initials name={bid.helperName} />
         <h3 className="min-w-[min(100%,16rem)] flex-1 font-brand text-3xl leading-tight">
           {bid.waiting
-            ? `Du hast ${bid.helperName} ${price} vorgeschlagen.`
-            : `${bid.helperName} möchte das für ${price} machen.`}
+            ? t("app.jobCards.youSuggestedTo", { helperName: bid.helperName, price })
+            : t("app.jobCards.wouldDoItFor", { helperName: bid.helperName, price })}
         </h3>
       </div>
       <p className="text-xl">
-        Deine Arbeit: <strong>{title}</strong>
-        {bid.waiting && ". Die Antwort fehlt noch. Du musst nichts weiter tun."}
+        {t("app.jobCards.yourWork")}{" "}<strong>{title}</strong>
+        {bid.waiting && t("app.jobCards.noAnswerYetYouDont")}
       </p>
       {bid.message && (
         <p className="border-l-4 border-primary pl-4 text-xl">
-          „{bid.message}“
+          {t("app.common.quoted", { text: bid.message })}
         </p>
       )}
       {!bid.waiting && (
@@ -517,15 +512,15 @@ export function OfferCard({ bid }: { bid: SimpleBid }) {
           <div className="flex flex-col gap-4 sm:flex-row sm:flex-wrap">
             <BigButton onClick={() => setAsking("yes")}>
               <Check aria-hidden className="size-6" />
-              Ja, annehmen
+              {t("app.jobCards.yesAccept")}
             </BigButton>
             <BigButton look="danger" onClick={() => setAsking("no")}>
               <X aria-hidden className="size-6" />
-              Nein, danke
+              {t("app.jobCards.noThankYou")}
             </BigButton>
             <BigButton look="plain" onClick={() => setCountering(!countering)}>
               <Euro aria-hidden className="size-6" />
-              Anderen Preis vorschlagen
+              {t("app.jobCards.suggestAnotherPrice")}
             </BigButton>
           </div>
           {countering && (
@@ -537,7 +532,7 @@ export function OfferCard({ bid }: { bid: SimpleBid }) {
               }}
             >
               <label className="block text-xl">
-                Dein Preis in Euro
+                {t("app.jobCards.yourPriceInEuros")}
                 <input
                   value={counterText}
                   inputMode="decimal"
@@ -546,7 +541,7 @@ export function OfferCard({ bid }: { bid: SimpleBid }) {
                 />
               </label>
               <BigButton type="submit" disabled={counter.isPending}>
-                {counter.isPending ? "Wird verschickt …" : "Preis abschicken"}
+                {counter.isPending ? t("app.common.sending") : t("app.jobCards.sendPrice")}
               </BigButton>
             </form>
           )}
@@ -554,18 +549,18 @@ export function OfferCard({ bid }: { bid: SimpleBid }) {
       )}
       <AskFirst
         open={asking === "yes"}
-        title={`${bid.helperName} für ${price} nehmen?`}
-        text={`Arbeit: ${title}. Andere Helfer bekommen dann eine Absage.`}
-        yes="Ja, annehmen"
+        title={t("app.jobCards.chooseFor", { helperName: bid.helperName, price })}
+        text={t("app.jobCards.workOtherHelpersWillThen", { title })}
+        yes={t("app.jobCards.yesAccept")}
         pending={accept.isPending}
         onYes={() => accept.mutate()}
         onClose={() => setAsking(null)}
       />
       <AskFirst
         open={asking === "no"}
-        title={`Angebot von ${bid.helperName} ablehnen?`}
-        text={`Arbeit: ${title}, ${price}.`}
-        yes="Ja, ablehnen"
+        title={t("app.jobCards.declineTheOfferFrom", { helperName: bid.helperName })}
+        text={t("app.jobCards.workLine", { title, price })}
+        yes={t("app.jobCards.yesDecline")}
         danger
         pending={decline.isPending}
         onYes={() => decline.mutate()}
@@ -576,11 +571,11 @@ export function OfferCard({ bid }: { bid: SimpleBid }) {
 }
 
 const STAR_WORDS = [
-  "Schlecht",
-  "Nicht so gut",
-  "In Ordnung",
-  "Gut",
-  "Sehr gut",
+  "app.jobCards.poor",
+  "app.jobCards.notSoGood",
+  "app.jobCards.okay",
+  "app.jobCards.good",
+  "app.jobCards.veryGood",
 ];
 
 /** Eine erledigte Arbeit - mit der Frage "Wie war es?", solange noch keine Bewertung da ist. */
@@ -593,6 +588,7 @@ export function PastJob({
   step: SimpleStep;
   helperName: string;
 }) {
+  const { t, tm, intl } = useI18n();
   const notify = useNotice();
   const refresh = useRefresh();
   const reviewFn = useServerFn(createReview);
@@ -604,22 +600,22 @@ export function PastJob({
         data: { gigId: gig.id, rating: stars, comment: comment.trim() },
       }),
     onSuccess: () =>
-      notify({ tone: "good", text: "Danke, deine Bewertung ist gespeichert." }),
-    onError: (e) => notify({ tone: "bad", text: problemText(e) }),
+      notify({ tone: "good", text: t("app.jobCards.thankYouYourReviewHas") }),
+    onError: (e) => notify({ tone: "bad", text: problemText(e, t, tm) }),
     onSettled: refresh,
   });
 
   return (
     <li className="space-y-4 py-5">
       <p className="text-xl">
-        <strong>{plainTitle(gig.title)}</strong>
-        {gig.scheduled_at ? ` ${whenInWords(gig.scheduled_at)}` : ""},{" "}
-        {formatEuros(gig.budget_cents)}
+        <strong>{tm(plainTitle(gig.title))}</strong>
+        {gig.scheduled_at ? ` ${whenInWords(gig.scheduled_at, undefined, intl)}` : ""},{" "}
+        {formatEuros(gig.budget_cents, intl)}
       </p>
       {step === "review" && (
         <div className="space-y-4">
           <p id={`stars-${gig.id}`} className="text-xl">
-            Wie war es mit {helperName}?
+            {t("app.jobCards.howWasItWith", { helperName })}
           </p>
           <div
             role="group"
@@ -631,7 +627,7 @@ export function PastJob({
                 key={word}
                 type="button"
                 aria-pressed={stars === i + 1}
-                aria-label={`${i + 1} von 5 Sternen: ${word}`}
+                aria-label={t("app.jobCards.of5Stars", { x: i + 1, word: t(word) })}
                 onClick={() => setStars(i + 1)}
                 className="flex size-14 items-center justify-center rounded-2xl border border-input bg-secondary/60 hover:bg-accent"
               >
@@ -640,7 +636,7 @@ export function PastJob({
                   className={cn(
                     "size-8",
                     i < stars
-                      ? "fill-amber-300 text-amber-300"
+                      ? "fill-star text-star"
                       : "text-muted-foreground",
                   )}
                 />
@@ -648,15 +644,14 @@ export function PastJob({
             ))}
             {stars > 0 && (
               <span className="pl-2 text-xl font-semibold">
-                {STAR_WORDS[stars - 1]}
+                {t(STAR_WORDS[stars - 1])}
               </span>
             )}
           </div>
           {stars > 0 && (
             <>
               <label className="block text-xl">
-                Möchtest du noch etwas dazu schreiben? Du kannst das Feld leer
-                lassen.
+                {t("app.jobCards.wouldYouLikeToWrite")}
                 <textarea
                   rows={2}
                   maxLength={2000}
@@ -670,8 +665,8 @@ export function PastJob({
                 onClick={() => review.mutate()}
               >
                 {review.isPending
-                  ? "Wird gespeichert …"
-                  : "Bewertung abschicken"}
+                  ? t("app.common.saving")
+                  : t("app.jobCards.sendReview")}
               </BigButton>
             </>
           )}

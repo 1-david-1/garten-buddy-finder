@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { ExternalLink, FileUp, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import GlassFolder, { GLASS_FOLDER_DE, type FolderFile } from "@/components/ui/glass-folder";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { IdCheckNotice, YouthProtectionRules } from "@/components/youth-protection-rules";
+import { IdCheckNotice } from "@/components/youth-protection-rules";
 import { RedactionDialog } from "@/components/redaction-dialog";
 import { ID_REDACTION_CONFIRMATION, YOUTH_ID_CONSENT_TEXT, YOUTH_ID_CONSENT_VERSION } from "@/lib/consent-texts";
 import {
@@ -27,18 +27,19 @@ import {
   YOUTH_SUBMIT_KEYS,
   type YouthSubmitKey,
 } from "@/lib/youth-verification.functions";
+import { useI18n } from "@/lib/i18n";
 
 const MAX_BYTES = 10 * 1024 * 1024;
 
 const LABELS: Record<YouthSubmitKey, { label: string }> = {
-  consent: { label: "Einverständniserklärung der Eltern (unterschrieben)" },
-  child_id_front: { label: "Dein eigener Ausweis – nur Vorderseite, mit Prüfcode daneben" },
+  consent: { label: "app.youthDocumentsForm.parentalConsentFormSigned" },
+  child_id_front: { label: "app.youthDocumentsForm.yourOwnIdFrontSide" },
 };
 
 /** Kurznamen für die Dateien im Ordner. */
 const SHORT: Record<YouthSubmitKey, string> = {
-  consent: "Einverständnis Eltern",
-  child_id_front: "Dein Ausweis (geschwärzt)",
+  consent: "app.youthDocumentsForm.parentalConsent",
+  child_id_front: "app.youthDocumentsForm.yourIdRedacted",
 };
 
 /**
@@ -54,6 +55,7 @@ export function YouthDocumentsForm({
   /** Ein Elternteil hat sich im Eltern-Konto schon ausgewiesen (eingereicht oder geprüft) */
   parentIdCovered?: boolean;
 }) {
+  const { t, tm, intl, locale } = useI18n();
   const submitFn = useServerFn(submitYouthVerification);
   const [guardianName, setGuardianName] = useState("");
   const [files, setFiles] = useState<Partial<Record<YouthSubmitKey, File>>>({});
@@ -85,17 +87,18 @@ export function YouthDocumentsForm({
         .map((k) => {
           const f = files[k]!;
           let entry = folderCache.current.get(f);
-          if (!entry) {
+          const name = t(SHORT[k]);
+          if (!entry || entry.name !== name) {
             entry = {
-              name: SHORT[k],
-              meta: (f.size / 1024 / 1024).toFixed(1).replace(".", ",") + " MB",
+              name,
+              meta: (f.size / 1024 / 1024).toLocaleString(intl, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + " MB",
               image: previews.current.get(f),
             };
             folderCache.current.set(f, entry);
           }
           return entry;
         }),
-    [files, keys],
+    [files, keys, t, intl],
   );
 
   const complete = keys.every((k) => files[k]) && guardianName.trim().length >= 2 && parentIdCovered;
@@ -114,7 +117,7 @@ export function YouthDocumentsForm({
           prepared = await prepareImageForUpload(files[key]!, { maxBytes: MAX_BYTES });
         } catch (e) {
           if (e instanceof ImageValidationError) {
-            throw new Error(`Bitte wähle ein anderes Bild (${LABELS[key].label}). ${e.message}`);
+            throw new Error(`Bitte wähle ein anderes Bild (${t(LABELS[key].label)}). ${e.message}`);
           }
           throw e;
         }
@@ -124,35 +127,35 @@ export function YouthDocumentsForm({
             contentType: UPLOAD_MIME,
             upsert: false,
           });
-        if (error) throw new Error(`Upload fehlgeschlagen (${LABELS[key].label}).`);
+        if (error) throw new Error(`Upload fehlgeschlagen (${t(LABELS[key].label)}).`);
       }
       await submitFn({ data: { submissionId, guardianName: guardianName.trim(), consentVersion: YOUTH_ID_CONSENT_VERSION } });
     },
     onSuccess: () => {
-      toast.success("Unterlagen eingereicht. Wir prüfen sie und melden uns.");
+      toast.success(t("app.youthDocumentsForm.documentsSubmittedWellCheckThem"));
       onSubmitted();
     },
     onError: (e) => {
       const m = (e as Error).message ?? "";
       console.error("[Jugend-Unterlagen]", e);
       const text = m.includes("already_pending")
-        ? "Es liegt bereits eine Einreichung zur Prüfung vor."
+        ? t("app.youthDocumentsForm.aSubmissionIsAlreadyBeing")
         : m.includes("id_code_expired")
-          ? "Dein Prüfcode ist abgelaufen. Bitte lade die Seite neu und mach ein neues Foto mit dem neuen Code."
+          ? t("app.youthDocumentsForm.yourCheckCodeHasExpired")
         : m.includes("too_many_attempts")
-          ? "Zu viele abgelehnte Versuche. Bitte schreib uns eine E-Mail."
+          ? t("app.youthDocumentsForm.tooManyRejectedAttemptsPlease")
         : m.includes("guardian_id_missing")
-          ? "Bitte zuerst: Ein Elternteil muss sich im Eltern-Konto ausweisen."
+          ? t("app.youthDocumentsForm.firstAParentHasTo")
         : m.includes("verification_schema_outdated")
-          ? "Die Verifizierungsfunktion wird gerade eingerichtet. Bitte informiere den Betreiber."
+          ? t("app.youthDocumentsForm.theVerificationFeatureIsStill")
         : m.includes("server_misconfigured")
-          ? "Der Server ist noch nicht vollständig eingerichtet (Service-Schlüssel fehlt). Bitte informiere den Betreiber."
+          ? t("app.common.theServerIsntFullySet")
           : m.startsWith("Upload") || m.startsWith("Bitte")
-            ? m
-            : "Das hat nicht geklappt. Bitte versuche es später noch einmal.";
+            ? tm(m)
+            : t("app.common.thatDidntWorkPleaseTry2");
       toast.error(
         text,
-        m && text !== m ? { description: m.slice(0, 160) } : undefined,
+        m && text !== tm(m) ? { description: tm(m).slice(0, 160) } : undefined,
       );
     },
   });
@@ -183,32 +186,49 @@ export function YouthDocumentsForm({
         delete next[key];
         return next;
       });
-      toast.error(e instanceof ImageValidationError ? e.message : "Die Datei konnte nicht geprüft werden.");
+      toast.error(e instanceof ImageValidationError ? tm(e.message) : t("app.common.theFileCouldntBeChecked"));
     } finally {
       input.value = "";
     }
   }
 
+  // Solange sich kein Elternteil ausgewiesen hat, lässt sich nichts einreichen. Dann reicht ein Satz statt des ganzen Formulars.
+  if (!parentIdCovered) {
+    return (
+      <div className="space-y-2 border-t border-border pt-5">
+        <p className="text-sm font-semibold">{t("app.youthDocumentsForm.step2SubmitDocuments")}</p>
+        <p className="text-sm text-muted-foreground">
+          <strong className="text-foreground">{t("app.youthDocumentsForm.yourParentsGoFirst")}</strong>{" "}{t("app.youthDocumentsForm.aParentHasToProve")}
+        </p>
+        <a
+          href="/einverstaendniserklaerung"
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex min-h-10 items-center text-sm text-primary underline underline-offset-4"
+        >
+          {t("app.youthDocumentsForm.viewAndPrintTheConsent")}
+        </a>
+      </div>
+    );
+  }
+
   return (
-    <div className="space-y-4 rounded-xl border border-glass-border p-4">
+    <div className="space-y-4 border-t border-border pt-5">
       <div className="space-y-1">
-        <p className="text-sm font-semibold">Schritt 2: Unterlagen einreichen</p>
-        <p className="text-xs text-muted-foreground">
-          Lass deine Eltern die{" "}
+        <p className="text-sm font-semibold">{t("app.youthDocumentsForm.step2SubmitDocuments")}</p>
+        <p className="text-sm text-muted-foreground">
+          {t("app.youthDocumentsForm.haveYourParentsFillIn")}{" "}
           <a
             href="/einverstaendniserklaerung"
             target="_blank"
             rel="noreferrer"
             className="text-primary underline"
           >
-            Einverständniserklärung
-          </a>{" "}
-          ausfüllen und unterschreiben. Dazu brauchen wir deinen eigenen Ausweis. Deine Eltern weisen sich selbst in
-          ihrem Eltern-Konto aus, ihren Ausweis lädst du nicht hoch.
+            {t("app.youthDocumentsForm.consentForm")}
+          </a>{" "}{t("app.youthDocumentsForm.weAlsoNeedYourOwn")}
         </p>
       </div>
 
-      <YouthProtectionRules />
       <IdCheckNotice code={codeQuery.data?.code} />
       <RedactionDialog
         file={original}
@@ -220,15 +240,15 @@ export function YouthDocumentsForm({
         }}
       />
 
-      <div className="flex flex-col items-center gap-2 rounded-xl border border-glass-border p-4">
+      <div className="flex flex-col items-center gap-2 rounded-xl border border-border p-4">
         <GlassFolder
           width={250}
-          label="Unterlagen"
-          meta={folderFiles.length + " von " + keys.length + " Unterlagen"}
+          label={t("app.youthDocumentsForm.documents")}
+          meta={t("app.youthDocumentsForm.progress", { done: folderFiles.length, total: keys.length })}
           tone="light"
           art="verdant"
           seed={11}
-          strings={GLASS_FOLDER_DE}
+          strings={locale === "de" ? GLASS_FOLDER_DE : undefined}
           controlledFiles={folderFiles}
           action="add"
           onAddRequest={() => {
@@ -236,14 +256,14 @@ export function YouthDocumentsForm({
             inputRefs.current[next]?.click();
           }}
         />
-        <p className="text-center text-[11px] text-muted-foreground">
-          Jedes Foto, das du unten auswählst, landet in der Mappe. Mit dem Plus öffnest du die nächste fehlende Unterlage.
+        <p className="text-center text-xs text-muted-foreground">
+          {t("app.youthDocumentsForm.everyPhotoYouChooseBelow")}
         </p>
       </div>
 
       <div className="space-y-1.5">
-        <Label htmlFor="guardian-name" className="text-xs">
-          Name des Elternteils / Erziehungsberechtigten
+        <Label htmlFor="guardian-name">
+          {t("app.youthDocumentsForm.nameOfParentLegalGuardian")}
         </Label>
         <Input
           id="guardian-name"
@@ -253,41 +273,18 @@ export function YouthDocumentsForm({
         />
       </div>
 
-      {parentIdCovered ? (
-        <p className="rounded-lg border border-primary/30 bg-primary/10 p-3 text-xs">
-          Dein Elternteil hat sich im Eltern-Konto ausgewiesen. Hier fehlen nur noch die Einverständniserklärung und dein
-          eigener Ausweis.
-        </p>
-      ) : (
-        <p className="rounded-lg border border-amber-400/40 bg-amber-400/10 p-3 text-xs">
-          <strong>Zuerst sind deine Eltern dran:</strong> Ein Elternteil muss sich im Eltern-Konto ausweisen. Danach kannst
-          du deine Unterlagen einreichen.
-        </p>
-      )}
-
       {keys.map((key) => (
         <div key={key} className="space-y-1.5">
-          <Label htmlFor={`doc-${key}`} className="flex items-center gap-1.5 text-xs">
-            <FileUp className="size-3.5" />
-            {key === "consent" ? (
-              <a
-                href="/einverstaendniserklaerung"
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1 text-primary underline"
-                onClick={(e) => e.stopPropagation()}
-              >
-                {LABELS[key].label}
-                <ExternalLink className="size-3" />
-              </a>
-            ) : (
-              LABELS[key].label
-            )}
-          </Label>
+          <Label htmlFor={`doc-${key}`}>{t(LABELS[key].label)}</Label>
           {key === "consent" && (
-            <p className="text-[11px] text-muted-foreground">
-              Zum Ausdrucken: auf die Beschriftung klicken, die Vorlage öffnet sich in einem neuen Tab.
-            </p>
+            <a
+              href="/einverstaendniserklaerung"
+              target="_blank"
+              rel="noreferrer"
+              className="block text-sm text-primary underline underline-offset-4"
+            >
+              {t("app.youthDocumentsForm.openAndPrintTheForm")}
+            </a>
           )}
           <Input
             ref={(el) => {
@@ -296,17 +293,17 @@ export function YouthDocumentsForm({
             id={`doc-${key}`}
             type="file"
             accept={IMAGE_ACCEPT}
+            className="pt-2.5"
             onChange={(e) => void pick(key, e.target)}
           />
-          <p className="text-[11px] text-muted-foreground">
-            Nur Bilder (JPG, PNG, WebP), höchstens 10 MB. Auch die unterschriebene Einverständniserklärung bitte als
-            Foto oder Scan-Bild hochladen, nicht als PDF.
-          </p>
           {files[key] && (
-            <p className="truncate text-[11px] text-muted-foreground">{files[key]!.name}</p>
+            <p className="truncate text-xs text-muted-foreground">{files[key]!.name}</p>
           )}
         </div>
       ))}
+      <p className="text-sm text-muted-foreground">
+        {t("app.youthDocumentsForm.imagesOnlyJpgPngWebp")}
+      </p>
 
       <div className="flex items-start gap-3">
         <Checkbox
@@ -315,7 +312,7 @@ export function YouthDocumentsForm({
           onCheckedChange={(v) => setAccepted(v === true)}
           className="mt-0.5"
         />
-        <Label htmlFor="docs-privacy" className="text-xs font-normal leading-relaxed">
+        <Label htmlFor="docs-privacy" className="text-sm font-normal leading-relaxed">
           {ID_REDACTION_CONFIRMATION}
         </Label>
       </div>
@@ -326,10 +323,10 @@ export function YouthDocumentsForm({
           onCheckedChange={(v) => setIdConsent(v === true)}
           className="mt-0.5"
         />
-        <Label htmlFor="docs-id-consent" className="text-xs font-normal leading-relaxed">
+        <Label htmlFor="docs-id-consent" className="text-sm font-normal leading-relaxed">
           {YOUTH_ID_CONSENT_TEXT}{" "}
           <a href="/datenschutz" target="_blank" rel="noreferrer" className="text-primary underline">
-            Datenschutzerklärung
+            {t("app.common.privacyPolicy")}
           </a>
           .
         </Label>
@@ -341,7 +338,7 @@ export function YouthDocumentsForm({
         onClick={() => submit.mutate()}
       >
         {submit.isPending && <Loader2 className="mr-2 size-4 animate-spin" />}
-        Zur Prüfung einreichen
+        {t("app.common.submitForReview")}
       </Button>
     </div>
   );

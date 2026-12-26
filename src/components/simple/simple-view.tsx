@@ -19,6 +19,7 @@ import {
 import {
   EMPTY_JOB_ADDRESS,
 } from "@/components/booking/job-address-fields";
+import { LanguageSwitch } from "@/components/language-switch";
 import { HelperPage } from "@/components/simple/helper-page";
 import {
   BookPage,
@@ -51,22 +52,23 @@ import { useRescheduleProposals } from "@/lib/use-reschedule";
 import { useStoredState } from "@/lib/use-stored-state";
 import { cn } from "@/lib/utils";
 import { getMyVerification } from "@/lib/verification.functions";
+import { useI18n } from "@/lib/i18n";
 
 /** Schriftgröße der ganzen Seite in Prozent. Alles ist in rem gesetzt und wächst deshalb mit. */
 const TEXT_SIZES = [
-  { percent: 100, label: "Normale Schrift", className: "text-lg" },
-  { percent: 115, label: "Große Schrift", className: "text-2xl" },
-  { percent: 132, label: "Sehr große Schrift", className: "text-3xl" },
+  { percent: 100, label: "app.simpleView.normalText", className: "text-lg" },
+  { percent: 115, label: "app.simpleView.largeText", className: "text-2xl" },
+  { percent: 132, label: "app.simpleView.veryLargeText", className: "text-3xl" },
 ] as const;
 const isTextSize = (v: unknown): v is number =>
   TEXT_SIZES.some((s) => s.percent === v);
 
 /** Die vier Bereiche, die immer oben stehen. */
 const PAGES = [
-  { seite: undefined, label: "Start", icon: Home },
-  { seite: "buchen", label: "Buchen", icon: CalendarPlus },
-  { seite: "termine", label: "Termine", icon: CalendarCheck },
-  { seite: "helfer", label: "Helfer", icon: Users },
+  { seite: undefined, label: "app.simpleView.start", icon: Home },
+  { seite: "buchen", label: "app.common.book", icon: CalendarPlus },
+  { seite: "termine", label: "app.common.appointments", icon: CalendarCheck },
+  { seite: "helfer", label: "app.common.helper", icon: Users },
 ] as const;
 
 /** Gut lesbares App-Design auf <body> - so gilt es auch für Dialoge - und Schriftgröße auf <html>. */
@@ -90,6 +92,7 @@ export function SimpleView({
   target: SimpleTarget;
   onNavigate: (target: SimpleTarget) => void;
 }) {
+  const { t } = useI18n();
   const { seite, helfer: helperId, teil } = target;
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -148,7 +151,7 @@ export function SimpleView({
         gigId: g.id,
         gigTitle: g.title,
         helperId: n.helper_id,
-        helperName: n.profiles?.display_name || "Helfer",
+        helperName: n.profiles?.display_name || t("app.common.helper"),
         priceCents:
           n.status === "countered"
             ? (n.counter_bid_cents ?? n.bid_cents)
@@ -217,8 +220,8 @@ export function SimpleView({
     ) : (
       <p className="text-xl">
         {loading
-          ? "Einen Moment …"
-          : "Diesen Helfer gibt es hier nicht mehr. Wähle bitte jemand anderen."}
+          ? t("app.simpleView.oneMoment")
+          : t("app.simpleView.thisHelperIsNoLonger")}
       </p>
     );
   } else if (seite === "buchen") {
@@ -229,11 +232,11 @@ export function SimpleView({
     page = (
       <div className="space-y-8">
         <PageTitle
-          title="Arbeit ausschreiben"
-          text="Helfer aus der Nähe machen dir ein Angebot. Du entscheidest."
+          title={t("app.common.postWork")}
+          text={t("app.simpleView.helpersNearbyWillMakeYou")}
         />
         {gigsQuery.isLoading ? (
-          <p className="text-xl">Einen Moment …</p>
+          <p className="text-xl">{t("app.simpleView.oneMoment")}</p>
         ) : (
           <PostJobForm
             lastAddress={
@@ -265,24 +268,28 @@ export function SimpleView({
   return (
     <NoticeContext.Provider value={setNotice}>
       <div className="flex min-h-screen flex-col bg-background text-foreground">
-        <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b border-border bg-sidebar px-4 py-3 sm:px-6">
-          <span className="font-brand text-2xl text-primary">
-            GreenMatch<span className="text-foreground">.</span>
-          </span>
+        <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-border bg-sidebar px-4 py-3 sm:gap-x-6 sm:px-6">
+          <div className="flex items-center gap-3">
+            <span className="font-brand text-2xl text-primary">
+              GreenMatch
+            </span>
+            <LanguageSwitch className="h-12 text-lg [&_button]:min-w-12" />
+          </div>
           <div
             role="group"
-            aria-label="Schriftgröße"
+            aria-label={t("app.simpleView.textSize")}
+            data-tour="simple-text-size"
             className="flex items-center gap-2"
           >
-            <span aria-hidden className="pr-1 text-lg font-semibold">
-              Schrift
+            <span aria-hidden className="hidden pr-1 text-lg font-semibold sm:inline">
+              {t("app.simpleView.text")}
             </span>
             {TEXT_SIZES.map((s) => (
               <button
                 key={s.percent}
                 type="button"
-                aria-label={s.label}
-                title={s.label}
+                aria-label={t(s.label)}
+                title={t(s.label)}
                 aria-pressed={textSize === s.percent}
                 onClick={() => setTextSize(s.percent)}
                 className={cn(
@@ -297,30 +304,30 @@ export function SimpleView({
               </button>
             ))}
           </div>
-          <nav className="flex flex-wrap items-center gap-x-6 gap-y-2 text-lg font-semibold">
+          <nav className="-mx-2 flex w-full flex-wrap items-center justify-between gap-x-2 font-semibold sm:mx-0 sm:w-auto sm:gap-x-6 sm:text-lg">
             <Link
               to="/dashboard"
-              className="flex min-h-12 items-center gap-2 rounded-xl px-3 hover:bg-accent"
+              className="flex min-h-12 items-center gap-2 rounded-xl px-2 sm:px-3 hover:bg-accent"
             >
               <LayoutDashboard aria-hidden className="size-5 text-primary" />
-              Zur normalen Ansicht
+              {t("app.simpleView.toTheNormalView")}
             </Link>
             <button
               type="button"
-              className="flex min-h-12 items-center gap-2 rounded-xl px-3 hover:bg-accent"
+              className="flex min-h-12 items-center gap-2 rounded-xl px-2 sm:px-3 hover:bg-accent"
               onClick={async () => {
                 await signOut();
                 void navigate({ to: "/" });
               }}
             >
               <LogOut aria-hidden className="size-5 text-primary" />
-              Abmelden
+              {t("app.common.signOut")}
             </button>
           </nav>
         </header>
 
         <nav
-          aria-label="Bereiche"
+          aria-label={t("app.common.sections")}
           className="border-b border-border bg-sidebar px-4 py-3 sm:px-6"
         >
           <ul className="mx-auto grid max-w-4xl grid-cols-2 gap-3 md:grid-cols-4">
@@ -328,14 +335,15 @@ export function SimpleView({
               const active = key === activePage;
               const count =
                 key === "termine"
-                  ? todos.filter((t) => t.target.seite === "termine").length
+                  ? todos.filter((x) => x.target.seite === "termine").length
                   : key === "helfer"
-                    ? todos.filter((t) => t.target.seite === "helfer").length
+                    ? todos.filter((x) => x.target.seite === "helfer").length
                     : 0;
               return (
                 <li key={label}>
                   <button
                     type="button"
+                    data-tour={key && `simple-nav-${key}`}
                     aria-current={active ? "page" : undefined}
                     onClick={() => go(key ? { seite: key } : {})}
                     className={cn(
@@ -346,11 +354,11 @@ export function SimpleView({
                     )}
                   >
                     <Icon aria-hidden className="size-6 shrink-0" />
-                    {label}
+                    {t(label)}
                     {count > 0 && (
                       <span
-                        className="absolute -right-1 -top-2 flex size-7 items-center justify-center rounded-full bg-amber-300 text-base font-bold text-amber-950"
-                        aria-label={`${count} warten auf dich`}
+                        className="absolute -right-1 -top-2 flex size-7 items-center justify-center rounded-full bg-sun text-base font-bold text-foreground"
+                        aria-label={t("app.simpleView.waitingForYou", { count })}
                       >
                         {count}
                       </span>
@@ -373,28 +381,25 @@ export function SimpleView({
                 }
               >
                 <ArrowLeft aria-hidden className="size-6" />
-                Zurück zur Auswahl
+                {t("app.simpleView.backToTheSelection")}
               </BigButton>
             )}
             {needsId && (
-              <div className="mx-auto mb-10 max-w-4xl space-y-3 rounded-3xl border border-amber-300/50 bg-amber-300/10 p-6 text-xl">
+              <div className="mx-auto mb-10 max-w-4xl space-y-3 rounded-3xl border border-warning-line bg-warning-soft p-6 text-xl">
                 {verificationQuery.data?.status === "in_review" ? (
                   <p>
-                    Wir prüfen gerade deinen Ausweis. Bis dahin klappen
-                    vielleicht noch nicht alle Knöpfe.
+                    {t("app.simpleView.wereCheckingYourIdRight")}
                   </p>
                 ) : (
                   <>
                     <p>
-                      <strong>Dein Ausweis fehlt noch.</strong> Ohne die Prüfung
-                      kannst du nicht mit allen Helfern schreiben oder Termine
-                      ausmachen.
+                      <strong>{t("app.simpleView.yourIdIsStillMissing")}</strong>{" "}{t("app.simpleView.withoutTheCheckYouCant")}
                     </p>
                     <Link
                       to="/profile"
                       className="flex min-h-12 items-center font-semibold underline underline-offset-4"
                     >
-                      Ausweis im Profil hochladen
+                      {t("app.simpleView.uploadIdInYourProfile")}
                     </Link>
                   </>
                 )}
@@ -403,15 +408,14 @@ export function SimpleView({
             {failed && (
               <div className="mx-auto mb-10 max-w-4xl space-y-4 rounded-3xl border border-destructive bg-card p-6">
                 <p className="text-xl">
-                  Ein Teil der Seite konnte nicht geladen werden. Prüfe, ob du
-                  Internet hast, und versuche es noch einmal.
+                  {t("app.simpleView.partOfThePageCouldnt")}
                 </p>
                 <BigButton
                   onClick={() =>
                     queries.forEach((q) => q.isError && void q.refetch())
                   }
                 >
-                  Noch einmal versuchen
+                  {t("app.common.tryAgain")}
                 </BigButton>
               </div>
             )}

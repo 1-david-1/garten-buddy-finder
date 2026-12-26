@@ -49,6 +49,7 @@ import {
   type WidgetPref,
   type WidgetWidth,
 } from "@/lib/dashboard-layout";
+import { useI18n } from "@/lib/i18n";
 
 export interface DashboardWidget {
   /** Stabile ID - wird gespeichert, daher nach der Veröffentlichung nicht mehr ändern. */
@@ -79,16 +80,29 @@ const toMeta = (w: DashboardWidget): WidgetMeta => ({
   essential: w.essential ?? false,
 });
 
+/** Aufeinanderfolgende Bereiche mit halber Breite bilden eine Gruppe, ganze Breite steht allein. */
+function groupRows(prefs: WidgetPref[]): WidgetPref[][] {
+  const rows: WidgetPref[][] = [];
+  for (const pref of prefs) {
+    const last = rows.at(-1);
+    if (pref.width === "half" && last?.[0].width === "half") last.push(pref);
+    else rows.push([pref]);
+  }
+  return rows;
+}
+
+/** Rechts steht der lange Bereich (z. B. "Meine Aufträge" mit Fortschritt), links die kurzen: So enden beide Spalten etwa gleich. */
+const isRightColumn = (index: number) => index % 4 === 1;
+
 export function CustomizableDashboard({
   scope,
   widgets,
-  title = "Dein Dashboard",
 }: {
   /** Name dieses Dashboards, z. B. "customer" - trennt die gespeicherten Einstellungen. */
   scope: string;
   widgets: DashboardWidget[];
-  title?: string;
 }) {
+  const { t } = useI18n();
   const { user } = useAuth();
   const storageKey = layoutStorageKey(scope, user?.id);
   const metas = useMemo(() => widgets.map(toMeta), [widgets]);
@@ -119,68 +133,68 @@ export function CustomizableDashboard({
 
   const visible = effective.widgets.filter((p) => p.visible && byId.has(p.id));
   const compact = effective.density === "compact";
+  const gap = compact ? "gap-3" : "gap-5";
+  const rows = groupRows(visible);
 
   return (
     <DensityContext.Provider value={effective.density}>
-      <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="font-brand text-xl">{title}</h2>
-          {customized && (
-            <p className="text-xs text-muted-foreground">
-              Deine persönliche Ansicht ·{" "}
-              <button
-                type="button"
-                className="underline underline-offset-2 hover:text-foreground"
-                onClick={() => commit(() => defaultLayout(metas))}
-              >
-                Zurücksetzen
-              </button>
-            </p>
-          )}
-        </div>
-        <Button variant="outline" size="sm" className="gap-2" onClick={() => setPanelOpen(true)}>
-          <SlidersHorizontal className="size-4" />
-          Anpassen
-        </Button>
-      </div>
-
       {visible.length === 0 ? (
-        <Card className="mt-4 border-glass-border bg-glass backdrop-blur">
+        <Card className="mt-6 border-border bg-card">
           <CardContent className="flex flex-col items-center gap-3 py-12 text-center">
             <p className="text-sm text-muted-foreground">
-              Alle Bereiche sind ausgeblendet. Das ist okay – hol dir einfach zurück, was du brauchst.
+              {t("app.customizableDashboard.allSectionsAreHiddenThats")}
             </p>
             <div className="flex flex-wrap justify-center gap-2">
               <Button size="sm" onClick={() => commit(showAllWidgets)}>
-                Alles anzeigen
+                {t("app.customizableDashboard.showEverything")}
               </Button>
               <Button size="sm" variant="outline" onClick={() => setPanelOpen(true)}>
-                Anpassen
+                {t("app.customizableDashboard.customize")}
               </Button>
             </div>
           </CardContent>
         </Card>
       ) : (
-        <div
-          className={cn(
-            "mt-4 grid grid-cols-1 lg:grid-cols-2",
-            compact ? "gap-3" : "gap-5",
-          )}
-        >
-          {visible.map((pref) => {
-            const widget = byId.get(pref.id)!;
+        <div className={cn("mt-6 flex flex-col", gap)}>
+          {rows.map((row) => {
+            const cell = (pref: WidgetPref, order?: number) => (
+              <div key={pref.id} data-widget={pref.id} style={{ order }} className="min-w-0 empty:hidden">
+                {byId.get(pref.id)!.render()}
+              </div>
+            );
+            if (row[0].width === "full") return cell(row[0]);
+            // Halbe Breite: zwei unabhängige Spalten, damit neben kurzen Bereichen keine leeren Flächen entstehen.
+            // Am Handy lösen sich die Spalten auf und "order" stellt die gewählte Reihenfolge wieder her.
+            const column = (right: boolean) => (
+              <div className={cn("contents min-w-0 lg:flex lg:flex-col", gap)}>
+                {row.map((pref, i) => (isRightColumn(i) === right ? cell(pref, i) : null))}
+              </div>
+            );
             return (
-              <div
-                key={pref.id}
-                data-widget={pref.id}
-                className={cn("min-w-0 empty:hidden", pref.width === "full" && "lg:col-span-2")}
-              >
-                {widget.render()}
+              <div key={row[0].id} className={cn("flex flex-col lg:grid lg:grid-cols-2 lg:items-start", gap)}>
+                {column(false)}
+                {column(true)}
               </div>
             );
           })}
         </div>
       )}
+
+      <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2">
+        <Button variant="ghost" size="sm" className="-ml-3 text-muted-foreground" onClick={() => setPanelOpen(true)}>
+          <SlidersHorizontal className="size-4" />
+          {t("app.customizableDashboard.customizeOverview")}
+        </Button>
+        {customized && (
+          <button
+            type="button"
+            className="min-h-9 text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground"
+            onClick={() => commit(() => defaultLayout(metas))}
+          >
+            {t("app.customizableDashboard.restoreDefault")}
+          </button>
+        )}
+      </div>
 
       <CustomizePanel
         open={panelOpen}
@@ -216,35 +230,35 @@ function CustomizePanel({
   customized: boolean;
   onChange: (change: (l: DashboardLayout) => DashboardLayout) => void;
 }) {
+  const { t } = useI18n();
   const rows = layout.widgets.filter((p) => widgets.has(p.id));
   const visibleCount = rows.filter((p) => p.visible).length;
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent className="flex w-full flex-col gap-0 overflow-y-auto p-0 sm:max-w-md">
-        <SheetHeader className="space-y-1 border-b border-glass-border p-6 pr-12 text-left">
-          <SheetTitle className="font-brand text-xl">Dashboard anpassen</SheetTitle>
+        <SheetHeader className="space-y-1 border-b border-border p-6 pr-12 text-left">
+          <SheetTitle className="font-brand text-xl">{t("app.customizableDashboard.customizeOverview")}</SheetTitle>
           <SheetDescription>
-            Wähle aus, was du sehen willst, und ordne es so an, wie es für dich passt. Deine Auswahl wird
-            auf diesem Gerät gespeichert.
+            {t("app.customizableDashboard.chooseWhatYouWantTo")}
           </SheetDescription>
         </SheetHeader>
 
         <div className="space-y-6 p-6">
           <section aria-labelledby="dash-quick" className="space-y-2">
             <h3 id="dash-quick" className="text-sm font-medium">
-              Schnellauswahl
+              {t("app.customizableDashboard.quickSelection")}
             </h3>
             <div className="flex flex-wrap gap-2">
               <Button size="sm" variant="outline" onClick={() => onChange(showAllWidgets)}>
-                Alles zeigen
+                {t("app.customizableDashboard.showEverything2")}
               </Button>
               <Button
                 size="sm"
                 variant="outline"
                 onClick={() => onChange((l) => showEssentialWidgets(l, metas))}
               >
-                Nur das Wichtigste
+                {t("app.customizableDashboard.onlyTheEssentials")}
               </Button>
               <Button
                 size="sm"
@@ -254,14 +268,14 @@ function CustomizePanel({
                 onClick={() => onChange(() => defaultLayout(metas))}
               >
                 <RotateCcw className="size-3.5" />
-                Zurücksetzen
+                {t("app.customizableDashboard.reset")}
               </Button>
             </div>
           </section>
 
           <section aria-labelledby="dash-density" className="space-y-2">
             <h3 id="dash-density" className="text-sm font-medium">
-              Darstellung
+              {t("app.customizableDashboard.display")}
             </h3>
             <ToggleGroup
               type="single"
@@ -270,31 +284,31 @@ function CustomizePanel({
               value={layout.density}
               onValueChange={(v) => v && onChange((l) => setDensity(l, v as DashboardDensity))}
               className="justify-start"
-              aria-label="Dichte der Darstellung"
+              aria-label={t("app.customizableDashboard.displayDensity")}
             >
               <ToggleGroupItem value="comfortable" className="px-3">
-                Bequem
+                {t("app.customizableDashboard.comfortable")}
               </ToggleGroupItem>
               <ToggleGroupItem value="compact" className="px-3">
-                Kompakt
+                {t("app.customizableDashboard.compact")}
               </ToggleGroupItem>
             </ToggleGroup>
             <p className="text-xs text-muted-foreground">
-              „Kompakt“ zeigt weniger Zeilen pro Bereich und kleinere Abstände.
+              {t("app.customizableDashboard.compactShowsFewerRowsPer")}
             </p>
           </section>
 
           <section aria-labelledby="dash-widgets" className="space-y-2">
             <div className="flex items-baseline justify-between">
               <h3 id="dash-widgets" className="text-sm font-medium">
-                Bereiche
+                {t("app.common.sections")}
               </h3>
               <span className="text-xs text-muted-foreground">
-                {visibleCount} von {rows.length} sichtbar
+                {t("app.customizableDashboard.ofVisible", { visibleCount, count: rows.length })}
               </span>
             </div>
             <p className="text-xs text-muted-foreground">
-              Zum Sortieren am Griff ziehen oder die Pfeil-Tasten nutzen.
+              {t("app.customizableDashboard.dragTheHandleOrUse")}
             </p>
             <Reorder.Group
               axis="y"
@@ -340,6 +354,7 @@ function WidgetRow({
   onVisible: (visible: boolean) => void;
   onWidth: (width: WidgetWidth) => void;
 }) {
+  const { t } = useI18n();
   const controls = useDragControls();
 
   return (
@@ -349,14 +364,14 @@ function WidgetRow({
       dragListener={false}
       dragControls={controls}
       className={cn(
-        "rounded-xl border border-glass-border bg-glass p-3 backdrop-blur",
+        "rounded-xl border border-border bg-card p-3",
         !pref.visible && "opacity-60",
       )}
     >
       <div className="flex items-center gap-3">
         <button
           type="button"
-          aria-label={`${widget.title} verschieben`}
+          aria-label={t("app.customizableDashboard.move", { title: widget.title })}
           onPointerDown={(e) => controls.start(e)}
           className="-ml-1 cursor-grab touch-none rounded p-1 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing"
         >
@@ -369,7 +384,7 @@ function WidgetRow({
         <Switch
           checked={pref.visible}
           onCheckedChange={onVisible}
-          aria-label={`${widget.title} anzeigen`}
+          aria-label={t("app.customizableDashboard.show", { title: widget.title })}
         />
       </div>
 
@@ -380,14 +395,14 @@ function WidgetRow({
           size="sm"
           value={pref.width}
           onValueChange={(v) => v && onWidth(v as WidgetWidth)}
-          aria-label={`Breite von ${widget.title}`}
+          aria-label={t("app.customizableDashboard.widthOf", { title: widget.title })}
           disabled={!pref.visible}
         >
           <ToggleGroupItem value="half" className="px-2.5 text-xs">
-            Halbe Breite
+            {t("app.customizableDashboard.halfWidth")}
           </ToggleGroupItem>
           <ToggleGroupItem value="full" className="px-2.5 text-xs">
-            Ganze Breite
+            {t("app.customizableDashboard.fullWidth")}
           </ToggleGroupItem>
         </ToggleGroup>
         <div className="flex gap-1">
@@ -397,7 +412,7 @@ function WidgetRow({
             size="icon"
             className="size-8"
             disabled={isFirst}
-            aria-label={`${widget.title} nach oben`}
+            aria-label={t("app.customizableDashboard.moveUp", { title: widget.title })}
             onClick={() => onMove(-1)}
           >
             <ArrowUp className="size-4" />
@@ -408,7 +423,7 @@ function WidgetRow({
             size="icon"
             className="size-8"
             disabled={isLast}
-            aria-label={`${widget.title} nach unten`}
+            aria-label={t("app.customizableDashboard.moveDown", { title: widget.title })}
             onClick={() => onMove(1)}
           >
             <ArrowDown className="size-4" />

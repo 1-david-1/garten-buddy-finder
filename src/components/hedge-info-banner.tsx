@@ -13,7 +13,7 @@ type RiskyActivity = keyof typeof ACTIVITY_BANNERS;
 export function ActivityInfoBanner({ serviceType = "heckenschnitt", children }: { serviceType?: string; children?: ReactNode }) {
   const banner = ACTIVITY_BANNERS[(serviceType in ACTIVITY_BANNERS ? serviceType : "heckenschnitt") as RiskyActivity];
   return (
-    <Alert className="border-amber-400/40 bg-amber-400/10 [&>svg]:text-amber-500" data-testid="activity-info-banner">
+    <Alert className="border-warning-line bg-warning-soft [&>svg]:text-warning" data-testid="activity-info-banner">
       <ShieldAlert className="size-4" aria-hidden="true" />
       <div>
         <AlertTitle>{banner.title}</AlertTitle>

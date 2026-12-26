@@ -4,19 +4,15 @@ import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
-  Activity,
-  CalendarClock,
+  Check,
   CheckCircle2,
   ChevronRight,
-  ClipboardList,
   Heart,
   MapPin,
   MessageSquare,
   Plus,
   RotateCcw,
   Search,
-  Star,
-  Wallet,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -45,8 +41,9 @@ import { useBerlinToday } from "@/hooks/use-berlin-today";
 import { useAppNavItems } from "@/lib/use-app-nav";
 import { useAuth } from "@/lib/auth";
 import { useI18n } from "@/lib/i18n";
+import { ServiceIcon, ServiceTile } from "@/components/service-icon";
 import { cn } from "@/lib/utils";
-import { BERLIN_TIME_ZONE, formatBerlinDate, formatBerlinTime } from "@/lib/berlin-time";
+import { formatBerlinDate, formatBerlinTime } from "@/lib/berlin-time";
 import { describeGigStatus, TONE_CLASSES, type PaymentState } from "@/lib/gig-status";
 import { useStoredState } from "@/lib/use-stored-state";
 import { SERVICE_TYPES } from "@/lib/service-types";
@@ -99,9 +96,9 @@ interface DisplayHelper {
 }
 
 const ageBadgeLabel: Record<AgeBadge, string> = {
-  helper_youth: "13–17 (mit Zustimmung)",
+  helper_youth: "app.customerDashboard.1317WithConsent",
   helper_adult: "18+",
-  helper_pro: "Profi",
+  helper_pro: "app.customerDashboard.pro",
 };
 
 const serviceLabel = (value: string) =>
@@ -113,22 +110,17 @@ const serviceLabel = (value: string) =>
 
 function WidgetCard({
   title,
-  icon,
   action,
   children,
 }: {
   title: string;
-  icon?: ReactNode;
   action?: ReactNode;
   children: ReactNode;
 }) {
   return (
-    <Card className="h-full border-glass-border bg-glass backdrop-blur">
+    <Card className="h-full border-border bg-card">
       <CardHeader className="flex flex-row items-center justify-between gap-3 space-y-0 pb-3">
-        <CardTitle className="flex items-center gap-2 font-brand text-lg">
-          {icon}
-          {title}
-        </CardTitle>
+        <CardTitle className="font-brand text-xl">{title}</CardTitle>
         {action}
       </CardHeader>
       <CardContent>{children}</CardContent>
@@ -137,20 +129,22 @@ function WidgetCard({
 }
 
 function Loading() {
+  const { t } = useI18n();
   return (
-    <div className="space-y-2" aria-busy="true" aria-label="Wird geladen">
-      <div className="h-12 animate-pulse rounded-lg bg-muted/30" />
-      <div className="h-12 animate-pulse rounded-lg bg-muted/30" />
+    <div className="space-y-2" aria-busy="true" aria-label={t("app.customerDashboard.loading")}>
+      <div className="h-12 animate-pulse rounded-lg bg-muted" />
+      <div className="h-12 animate-pulse rounded-lg bg-muted" />
     </div>
   );
 }
 
 function LoadError({ onRetry }: { onRetry: () => void }) {
+  const { t } = useI18n();
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm">
-      <span>Das konnte gerade nicht geladen werden.</span>
+      <span>{t("app.customerDashboard.thisCouldntBeLoadedRight")}</span>
       <Button size="sm" variant="outline" onClick={onRetry}>
-        Nochmal versuchen
+        {t("app.customerDashboard.tryAgain")}
       </Button>
     </div>
   );
@@ -158,7 +152,7 @@ function LoadError({ onRetry }: { onRetry: () => void }) {
 
 function EmptyHint({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (
-    <div className="flex flex-col items-start gap-3 rounded-xl border border-dashed border-glass-border p-4 text-sm text-muted-foreground">
+    <div className="flex flex-col items-start gap-3 rounded-xl border border-dashed border-border p-4 text-sm text-muted-foreground">
       <p>{children}</p>
       {action}
     </div>
@@ -180,10 +174,10 @@ function Chip({
       aria-pressed={active}
       onClick={onClick}
       className={cn(
-        "rounded-full border px-3 py-1.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        "inline-flex min-h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         active
-          ? "border-primary bg-primary/15 text-primary"
-          : "border-glass-border bg-glass text-muted-foreground hover:text-foreground",
+          ? "border-primary bg-secondary font-medium text-foreground"
+          : "border-border bg-card text-muted-foreground hover:text-foreground",
       )}
     >
       {children}
@@ -216,6 +210,7 @@ function AttentionWidget({
   gigsQuery: GigsQuery;
   unreadMessages: number;
 }) {
+  const { t, tm } = useI18n();
   const compact = useDashboardDensity() === "compact";
   const limit = compact ? 3 : 5;
   const tasks = useMemo(
@@ -227,13 +222,13 @@ function AttentionWidget({
 
   return (
     <WidgetCard
-      title="Das ist jetzt zu tun"
-      icon={<CheckCircle2 className="size-5 text-primary" />}
+      title={t("app.customerDashboard.whatToDoNow")}
       action={
         open > 0 ? (
-          <Badge className="border-primary/30 bg-primary/15 text-primary" variant="outline">
-            {open} offen
-          </Badge>
+          <span className="flex h-7 min-w-7 items-center justify-center rounded-full bg-sun px-2 text-sm font-semibold tabular-nums">
+            {open}
+            <span className="sr-only">{" "}{t("app.customerDashboard.open")}</span>
+          </span>
         ) : undefined
       }
     >
@@ -242,43 +237,49 @@ function AttentionWidget({
       ) : gigsQuery.isError ? (
         <LoadError onRetry={() => gigsQuery.refetch()} />
       ) : tasks.length === 0 ? (
-        <div className="flex items-center gap-3 rounded-xl border border-glass-border p-4">
-          <CheckCircle2 className="size-6 shrink-0 text-primary" />
-          <div>
-            <p className="text-sm font-medium">Alles erledigt</p>
-            <p className="text-xs text-muted-foreground">Gerade wartet nichts auf dich.</p>
-          </div>
-        </div>
+        <p className="flex items-center gap-2.5 py-2 text-muted-foreground">
+          <CheckCircle2 className="size-5 shrink-0 text-primary" />
+          {t("app.customerDashboard.allDoneNothingIsWaiting")}
+        </p>
       ) : (
         <>
-          <ul className="space-y-2">
-            {shown.map((task) => (
-              <li
-                key={task.key}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-glass-border p-3"
-              >
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium">{task.title}</p>
-                  <p className="text-xs text-muted-foreground">{task.hint}</p>
-                </div>
-                <Button asChild size="sm" variant={task.tone === "action" ? "default" : "outline"}>
-                  <Link
-                    to={task.target === "messages" ? "/messages" : "/my-gigs"}
-                    search={task.gigId ? { gig: task.gigId, tab: task.tab } : undefined}
-                  >
-                    {task.cta}
-                  </Link>
-                </Button>
-              </li>
-            ))}
+          <ul className="divide-y divide-border">
+            {shown.map((task, index) => {
+              const gig = gigsQuery.data?.gigs.find((g) => task.key.endsWith(g.id));
+              return (
+                <li key={task.key} className="flex gap-3 py-4 first:pt-1 last:pb-0">
+                  {gig ? (
+                    <ServiceTile type={gig.service_type} className="size-11" />
+                  ) : (
+                    <span className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-secondary" aria-hidden>
+                      <MessageSquare className="size-5" />
+                    </span>
+                  )}
+                  <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-3">
+                    <div className="min-w-0 flex-1 basis-56">
+                      <p className="font-medium leading-snug">{tm(task.title)}</p>
+                      <p className="mt-0.5 text-sm text-muted-foreground">{tm(task.hint)}</p>
+                    </div>
+                    <Button asChild size="sm" variant={index === 0 && task.tone === "action" ? "default" : "outline"}>
+                      <Link
+                        to={task.target === "messages" ? "/messages" : "/my-gigs"}
+                        search={task.gigId ? { gig: task.gigId, tab: task.tab } : undefined}
+                      >
+                        {tm(task.cta)}
+                      </Link>
+                    </Button>
+                  </div>
+                </li>
+              );
+            })}
           </ul>
           {tasks.length > shown.length && (
-            <p className="mt-3 text-xs text-muted-foreground">
-              + {tasks.length - shown.length} weitere –{" "}
-              <Link to="/my-gigs" className="underline underline-offset-2 hover:text-foreground">
-                alle Aufträge ansehen
-              </Link>
-            </p>
+            <Link
+              to="/my-gigs"
+              className="mt-4 inline-block text-sm font-medium text-primary underline underline-offset-4 hover:text-foreground"
+            >
+              {t("app.customerDashboard.viewMore", { x: tasks.length - shown.length })}
+            </Link>
           )}
         </>
       )}
@@ -287,54 +288,55 @@ function AttentionWidget({
 }
 
 function GettingStartedWidget({ gigsQuery, profileName }: { gigsQuery: GigsQuery; profileName: string | null }) {
+  const { t } = useI18n();
   // Nur für neue Kunden: sobald es einen Auftrag gibt, verschwindet der Bereich von selbst.
   if (!gigsQuery.data || gigsQuery.data.gigs.length > 0) return null;
   const steps = [
     {
       done: !!profileName,
-      title: "Profil ausfüllen",
-      body: "Ein Name und eine kurze Beschreibung schaffen Vertrauen.",
+      title: t("app.customerDashboard.fillInYourProfile"),
+      body: t("app.customerDashboard.aNameAndAShort"),
       to: "/profile" as const,
-      cta: "Profil öffnen",
+      cta: t("app.customerDashboard.openProfile"),
     },
     {
       done: false,
-      title: "Auftrag veröffentlichen oder Helfer direkt buchen",
-      body: "Beschreibe die Arbeit, wähle einen Stadtteil und lege dein Budget fest – oder buche unten einen Helfer.",
+      title: t("app.customerDashboard.postAJobOrBook"),
+      body: t("app.customerDashboard.describeTheWorkChooseA"),
       to: "/create-gig" as const,
-      cta: "Auftrag erstellen",
+      cta: t("app.common.postAJob"),
     },
     {
       done: false,
-      title: "Termin bestätigen und nach der Arbeit bewerten",
-      body: "Du bezahlst den Helfer nach der Arbeit direkt. GreenMatch nimmt kein Geld entgegen und kostet derzeit nichts.",
+      title: t("app.customerDashboard.confirmTheAppointmentAndLeave"),
+      body: t("app.customerDashboard.youPayTheHelperDirectly"),
       to: "/my-gigs" as const,
-      cta: "Meine Aufträge",
+      cta: t("app.common.myJobs"),
     },
   ];
   return (
-    <WidgetCard title="So startest du" icon={<ClipboardList className="size-5 text-primary" />}>
-      <ol className="space-y-2">
+    <WidgetCard title={t("app.customerDashboard.howToGetStarted")}>
+      <ol className="divide-y divide-border">
         {steps.map((step, i) => (
           <li
             key={step.title}
-            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-glass-border p-3"
+            className="flex flex-wrap items-center justify-between gap-3 py-4 first:pt-1 last:pb-0"
           >
-            <div className="flex min-w-0 flex-1 items-start gap-3">
+            <div className="flex min-w-0 flex-1 basis-64 items-start gap-3">
               <span
                 className={cn(
-                  "mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full border text-xs",
+                  "mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full border text-sm font-medium",
                   step.done
                     ? "border-primary bg-primary text-primary-foreground"
-                    : "border-glass-border text-muted-foreground",
+                    : "border-border text-muted-foreground",
                 )}
                 aria-hidden
               >
-                {step.done ? "✓" : i + 1}
+                {step.done ? <Check className="size-4" /> : i + 1}
               </span>
               <div className="min-w-0">
-                <p className="text-sm font-medium">{step.title}</p>
-                <p className="text-xs text-muted-foreground">{step.body}</p>
+                <p className="font-medium">{step.title}</p>
+                <p className="text-sm text-muted-foreground">{step.body}</p>
               </div>
             </div>
             <Button asChild size="sm" variant="outline">
@@ -348,6 +350,7 @@ function GettingStartedWidget({ gigsQuery, profileName }: { gigsQuery: GigsQuery
 }
 
 function NextAppointmentWidget({ gigsQuery }: { gigsQuery: GigsQuery }) {
+  const { t, tm, intl } = useI18n();
   const compact = useDashboardDensity() === "compact";
   const next = useMemo(() => pickNextAppointment(gigsQuery.data?.gigs ?? []), [gigsQuery.data]);
   const later = useMemo(
@@ -355,10 +358,10 @@ function NextAppointmentWidget({ gigsQuery }: { gigsQuery: GigsQuery }) {
     [gigsQuery.data, compact],
   );
   const when = next?.scheduled_at ? new Date(next.scheduled_at) : null;
-  const relative = next?.scheduled_at ? relativeDay(next.scheduled_at) : "";
+  const relative = next?.scheduled_at ? tm(relativeDay(next.scheduled_at)) : "";
 
   return (
-    <WidgetCard title="Nächster Termin" icon={<CalendarClock className="size-5 text-primary" />}>
+    <WidgetCard title={t("app.customerDashboard.nextAppointment")}>
       {gigsQuery.isLoading ? (
         <Loading />
       ) : gigsQuery.isError ? (
@@ -369,61 +372,51 @@ function NextAppointmentWidget({ gigsQuery }: { gigsQuery: GigsQuery }) {
             <Button asChild size="sm" variant="outline">
               <Link to="/create-gig">
                 <Plus className="size-4" />
-                Auftrag erstellen
+                {t("app.common.postAJob")}
               </Link>
             </Button>
           }
         >
-          Noch kein Termin geplant. Sobald ein Helfer bestätigt, siehst du ihn hier.
+          {t("app.customerDashboard.noAppointmentPlannedYetAs")}
         </EmptyHint>
       ) : (
-        <div className="space-y-4">
-          <div className="flex items-center gap-4">
+        <div className="space-y-5">
+          <div className="flex items-start gap-4">
             {when ? <DateTile iso={next.scheduled_at!} /> : <LiveTile />}
             <div className="min-w-0">
-              <p className="text-2xl font-semibold leading-tight">
+              <p className="font-brand text-2xl leading-tight">
                 {next.status === "in_progress" && !when
-                  ? "Läuft gerade"
-                  : relative || (next.scheduled_at ? formatDayShort(next.scheduled_at) : "")}
+                  ? t("app.common.inProgressNow")
+                  : relative || (next.scheduled_at ? formatDayShort(next.scheduled_at, intl) : "")}
+                {next.scheduled_at ? t("app.customerDashboard.value", { scheduledat: formatBerlinTime(next.scheduled_at, intl) }) : ""}
               </p>
-              {next.scheduled_at && (
-                <p className="text-sm text-muted-foreground">
-                  {formatDayShort(next.scheduled_at)}, {formatBerlinTime(next.scheduled_at)} Uhr
-                  {next.status === "in_progress" ? " · läuft gerade" : ""}
+              {next.status === "in_progress" && when && <p className="text-sm text-primary">{t("app.common.inProgressNow")}</p>}
+              <p className="mt-1.5 leading-snug">
+                {tm(next.title)}
+                {next.helper_name ? t("app.common.with", { helpername: next.helper_name }) : ""}
+              </p>
+              {next.address && (
+                <p className="mt-1 flex items-start gap-1.5 text-sm text-muted-foreground">
+                  <MapPin className="mt-0.5 size-4 shrink-0" />
+                  {next.address}
                 </p>
               )}
+              <Button asChild size="sm" variant="outline" className="mt-4">
+                <Link to="/my-gigs" search={{ gig: next.id }}>{t("app.customerDashboard.viewDetails")}</Link>
+              </Button>
             </div>
           </div>
-          <div className="rounded-xl border border-glass-border p-3 text-sm">
-            <p className="font-medium">{next.title}</p>
-            {next.helper_name && (
-              <p className="mt-0.5 text-xs text-muted-foreground">mit {next.helper_name}</p>
-            )}
-            {next.address && (
-              <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
-                <MapPin className="size-3.5 shrink-0" />
-                {next.address}
-              </p>
-            )}
-          </div>
-          <Button asChild size="sm" variant="outline" className="gap-1.5">
-            <Link to="/my-gigs">
-              Details ansehen
-              <ChevronRight className="size-4" />
-            </Link>
-          </Button>
           {later.length > 0 && (
-            <div className="border-t border-glass-border pt-4">
-              <p className="mb-3 text-xs text-muted-foreground">Danach</p>
+            <div className="border-t border-border pt-4">
+              <p className="mb-3 text-sm text-muted-foreground">{t("app.common.afterThat")}</p>
               <ul className="space-y-3">
                 {later.map((g) => (
                   <li key={g.id} className="flex items-center gap-3">
                     <DateChip iso={g.scheduled_at!} />
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-medium">{g.title}</p>
-                      <p className="truncate text-xs text-muted-foreground">
-                        {formatDayShort(g.scheduled_at!)}, {formatBerlinTime(g.scheduled_at!)} Uhr
-                        {g.helper_name ? ` · mit ${g.helper_name}` : ""}
+                      <p className="truncate font-medium">{tm(g.title)}</p>
+                      <p className="truncate text-sm text-muted-foreground">
+                        {t("app.customerDashboard.value2", { scheduledat: formatBerlinTime(g.scheduled_at!, intl), x: g.helper_name ? t("app.common.with", { helpername: g.helper_name }) : "" })}
                       </p>
                     </div>
                   </li>
@@ -438,9 +431,10 @@ function NextAppointmentWidget({ gigsQuery }: { gigsQuery: GigsQuery }) {
 }
 
 function MyGigsWidget({ gigsQuery }: { gigsQuery: GigsQuery }) {
+  const { t, tm, intl } = useI18n();
   const compact = useDashboardDensity() === "compact";
   const gigs = gigsQuery.data?.gigs ?? [];
-  const groups = useMemo(() => countGigGroups(gigs), [gigs]);
+  const groups = countGigGroups(gigs);
   // Was noch läuft oder auf dich wartet, steht vorn; Abgeschlossenes danach (jeweils in der alten Reihenfolge).
   const listed = gigs.filter((g) => g.status !== "cancelled" && g.status !== "draft");
   const isFinished = (g: (typeof gigs)[number]) => gigJourney(g)?.finished ?? true;
@@ -448,12 +442,11 @@ function MyGigsWidget({ gigsQuery }: { gigsQuery: GigsQuery }) {
 
   return (
     <WidgetCard
-      title="Meine Aufträge"
-      icon={<ClipboardList className="size-5 text-primary" />}
+      title={t("app.common.myJobs")}
       action={
         <Button asChild size="sm" variant="ghost" className="gap-1">
           <Link to="/my-gigs">
-            Alle
+            {t("app.common.all")}
             <ChevronRight className="size-4" />
           </Link>
         </Button>
@@ -469,21 +462,19 @@ function MyGigsWidget({ gigsQuery }: { gigsQuery: GigsQuery }) {
             <Button asChild size="sm">
               <Link to="/create-gig">
                 <Plus className="size-4" />
-                Ersten Auftrag erstellen
+                {t("app.common.postYourFirstJob")}
               </Link>
             </Button>
           }
         >
-          Du hast noch keinen Auftrag. Beschreibe, was gemacht werden soll – Helfer in deiner Nähe melden sich.
+          {t("app.customerDashboard.youDontHaveAJob")}
         </EmptyHint>
       ) : (
-        <div className="space-y-3">
-          <p className="text-xs text-muted-foreground">
-            <span className="tabular-nums">{groups.open}</span> offen ·{" "}
-            <span className="tabular-nums">{groups.planned}</span> geplant ·{" "}
-            <span className="tabular-nums">{groups.done}</span> erledigt
+        <>
+          <p className="mb-2 text-sm text-muted-foreground">
+            {t("app.customerDashboard.jobCounts", { open: groups.open, planned: groups.planned, done: groups.done })}
           </p>
-          <ul className="space-y-2">
+          <ul className="-mx-2">
             {recent.map((g) => {
               const info = describeGigStatus(g.status, "customer", {
                 paymentState: g.payment_state as PaymentState,
@@ -494,43 +485,38 @@ function MyGigsWidget({ gigsQuery }: { gigsQuery: GigsQuery }) {
                 <li key={g.id}>
                   <Link
                     to="/my-gigs"
-                    className={cn(
-                      "block rounded-xl border px-3 py-3 transition-colors hover:bg-glass",
-                      info.needsAction ? "border-amber-400/40" : "border-glass-border",
-                    )}
+                    search={{ gig: g.id }}
+                    className="block rounded-lg px-2 py-3 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-medium">{g.title}</p>
-                        <p className="text-xs text-muted-foreground">
-                          {g.scheduled_at ? formatBerlinDate(g.scheduled_at) : "Kein Termin"} ·{" "}
-                          {euros(g.budget_cents)}
+                    <div className="flex items-start gap-3">
+                      <ServiceTile type={g.service_type} className="size-11" />
+                      <div className="min-w-0 flex-1">
+                        <p className="font-medium leading-snug">{tm(g.title)}</p>
+                        <p className="mt-0.5 text-sm text-muted-foreground">
+                          {g.scheduled_at ? formatBerlinDate(g.scheduled_at, intl) : t("app.common.noAppointmentYet")}
                         </p>
+                        <Badge variant="outline" className={cn("mt-1.5", TONE_CLASSES[info.tone])}>
+                          {tm(info.label)}
+                        </Badge>
                       </div>
-                      <Badge variant="outline" className={cn("shrink-0 text-[11px]", TONE_CLASSES[info.tone])}>
-                        {info.label}
-                      </Badge>
+                      <span className="shrink-0 font-medium tabular-nums">{euros(g.budget_cents, intl)}</span>
                     </div>
                     {journey && !journey.finished && (
-                      <JourneyTrack
-                        className="mt-3"
-                        journey={journey}
-                        needsAction={info.needsAction}
-                        compact={compact}
-                      />
+                      <JourneyTrack className="mt-3" journey={journey} needsAction={info.needsAction} compact={compact} />
                     )}
                   </Link>
                 </li>
               );
             })}
           </ul>
-        </div>
+        </>
       )}
     </WidgetCard>
   );
 }
 
 function OverviewWidget({ gigsQuery }: { gigsQuery: GigsQuery }) {
+  const { t } = useI18n();
   const compact = useDashboardDensity() === "compact";
   const now = useDayNow();
   const gigs = useMemo(() => gigsQuery.data?.gigs ?? [], [gigsQuery.data]);
@@ -543,7 +529,7 @@ function OverviewWidget({ gigsQuery }: { gigsQuery: GigsQuery }) {
   const requestedDates = calendar.reduce((n, d) => n + d.requested, 0);
 
   return (
-    <WidgetCard title="Auf einen Blick" icon={<Activity className="size-5 text-primary" />}>
+    <WidgetCard title={t("app.customerDashboard.atAGlance")}>
       {gigsQuery.isLoading ? (
         <Loading />
       ) : gigsQuery.isError ? (
@@ -552,13 +538,13 @@ function OverviewWidget({ gigsQuery }: { gigsQuery: GigsQuery }) {
         <div className="grid gap-6 md:grid-cols-2">
           <section aria-labelledby="overview-gigs">
             <h3 id="overview-gigs" className="mb-3 text-xs font-medium text-muted-foreground">
-              Aufträge
+              {t("app.common.jobs")}
             </h3>
             <div className="flex items-center gap-5">
               <ProgressRing
                 size={compact ? 96 : 120}
                 center={total}
-                caption={total === 1 ? "Auftrag" : "Aufträge"}
+                caption={total === 1 ? t("app.common.job") : t("app.common.jobs")}
                 segments={[
                   { key: "open", value: groups.open, color: GROUP_COLORS.open },
                   { key: "planned", value: groups.planned, color: GROUP_COLORS.planned },
@@ -566,23 +552,23 @@ function OverviewWidget({ gigsQuery }: { gigsQuery: GigsQuery }) {
                 ]}
               />
               <ul className="min-w-0 max-w-36 flex-1 space-y-2">
-                <LegendItem color={GROUP_COLORS.open} label="Offen" value={groups.open} />
-                <LegendItem color={GROUP_COLORS.planned} label="Geplant" value={groups.planned} />
-                <LegendItem color={GROUP_COLORS.done} label="Erledigt" value={groups.done} />
+                <LegendItem color={GROUP_COLORS.open} label={t("app.common.open")} value={groups.open} />
+                <LegendItem color={GROUP_COLORS.planned} label={t("app.common.planned")} value={groups.planned} />
+                <LegendItem color={GROUP_COLORS.done} label={t("app.common.done")} value={groups.done} />
               </ul>
             </div>
           </section>
 
           <section
             aria-labelledby="overview-calendar"
-            className="border-t border-glass-border pt-5 md:border-l md:border-t-0 md:pl-6 md:pt-0"
+            className="border-t border-border pt-5 md:border-l md:border-t-0 md:pl-6 md:pt-0"
           >
             <h3 id="overview-calendar" className="mb-3 text-xs font-medium text-muted-foreground">
-              Termine · diese und nächste Woche
+              {t("app.customerDashboard.appointmentsThisWeekAndNext")}
             </h3>
             <MiniCalendar days={calendar} />
             {confirmedDates + requestedDates === 0 && (
-              <p className="mt-2 text-xs text-muted-foreground">Gerade steht kein Termin an.</p>
+              <p className="mt-2 text-xs text-muted-foreground">{t("app.customerDashboard.noAppointmentComingUpRight")}</p>
             )}
           </section>
         </div>
@@ -592,6 +578,7 @@ function OverviewWidget({ gigsQuery }: { gigsQuery: GigsQuery }) {
 }
 
 function BudgetWidget({ gigsQuery }: { gigsQuery: GigsQuery }) {
+  const { t, intl } = useI18n();
   const now = useDayNow();
   const gigs = useMemo(() => gigsQuery.data?.gigs ?? [], [gigsQuery.data]);
   const totals = useMemo(() => sumBudget(gigs), [gigs]);
@@ -602,7 +589,7 @@ function BudgetWidget({ gigsQuery }: { gigsQuery: GigsQuery }) {
   if (gigsQuery.data && services.length === 0) return null;
 
   return (
-    <WidgetCard title="Budget im Verlauf" icon={<Wallet className="size-5 text-primary" />}>
+    <WidgetCard title={t("app.customerDashboard.budgetOverTime")}>
       {gigsQuery.isLoading ? (
         <Loading />
       ) : gigsQuery.isError ? (
@@ -613,34 +600,34 @@ function BudgetWidget({ gigsQuery }: { gigsQuery: GigsQuery }) {
           <div className="grid gap-x-10 gap-y-6 @2xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] @2xl:content-start">
             <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2 @2xl:col-start-2 @2xl:row-start-1">
               <div>
-                <p className="text-xs text-muted-foreground">Insgesamt bezahlt</p>
-                <p className="text-2xl font-semibold tabular-nums leading-tight">{euros(totals.paidCents)}</p>
+                <p className="text-xs text-muted-foreground">{t("app.customerDashboard.paidInTotal")}</p>
+                <p className="text-2xl font-semibold tabular-nums leading-tight">{euros(totals.paidCents, intl)}</p>
               </div>
               <div className="text-right">
-                <p className="text-xs text-muted-foreground">Noch geplant</p>
-                <p className="text-lg font-semibold tabular-nums leading-tight">{euros(totals.plannedCents)}</p>
+                <p className="text-xs text-muted-foreground">{t("app.customerDashboard.stillPlanned")}</p>
+                <p className="text-lg font-semibold tabular-nums leading-tight">{euros(totals.plannedCents, intl)}</p>
               </div>
             </div>
 
             <div className="@2xl:col-start-1 @2xl:row-span-2 @2xl:row-start-1">
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                <p className="text-xs text-muted-foreground">Drei Monate zurück, zwei voraus</p>
+                <p className="text-xs text-muted-foreground">{t("app.customerDashboard.threeMonthsBackTwoAhead")}</p>
                 <ul className="flex gap-4">
-                  <LegendItem color="var(--primary)" label="Bezahlt" />
-                  <LegendItem color="var(--primary)" label="Geplant" hatched />
+                  <LegendItem color="var(--primary)" label={t("app.common.paid")} />
+                  <LegendItem color="var(--primary)" label={t("app.common.planned")} hatched />
                 </ul>
               </div>
               {hasMoney ? (
                 <BudgetChart months={months} />
               ) : (
                 <EmptyHint>
-                  In diesem Zeitraum ist noch kein Budget im Spiel. Sobald ein Helfer bestätigt, erscheint es hier.
+                  {t("app.customerDashboard.thereIsNoBudgetIn")}
                 </EmptyHint>
               )}
             </div>
 
             <div className="@2xl:col-start-2 @2xl:row-start-2">
-              <p className="mb-2 text-xs text-muted-foreground">Wofür du Helfer buchst</p>
+              <p className="mb-2 text-xs text-muted-foreground">{t("app.customerDashboard.whatYouBookHelpersFor")}</p>
               <ServiceBar shares={services} />
             </div>
           </div>
@@ -655,18 +642,18 @@ function MessagesWidget({
 }: {
   query: ReturnType<typeof useConversationsQuery>;
 }) {
+  const { t } = useI18n();
   const compact = useDashboardDensity() === "compact";
   const conversations = (query.data?.conversations ?? []).slice(0, compact ? 3 : 4);
   const unread = (query.data?.conversations ?? []).reduce((n, c) => n + c.unreadCount, 0);
 
   return (
     <WidgetCard
-      title="Nachrichten"
-      icon={<MessageSquare className="size-5 text-primary" />}
+      title={t("app.common.messages")}
       action={
         <Button asChild size="sm" variant="ghost" className="gap-1">
           <Link to="/messages">
-            {unread > 0 ? `${unread} neu` : "Alle"}
+            {unread > 0 ? t("app.customerDashboard.new", { unread }) : t("app.common.all")}
             <ChevronRight className="size-4" />
           </Link>
         </Button>
@@ -678,34 +665,34 @@ function MessagesWidget({
         <LoadError onRetry={() => query.refetch()} />
       ) : conversations.length === 0 ? (
         <EmptyHint>
-          Noch keine Unterhaltung. Schreib einem Helfer direkt aus seinem Profil – bevor du buchst.
+          {t("app.customerDashboard.noConversationsYetWriteTo")}
         </EmptyHint>
       ) : (
-        <ul className="space-y-2">
+        <ul className="-mx-2">
           {conversations.map((c) => (
             <li key={c.id}>
               <Link
                 to="/messages/$conversationId"
                 params={{ conversationId: c.id }}
-                className="flex items-center gap-3 rounded-xl border border-glass-border px-3 py-2.5 transition-colors hover:bg-glass"
+                className="flex items-center gap-3 rounded-lg px-2 py-3 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <Avatar className="size-9">
-                  <AvatarFallback className="text-xs">
+                <Avatar className="size-11">
+                  <AvatarFallback className="text-sm" style={tintFor(c.otherUser.displayName)}>
                     {c.otherUser.displayName.slice(0, 2).toUpperCase()}
                   </AvatarFallback>
                 </Avatar>
                 <div className="min-w-0 flex-1">
-                  <p className={cn("truncate text-sm", c.unreadCount > 0 ? "font-semibold" : "font-medium")}>
+                  <p className={cn("truncate", c.unreadCount > 0 ? "font-semibold" : "font-medium")}>
                     {c.otherUser.displayName}
                   </p>
-                  <p className="truncate text-xs text-muted-foreground">
-                    {c.lastMessage ? c.lastMessage.body.replace(/\s+/g, " ") : "Noch keine Nachricht"}
+                  <p className="truncate text-sm text-muted-foreground">
+                    {c.lastMessage ? c.lastMessage.body.replace(/\s+/g, " ") : t("app.customerDashboard.noMessageYet")}
                   </p>
                 </div>
                 {c.unreadCount > 0 && (
                   <span
-                    className="flex size-5 shrink-0 items-center justify-center rounded-full bg-primary text-[11px] font-bold text-primary-foreground"
-                    aria-label={`${c.unreadCount} ungelesen`}
+                    className="flex size-5 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground"
+                    aria-label={t("app.customerDashboard.unread", { unreadCount: c.unreadCount })}
                   >
                     {c.unreadCount}
                   </span>
@@ -728,54 +715,55 @@ function FavoritesWidget({
   helpersById: Map<string, DisplayHelper>;
   onBook: (helper: DisplayHelper) => void;
 }) {
+  const { t } = useI18n();
   const compact = useDashboardDensity() === "compact";
   const favorites = (favoritesQuery.data?.favorites ?? []).slice(0, compact ? 3 : 4);
 
   return (
-    <WidgetCard title="Meine Favoriten" icon={<Heart className="size-5 text-primary" />}>
+    <WidgetCard title={t("app.customerDashboard.myFavorites")}>
       {favoritesQuery.isLoading ? (
         <Loading />
       ) : favoritesQuery.isError ? (
         <LoadError onRetry={() => favoritesQuery.refetch()} />
       ) : favorites.length === 0 ? (
         <EmptyHint>
-          Tippe in der Helfer-Suche auf das Herz, um Helfer zu merken. Hier findest du sie schnell wieder.
+          {t("app.customerDashboard.tapTheHeartInThe")}
         </EmptyHint>
       ) : (
-        <ul className="space-y-2">
+        <ul className="divide-y divide-border">
           {favorites.map((f) => {
             const profile = f.profiles;
             const bookable = helpersById.get(f.helper_id);
             return (
               <li
                 key={f.helper_id}
-                className="flex items-center gap-3 rounded-xl border border-glass-border px-3 py-2.5"
+                className="flex items-center gap-3 py-3 first:pt-1 last:pb-0"
               >
-                <Avatar className="size-9">
-                  <AvatarFallback className="text-xs" style={tintFor(profile?.display_name ?? "Helfer")}>
-                    {(profile?.display_name ?? "Helfer").slice(0, 2).toUpperCase()}
+                <Avatar className="size-11">
+                  <AvatarFallback className="text-sm" style={tintFor(profile?.display_name ?? t("app.common.helper"))}>
+                    {(profile?.display_name ?? t("app.common.helper")).slice(0, 2).toUpperCase()}
                   </AvatarFallback>
                 </Avatar>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium">{profile?.display_name ?? "Helfer"}</p>
-                  <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                    {profile?.city ?? "Ort unbekannt"}
+                  <p className="truncate font-medium">{profile?.display_name ?? t("app.common.helper")}</p>
+                  <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
+                    {profile?.city ?? t("app.customerDashboard.placeUnknown")}
                     {profile?.available_today && (
-                      <span className="inline-flex items-center gap-1 text-emerald-400">
-                        <span className="size-1.5 rounded-full bg-emerald-500" />
-                        Heute verfügbar
+                      <span className="inline-flex items-center gap-1 text-success">
+                        <span className="size-1.5 rounded-full bg-success" />
+                        {t("app.customerDashboard.availableToday")}
                       </span>
                     )}
                   </p>
                 </div>
                 {bookable ? (
                   <Button size="sm" onClick={() => onBook(bookable)}>
-                    Buchen
+                    {t("app.common.book")}
                   </Button>
                 ) : (
                   <Button asChild size="sm" variant="outline">
                     <Link to="/helpers/$helperId" params={{ helperId: f.helper_id }}>
-                      Profil
+                      {t("app.customerDashboard.profile")}
                     </Link>
                   </Button>
                 )}
@@ -826,13 +814,17 @@ function FindHelpersWidget({
   favoriteIds,
   onToggleFavorite,
   onBook,
+  ownPage = false,
 }: {
+  /** Auf der eigenen Seite steht "Helfer finden" schon als Überschrift. */
+  ownPage?: boolean;
   query: ReturnType<typeof useHelpersQuery>;
   helpers: DisplayHelper[];
   favoriteIds: Set<string>;
   onToggleFavorite: (helperId: string, add: boolean) => void;
   onBook: (helper: DisplayHelper) => void;
 }) {
+  const { t, tm } = useI18n();
   const { user } = useAuth();
   const compact = useDashboardDensity() === "compact";
   const pageSize = compact ? 9 : 6;
@@ -869,23 +861,22 @@ function FindHelpersWidget({
   const shown = filtered.slice(0, visibleCount);
 
   return (
-    <div id="helfer-suche" className="scroll-mt-24">
+    <div data-tour="helper-search">
       <WidgetCard
-        title="Helfer finden"
-        icon={<Search className="size-5 text-primary" />}
+        title={t(ownPage ? "app.customerDashboard.whatWorkNeedsToBe" : "app.customerDashboard.findHelpers")}
         action={
           filtersActive ? (
             <Button size="sm" variant="ghost" className="gap-1.5" onClick={() => { resetFilters(); setVisibleCount(pageSize); }}>
               <RotateCcw className="size-3.5" />
-              Filter zurücksetzen
+              {t("app.customerDashboard.resetFilters")}
             </Button>
           ) : undefined
         }
       >
         <div className="space-y-4">
-          <div className="flex flex-wrap gap-2" role="group" aria-label="Welche Arbeit soll erledigt werden?">
+          <div className="-mx-4 flex no-scrollbar gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0" role="group" aria-label={t("app.customerDashboard.whatWorkNeedsToBe")}>
             <Chip active={filters.category === "all"} onClick={() => patch({ category: "all" })}>
-              Alle Leistungen
+              {t("app.common.allServices")}
             </Chip>
             {SERVICE_TYPES.map((s) => (
               <Chip
@@ -893,52 +884,53 @@ function FindHelpersWidget({
                 active={filters.category === s.value}
                 onClick={() => patch({ category: filters.category === s.value ? "all" : s.value })}
               >
-                {s.label}
+                <ServiceIcon type={s.value} className="size-5" />
+                {tm(s.label)}
               </Chip>
             ))}
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 [&>*:first-child]:col-span-2 lg:[&>*:first-child]:col-span-1 [&>*:last-child]:col-span-2 lg:[&>*:last-child]:col-span-1">
             <div>
-              <Label htmlFor="helper-location" className="mb-1.5 flex items-center gap-1 text-xs text-muted-foreground">
-                <MapPin className="size-3" /> Ort oder PLZ
+              <Label htmlFor="helper-location" className="mb-1.5 block text-sm text-muted-foreground">
+                {t("app.customerDashboard.placeOrPostalCode")}
               </Label>
               <Input
                 id="helper-location"
-                placeholder="z. B. Freiburg oder 79100"
+                placeholder={t("app.customerDashboard.eGFreiburgOr79100")}
                 value={filters.location}
                 onChange={(e) => patch({ location: e.target.value })}
               />
             </div>
             <div>
-              <Label className="mb-1.5 flex items-center gap-1 text-xs text-muted-foreground">
-                <Star className="size-3" /> Mindestbewertung
+              <Label className="mb-1.5 block text-sm text-muted-foreground">
+                {t("app.customerDashboard.minimumRating")}
               </Label>
               <Select value={filters.minRating} onValueChange={(v) => patch({ minRating: v })}>
-                <SelectTrigger aria-label="Mindestbewertung">
+                <SelectTrigger aria-label={t("app.customerDashboard.minimumRating")}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="0">Alle Bewertungen</SelectItem>
-                  <SelectItem value="4">4+ Sterne</SelectItem>
-                  <SelectItem value="4.5">4,5+ Sterne</SelectItem>
-                  <SelectItem value="4.8">4,8+ Sterne</SelectItem>
+                  <SelectItem value="0">{t("app.common.all")}</SelectItem>
+                  <SelectItem value="4">{t("app.customerDashboard.4Stars")}</SelectItem>
+                  <SelectItem value="4.5">{t("app.customerDashboard.45Stars")}</SelectItem>
+                  <SelectItem value="4.8">{t("app.customerDashboard.48Stars")}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
             <div>
-              <Label className="mb-1.5 block text-xs text-muted-foreground">Sortieren nach</Label>
+              <Label className="mb-1.5 block text-sm text-muted-foreground">{t("app.customerDashboard.sortBy")}</Label>
               <Select
                 value={filters.sort}
                 onValueChange={(v) => patch({ sort: v as SearchFilters["sort"] })}
               >
-                <SelectTrigger aria-label="Sortierung">
+                <SelectTrigger aria-label={t("app.customerDashboard.sorting")}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="available">Heute verfügbar zuerst</SelectItem>
-                  <SelectItem value="rating">Beste Bewertung</SelectItem>
-                  <SelectItem value="price">Günstigster Preis</SelectItem>
+                  <SelectItem value="available">{t("app.customerDashboard.availableToday")}</SelectItem>
+                  <SelectItem value="rating">{t("app.common.rating")}</SelectItem>
+                  <SelectItem value="price">{t("app.common.price2")}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -947,16 +939,16 @@ function FindHelpersWidget({
                 active={filters.onlyAvailableToday}
                 onClick={() => patch({ onlyAvailableToday: !filters.onlyAvailableToday })}
               >
-                <span className="mr-1.5 inline-block size-2 rounded-full bg-emerald-500" />
-                Nur heute verfügbar
+                <span className="mr-1.5 inline-block size-2 rounded-full bg-success" />
+                {t("app.customerDashboard.onlyAvailableToday")}
               </Chip>
             </div>
           </div>
 
           <p className="text-sm text-muted-foreground" aria-live="polite">
-            {query.isLoading ? "Helfer werden geladen …" : `${filtered.length} Helfer gefunden`}
+            {query.isLoading ? t("app.common.loadingHelpers") : t("app.customerDashboard.helpers", { count: filtered.length })}
             {filters.category !== "all" && !query.isLoading && (
-              <span className="text-xs"> · es erscheinen Helfer, die diese Leistung anbieten</span>
+              t("app.customerDashboard.whoOfferThisService")
             )}
           </p>
 
@@ -968,23 +960,22 @@ function FindHelpersWidget({
             <div className="flex flex-col items-center gap-3 py-10 text-center">
               <Search className="size-8 text-muted-foreground/50" />
               <p className="max-w-sm text-sm text-muted-foreground">
-                Kein passender Helfer gefunden. Lockere die Filter – oder veröffentliche einen Auftrag, dann
-                melden sich Helfer bei dir.
+                {t("app.customerDashboard.noMatchingHelperFoundLoosen")}
               </p>
               <div className="flex flex-wrap justify-center gap-2">
                 {filtersActive && (
                   <Button size="sm" variant="outline" onClick={() => { resetFilters(); setVisibleCount(pageSize); }}>
-                    Filter zurücksetzen
+                    {t("app.customerDashboard.resetFilters")}
                   </Button>
                 )}
                 <Button asChild size="sm">
-                  <Link to="/create-gig">Auftrag erstellen</Link>
+                  <Link to="/create-gig">{t("app.common.postAJob")}</Link>
                 </Button>
               </div>
             </div>
           ) : (
             <>
-              <div className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(17rem,1fr))]">
+              <div className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(100%,17rem),1fr))]">
                 {shown.map((h) => (
                   <HelperCard
                     key={h.id}
@@ -998,7 +989,7 @@ function FindHelpersWidget({
               {filtered.length > shown.length && (
                 <div className="text-center">
                   <Button variant="outline" size="sm" onClick={() => setVisibleCount((n) => n + pageSize)}>
-                    Mehr anzeigen ({filtered.length - shown.length} weitere)
+                    {t("app.customerDashboard.showMoreMore", { x: filtered.length - shown.length })}
                   </Button>
                 </div>
               )}
@@ -1021,8 +1012,9 @@ function HelperCard({
   onToggleFavorite: () => void;
   onBook: () => void;
 }) {
+  const { t, tm, intl } = useI18n();
   return (
-    <Card className="border-glass-border bg-glass transition hover:border-primary/60">
+    <Card className="border-border bg-card transition hover:border-primary/60">
       <CardContent className="flex h-full flex-col gap-3 p-4">
         <div className="flex items-start gap-3">
           <Avatar className="size-12">
@@ -1032,7 +1024,7 @@ function HelperCard({
           <div className="min-w-0 flex-1">
             <h3 className="truncate font-semibold">{h.name}</h3>
             {h.title && <p className="truncate text-sm text-muted-foreground">{h.title}</p>}
-            <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+            <div className="mt-1 flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
               {h.location && (
                 <span className="inline-flex items-center gap-1">
                   <MapPin className="size-3" />
@@ -1043,11 +1035,11 @@ function HelperCard({
                 <span className="inline-flex items-center gap-1.5">
                   <RatingStars rating={h.rating} />
                   <span className="tabular-nums">
-                    {h.rating.toFixed(1).replace(".", ",")} ({h.reviewCount})
+                    {h.rating.toLocaleString(intl, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} ({h.reviewCount})
                   </span>
                 </span>
               ) : (
-                <span>Noch keine Bewertungen</span>
+                <span>{t("app.common.noReviewsYet")}</span>
               )}
             </div>
           </div>
@@ -1055,63 +1047,60 @@ function HelperCard({
             type="button"
             variant="ghost"
             size="icon"
-            className="size-8 shrink-0"
+            className="shrink-0"
             aria-pressed={isFavorite}
-            aria-label={isFavorite ? `${h.name} aus Favoriten entfernen` : `${h.name} zu Favoriten hinzufügen`}
+            aria-label={isFavorite ? t("app.customerDashboard.removeFromFavorites", { name: h.name }) : t("app.customerDashboard.addToFavorites", { name: h.name })}
             onClick={onToggleFavorite}
           >
             <Heart className={cn("size-4", isFavorite && "fill-primary text-primary")} />
           </Button>
         </div>
 
-        <div className="flex flex-wrap gap-1.5">
+        <p className="flex flex-wrap gap-x-3 text-sm text-muted-foreground">
           {h.availableToday && (
-            <Badge className="gap-1 border-emerald-500/30 bg-emerald-500/15 text-xs text-emerald-600 dark:text-emerald-400">
-              <span className="size-1.5 rounded-full bg-emerald-500" />
-              Heute verfügbar
-            </Badge>
+            <span className="inline-flex items-center gap-1.5 font-medium text-success">
+              <span className="size-2 rounded-full bg-success" aria-hidden />
+              {t("app.customerDashboard.availableToday")}
+            </span>
           )}
-          <Badge variant="outline" className="text-xs">
-            {ageBadgeLabel[h.ageBadge]}
-          </Badge>
-        </div>
+          <span>{t(ageBadgeLabel[h.ageBadge])}</span>
+        </p>
 
         {h.serviceTypes.length > 0 && (
-          <div className="flex flex-wrap gap-1.5">
-            {h.serviceTypes.slice(0, 3).map((s) => (
-              <Badge key={s} variant="secondary" className="text-xs font-normal">
-                {serviceLabel(s)}
-              </Badge>
+          <ul className="flex flex-wrap gap-1.5" aria-label={t("app.customerDashboard.services")}>
+            {h.serviceTypes.slice(0, 6).map((s) => (
+              <li key={s} title={tm(serviceLabel(s))}>
+                <ServiceTile type={s} className="size-9" />
+                <span className="sr-only">{tm(serviceLabel(s))}</span>
+              </li>
             ))}
-            {h.serviceTypes.length > 3 && (
-              <Badge variant="secondary" className="text-xs font-normal">
-                +{h.serviceTypes.length - 3}
-              </Badge>
+            {h.serviceTypes.length > 6 && (
+              <li className="self-center text-sm text-muted-foreground">+{h.serviceTypes.length - 6}</li>
             )}
-          </div>
+          </ul>
         )}
 
         {h.bio && <p className="line-clamp-2 text-sm text-muted-foreground">{h.bio}</p>}
 
         <div className="mt-auto flex items-center justify-between gap-2 pt-1">
-          <span className="text-sm font-semibold">
+          <span className="font-semibold">
             {h.fromPriceCents !== null ? (
               <>
-                <span className="text-xs font-normal text-muted-foreground">Angebote ab </span>
-                {euros(h.fromPriceCents)}
+                <span className="text-sm font-normal text-muted-foreground">{t("app.customerDashboard.from")}{" "}</span>
+                {euros(h.fromPriceCents, intl)}
               </>
             ) : (
-              <span className="text-xs font-normal text-muted-foreground">Preis auf Anfrage</span>
+              <span className="text-sm font-normal text-muted-foreground">{t("app.customerDashboard.priceOnRequest")}</span>
             )}
           </span>
           <div className="flex gap-2">
             <Button asChild size="sm" variant="outline">
               <Link to="/helpers/$helperId" params={{ helperId: h.id }}>
-                Profil
+                {t("app.customerDashboard.profile")}
               </Link>
             </Button>
             <Button size="sm" onClick={onBook}>
-              Buchen
+              {t("app.common.book")}
             </Button>
           </div>
         </div>
@@ -1148,8 +1137,9 @@ function useProfileQuery() {
  * Dashboard
  * ------------------------------------------------------------------ */
 
-export function CustomerDashboard() {
-  const { t } = useI18n();
+/** view="helpers" ist die eigene Seite "Helfer finden" (/helpers): dieselbe Suche und Buchung wie unten auf der Übersicht. */
+export function CustomerDashboard({ view = "overview" }: { view?: "overview" | "helpers" }) {
+  const { t, tm } = useI18n();
   const { navItems } = useAppNavItems();
   const queryClient = useQueryClient();
 
@@ -1177,7 +1167,7 @@ export function CustomerDashboard() {
       listingId?: string;
     }) => createBookingRequest({ data: input }),
     onSuccess: () => {
-      toast.success("Buchungsanfrage gesendet. Der Helfer muss sie noch bestätigen.");
+      toast.success(t("app.customerDashboard.bookingRequestSentTheHelper"));
       setSelectedHelper(null);
       queryClient.invalidateQueries({ queryKey: ["marketplace-helpers"] });
       queryClient.invalidateQueries({ queryKey: ["helper-booking-info"] });
@@ -1185,7 +1175,7 @@ export function CustomerDashboard() {
     },
     onError: (error: unknown) => {
       toast.error(
-        error instanceof Error ? error.message : "Buchungsanfrage konnte nicht gesendet werden.",
+        error instanceof Error ? tm(error.message) : t("app.customerDashboard.theBookingRequestCouldntBe"),
       );
     },
   });
@@ -1193,11 +1183,11 @@ export function CustomerDashboard() {
   const favoriteMutation = useMutation({
     mutationFn: (input: { helperId: string; add: boolean }) => toggleFavoriteFn({ data: input }),
     onSuccess: (_res, vars) => {
-      toast.success(vars.add ? "Zu deinen Favoriten hinzugefügt." : "Aus deinen Favoriten entfernt.");
+      toast.success(vars.add ? t("app.customerDashboard.addedToYourFavorites") : t("app.customerDashboard.removedFromYourFavorites"));
       queryClient.invalidateQueries({ queryKey: ["my-favorites"] });
     },
     onError: (error: unknown) => {
-      toast.error(error instanceof Error ? error.message : "Das hat leider nicht geklappt.");
+      toast.error(error instanceof Error ? tm(error.message) : t("app.customerDashboard.unfortunatelyThatDidntWork"));
     },
   });
 
@@ -1257,71 +1247,72 @@ export function CustomerDashboard() {
   const widgets: DashboardWidget[] = [
     {
       id: "attention",
-      title: "Das ist jetzt zu tun",
-      description: "Gebote prüfen, Termine abstimmen, Bewertungen abgeben und ungelesene Nachrichten.",
+      title: t("app.customerDashboard.whatToDoNow"),
+      description: t("app.customerDashboard.checkBidsArrangeAppointmentsLeave"),
       defaultWidth: "full",
       essential: true,
       render: () => <AttentionWidget gigsQuery={gigsQuery} unreadMessages={unreadMessages} />,
     },
     {
       id: "overview",
-      title: "Auf einen Blick",
-      description: "Deine Aufträge als Ring und ein Mini-Kalender mit deinen Terminen.",
+      title: t("app.customerDashboard.atAGlance"),
+      description: t("app.customerDashboard.yourJobsAsARing"),
       defaultWidth: "full",
       essential: true,
       render: () => <OverviewWidget gigsQuery={gigsQuery} />,
     },
     {
       id: "getting-started",
-      title: "So startest du",
-      description: "Drei kurze Schritte zum ersten Auftrag. Verschwindet, sobald du einen Auftrag hast.",
+      title: t("app.customerDashboard.howToGetStarted"),
+      description: t("app.customerDashboard.threeShortStepsToYour"),
       defaultWidth: "full",
       render: () => <GettingStartedWidget gigsQuery={gigsQuery} profileName={displayName} />,
     },
     {
       id: "next-appointment",
-      title: "Nächster Termin",
-      description: "Dein nächster bestätigter Einsatz auf einen Blick.",
+      title: t("app.customerDashboard.nextAppointment"),
+      description: t("app.customerDashboard.yourNextConfirmedJobAt"),
       essential: true,
       render: () => <NextAppointmentWidget gigsQuery={gigsQuery} />,
     },
     {
       id: "my-gigs",
-      title: "Meine Aufträge",
-      description: "Wie viele Aufträge offen, geplant und erledigt sind – plus die letzten Einträge.",
+      title: t("app.common.myJobs"),
+      description: t("app.customerDashboard.howManyJobsAreOpen"),
       essential: true,
       render: () => <MyGigsWidget gigsQuery={gigsQuery} />,
     },
     {
       id: "budget",
-      title: "Budget im Verlauf",
-      description: "Bezahlt und geplant je Monat als Diagramm – und wofür du Helfer buchst. Standardmäßig ausgeblendet.",
+      title: t("app.customerDashboard.budgetOverTime"),
+      description: t("app.customerDashboard.paidAndPlannedPerMonth"),
       defaultWidth: "full",
       defaultVisible: false,
       render: () => <BudgetWidget gigsQuery={gigsQuery} />,
     },
     {
       id: "messages",
-      title: "Nachrichten",
-      description: "Deine letzten Unterhaltungen. Ungelesene sind markiert.",
+      title: t("app.common.messages"),
+      description: t("app.customerDashboard.yourLatestConversationsUnreadOnes"),
       render: () => <MessagesWidget query={conversationsQuery} />,
     },
     {
       id: "favorites",
-      title: "Meine Favoriten",
-      description: "Helfer, die du dir gemerkt hast – direkt buchbar.",
+      title: t("app.customerDashboard.myFavorites"),
+      description: t("app.customerDashboard.helpersYouveSavedReadyTo"),
       render: () => (
         <FavoritesWidget favoritesQuery={favoritesQuery} helpersById={helpersById} onBook={openBooking} />
       ),
     },
     {
       id: "find-helpers",
-      title: "Helfer finden",
-      description: "Suche nach Leistung, Ort und Bewertung. Deine Filter werden gemerkt.",
+      title: t("app.customerDashboard.findHelpers"),
+      description: t("app.customerDashboard.searchByServicePlaceAnd"),
       defaultWidth: "full",
       essential: true,
       render: () => (
         <FindHelpersWidget
+          ownPage={view === "helpers"}
           query={helpersQuery}
           helpers={helpers}
           favoriteIds={favoriteIds}
@@ -1334,59 +1325,78 @@ export function CustomerDashboard() {
 
   return (
     <DashboardShell
-      title={t("dashboard.nav.dashboard") || "Dashboard"}
+      title={
+        view === "helpers"
+          ? t("app.customerDashboard.findHelpers")
+          : t("dashboard.nav.dashboard") || t("app.customerDashboard.dashboard")
+      }
       navItems={navItems}
-      activeKey="dashboard"
+      activeKey={view === "helpers" ? "find-helpers" : "dashboard"}
     >
+      {view === "helpers" ? (
+        <>
+          <h1 className="font-brand text-3xl">{t("app.customerDashboard.findHelpers")}</h1>
+          <p className="mb-6 mt-1 max-w-prose text-muted-foreground">
+            {t("app.customerDashboard.findHelpersIntro")}{" "}
+            <Link to="/create-gig" className="font-medium text-primary underline underline-offset-4 hover:text-foreground">
+              {t("app.common.postAJob")}
+            </Link>
+          </p>
+          {widgets.find((w) => w.id === "find-helpers")?.render()}
+        </>
+      ) : (
+        <>
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="font-brand text-2xl">{firstName ? `Hallo, ${firstName}!` : "Hallo!"}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <h1 className="font-brand text-3xl">{firstName ? t("app.customerDashboard.helloName", { name: firstName }) : t("app.customerDashboard.hello")}</h1>
+          <p className="mt-1 text-muted-foreground">
             {gigsQuery.isLoading
-              ? "Dein Überblick wird geladen …"
+              ? t("app.customerDashboard.loadingYourOverview")
               : openTasks > 0
                 ? openTasks === 1
-                  ? "Eine Sache wartet auf dich."
-                  : `${openTasks} Dinge warten auf dich.`
-                : "Gerade ist nichts offen. Zeit für den nächsten Auftrag?"}
+                  ? t("app.customerDashboard.oneThingIsWaitingFor")
+                  : t("app.customerDashboard.thingsAreWaitingForYou", { openTasks })
+                : t("app.customerDashboard.nothingIsOpenRightNow")}
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Button asChild variant="outline" className="gap-1.5">
-            <a href="#helfer-suche">
+        <div className="flex flex-wrap gap-2" data-tour="two-ways">
+          <Button asChild className="gap-1.5">
+            <Link to="/helpers">
               <Search className="size-4" />
-              Helfer finden
-            </a>
+              {t("app.customerDashboard.findHelpers")}
+            </Link>
           </Button>
           <Button asChild className="gap-1.5">
             <Link to="/create-gig">
               <Plus className="size-4" />
-              Auftrag erstellen
+              {t("app.common.postAJob")}
             </Link>
           </Button>
         </div>
       </div>
 
-      <CustomizableDashboard scope="customer" widgets={widgets} title="Dein Überblick" />
+      <CustomizableDashboard scope="customer" widgets={widgets} />
+        </>
+      )}
 
       <Dialog
         open={!!selectedHelper}
         onOpenChange={(open) => !open && setSelectedHelper(null)}
       >
         <DialogContent className="max-w-3xl overflow-y-auto p-0 sm:max-h-[90vh]">
-          <DialogTitle className="sr-only">Termin buchen</DialogTitle>
+          <DialogTitle className="sr-only">{t("app.customerDashboard.bookAnAppointment")}</DialogTitle>
           {selectedHelper && bookingInfoQuery.isLoading && (
-            <p className="p-8 text-center text-sm text-muted-foreground">Verfügbarkeit wird geladen…</p>
+            <p className="p-8 text-center text-sm text-muted-foreground">{t("app.customerDashboard.loadingAvailability")}</p>
           )}
           {selectedHelper && bookingInfoQuery.isError && (
             <p className="p-8 text-center text-sm text-destructive">
-              Die Verfügbarkeit konnte nicht geladen werden. Bitte versuche es erneut.
+              {t("app.customerDashboard.availabilityCouldntBeLoadedPlease")}
             </p>
           )}
           {selectedHelper && bookingInfo && !bookingInfo.bookable && (
             <div className="p-8 text-center">
-              <p className="font-semibold">{selectedHelper.name} ist aktuell nicht buchbar</p>
-              <p className="mt-2 text-sm text-muted-foreground">{bookingInfo.reason}</p>
+              <p className="font-semibold">{t("app.customerDashboard.cantBeBookedAtThe", { name: selectedHelper.name })}</p>
+              <p className="mt-2 text-sm text-muted-foreground">{tm(bookingInfo.reason)}</p>
             </div>
           )}
           {selectedHelper && bookingInfo?.bookable && (

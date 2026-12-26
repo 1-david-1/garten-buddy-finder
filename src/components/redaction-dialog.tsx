@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { idWatermarkText, rectFromPoints, type RedactionRect } from "@/lib/id-check";
 import { ImageValidationError, prepareImageForUpload } from "@/lib/image-upload";
+import { useI18n } from "@/lib/i18n";
 
 type Point = { x: number; y: number };
 
@@ -23,6 +24,7 @@ export function RedactionDialog({
   onDone: (result: File) => void;
   onCancel: () => void;
 }) {
+  const { t, tm } = useI18n();
   const [url, setUrl] = useState<string | null>(null);
   const [rects, setRects] = useState<RedactionRect[]>([]);
   const [draft, setDraft] = useState<RedactionRect | null>(null);
@@ -57,7 +59,7 @@ export function RedactionDialog({
     try {
       onDone(await prepareImageForUpload(file, { maxBytes, redactions: rects, watermark: idWatermarkText() }));
     } catch (e) {
-      toast.error(e instanceof ImageValidationError ? e.message : "Das Bild konnte nicht verarbeitet werden.");
+      toast.error(e instanceof ImageValidationError ? tm(e.message) : t("app.common.theImageCouldntBeProcessed"));
     } finally {
       setBusy(false);
     }
@@ -74,15 +76,14 @@ export function RedactionDialog({
     <Dialog open={!!file} onOpenChange={(open) => !open && !busy && onCancel()}>
       <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>Nicht benötigte Angaben schwärzen</DialogTitle>
+          <DialogTitle>{t("app.redactionDialog.blackOutDetailsThatArent")}</DialogTitle>
           <DialogDescription>
-            Ziehe mit Finger oder Maus schwarze Felder über alles außer Name, Geburtsdatum, Gültigkeit und deinem
-            Prüfcode. Das passiert nur in deinem Browser.
+            {t("app.redactionDialog.useYourFingerOrMouse")}
           </DialogDescription>
         </DialogHeader>
         {url && (
           <div
-            className="relative cursor-crosshair touch-none select-none overflow-hidden rounded-lg border border-glass-border"
+            className="relative cursor-crosshair touch-none select-none overflow-hidden rounded-lg border border-border"
             data-testid="redaction-area"
             onPointerDown={(e) => {
               e.currentTarget.setPointerCapture(e.pointerId);
@@ -95,7 +96,7 @@ export function RedactionDialog({
               setDraft(null);
             }}
           >
-            <img src={url} alt="Dein Ausweisfoto" draggable={false} className="block w-full" />
+            <img src={url} alt={t("app.redactionDialog.yourIdPhoto")} draggable={false} className="block w-full" />
             {rects.map((r, i) => (
               <div key={i} className="absolute bg-black" style={style(r)} />
             ))}
@@ -103,10 +104,9 @@ export function RedactionDialog({
           </div>
         )}
         <p className="text-xs text-muted-foreground" aria-live="polite">
-          {rects.length === 0
-            ? "Noch nichts geschwärzt. Ist auf deinem Foto schon alles abgedeckt, kannst du es direkt übernehmen."
-            : `${rects.length} ${rects.length === 1 ? "Feld" : "Felder"} geschwärzt.`}{" "}
-          Beim Übernehmen wird das Bild als Kopie gekennzeichnet.
+          {t("app.redactionDialog.whenYouApplyItThe", { x: rects.length === 0
+            ? t("app.redactionDialog.nothingBlackedOutYetIf")
+            : t("app.redactionDialog.blackedOut", { count: rects.length, x: rects.length === 1 ? t("app.redactionDialog.box") : t("app.redactionDialog.boxes") }) })}
         </p>
         <DialogFooter className="gap-2">
           <Button
@@ -116,11 +116,11 @@ export function RedactionDialog({
             onClick={() => setRects((prev) => prev.slice(0, -1))}
           >
             <Undo2 className="mr-1.5 size-4" />
-            Letztes Feld entfernen
+            {t("app.redactionDialog.removeLastBox")}
           </Button>
           <Button type="button" disabled={busy} onClick={() => void apply()}>
             {busy && <Loader2 className="mr-2 size-4 animate-spin" />}
-            Bild übernehmen
+            {t("app.redactionDialog.applyImage")}
           </Button>
         </DialogFooter>
       </DialogContent>

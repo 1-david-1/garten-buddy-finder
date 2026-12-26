@@ -22,8 +22,8 @@ export function RememberChoice({
 }) {
   const order: RememberValue[] = ["none", "gig", "customer"];
   return (
-    <fieldset className="space-y-2 rounded-lg border border-glass-border p-3 text-sm">
-      <legend className="px-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+    <fieldset className="space-y-2 rounded-lg border border-border p-3 text-sm">
+      <legend className="px-1 text-xs font-semibold text-muted-foreground">
         Wie soll es weitergehen?
       </legend>
       {order.map((key) => (

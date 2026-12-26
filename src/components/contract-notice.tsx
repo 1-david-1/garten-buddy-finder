@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { Handshake } from "lucide-react";
+import { useI18n } from "@/lib/i18n";
 
 /**
  * Vermittlerhinweis direkt am Knopf, mit dem ein Auftrag zustande kommt. Bewusst gut sichtbar: Ein Vermittler wird nur
@@ -11,6 +12,7 @@ export function ContractNotice({
 }: {
   partner: "helper" | "customer";
 }) {
+  const { t } = useI18n();
   return (
     <p
       className="flex items-start gap-2 rounded-lg border border-primary/40 bg-primary/10 p-3 text-sm leading-snug"
@@ -33,7 +35,7 @@ export function ContractNotice({
           target="_blank"
           className="underline"
         >
-          Was heißt das?
+          {t("app.contractNotice.whatDoesThisMean")}
         </Link>
       </span>
     </p>

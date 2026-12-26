@@ -39,7 +39,7 @@ export function SystemStatusAdmin() {
 
       <div className="space-y-2">
         {[...failed, ...checks.filter((c) => c.ok)].map((c) => (
-          <Card key={c.key} className={`bg-glass backdrop-blur ${c.ok ? "border-glass-border" : "border-destructive/50"}`}>
+          <Card key={c.key} className={`bg-card ${c.ok ? "border-border" : "border-destructive/50"}`}>
             <CardContent className="flex items-start gap-3 py-3 text-sm">
               {c.ok ? (
                 <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-primary" />
@@ -49,7 +49,7 @@ export function SystemStatusAdmin() {
               <div className="min-w-0">
                 <p className="font-medium">{c.label}</p>
                 <p className="break-words text-xs text-muted-foreground">{c.detail}</p>
-                {c.fix && <p className="mt-1 text-xs text-amber-400">Lösung: {c.fix}</p>}
+                {c.fix && <p className="mt-1 text-xs text-warning">Lösung: {c.fix}</p>}
               </div>
             </CardContent>
           </Card>

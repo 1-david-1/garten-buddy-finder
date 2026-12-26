@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { ROLE_LABELS } from "@/lib/role-labels";
 import { Card, CardContent } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -41,7 +42,7 @@ export function IdentityVerificationAdmin() {
       </div>
       {query.isLoading && <p className="text-sm text-muted-foreground">Lädt…</p>}
       {!query.isLoading && items.length === 0 && (
-        <Card className="border-glass-border bg-glass backdrop-blur">
+        <Card className="border-border bg-card">
           <CardContent className="py-8 text-center text-sm text-muted-foreground">
             Keine offenen Ausweisprüfungen.
           </CardContent>
@@ -96,8 +97,8 @@ function ReviewCard({ item, onDone }: { item: IdentityVerificationItem; onDone: 
   });
 
   return (
-    <Card className="border-glass-border bg-glass backdrop-blur">
-      <CardContent className="space-y-4 pt-5 text-sm">
+    <Card className="border-border bg-card">
+      <CardContent className="space-y-4 pt-[var(--card-pad)] text-sm">
         <div className="grid gap-1 sm:grid-cols-2">
           <p>
             <span className="text-muted-foreground">Name im Profil: </span>
@@ -117,7 +118,7 @@ function ReviewCard({ item, onDone }: { item: IdentityVerificationItem; onDone: 
           </p>
           <p>
             <span className="text-muted-foreground">Rollen: </span>
-            {item.roles.join(", ") || "—"}
+            {item.roles.map((r) => ROLE_LABELS[r] ?? r).join(", ") || "—"}
           </p>
           <p className="text-xs text-muted-foreground">
             Eingereicht am {new Date(item.submittedAt).toLocaleString("de-DE")}
@@ -133,7 +134,7 @@ function ReviewCard({ item, onDone }: { item: IdentityVerificationItem; onDone: 
         {item.hasDocument ? (
           <IdDocumentViewer requestId={item.requestId} docKey="identity_id" label="Ausweiskopie" />
         ) : (
-          <p className="text-amber-400">Keine Kopie vorhanden (ältere Anfrage) – bitte nachfordern.</p>
+          <p className="text-warning">Keine Kopie vorhanden (ältere Anfrage) – bitte nachfordern.</p>
         )}
 
         {rejecting ? (
@@ -162,20 +163,20 @@ function ReviewCard({ item, onDone }: { item: IdentityVerificationItem; onDone: 
         ) : (
           <div className="space-y-3">
             <IdFactsFields id={item.requestId} value={facts} onChange={setFacts} />
-            <label className="flex items-start gap-3 text-xs">
+            <label className="flex items-start gap-3 text-sm">
               <input
                 type="checkbox"
-                className="mt-0.5"
+                className="mt-1"
                 checked={redactionOk}
                 onChange={(e) => setRedactionOk(e.target.checked)}
               />
               Auf der Kopie sind keine Ausweisnummer, Seriennummer, CAN, maschinenlesbare Zone oder Anschrift
               sichtbar – nur Name, Geburtsdatum, Gültigkeitsdatum und Prüfcode.
             </label>
-            <label className="flex items-start gap-3 text-xs">
+            <label className="flex items-start gap-3 text-sm">
               <input
                 type="checkbox"
-                className="mt-0.5"
+                className="mt-1"
                 checked={identityOk}
                 onChange={(e) => setIdentityOk(e.target.checked)}
               />
@@ -184,10 +185,10 @@ function ReviewCard({ item, onDone }: { item: IdentityVerificationItem; onDone: 
               {item.expectedCode ? ` und der Code ${item.expectedCode} steht auf einem Zettel daneben` : ""}.
             </label>
             {decide.isError && (decide.error as Error).message.includes("identity_duplicate") && (
-              <label className="flex items-start gap-3 text-xs">
+              <label className="flex items-start gap-3 text-sm">
                 <input
                   type="checkbox"
-                  className="mt-0.5"
+                  className="mt-1"
                   checked={allowDuplicate}
                   onChange={(e) => setAllowDuplicate(e.target.checked)}
                 />

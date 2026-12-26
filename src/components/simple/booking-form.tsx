@@ -16,6 +16,7 @@ import {
   useNotice,
 } from "@/components/simple/simple-parts";
 import { TimePicker, useBookingInfo } from "@/components/simple/time-picker";
+import { ServiceIcon } from "@/components/service-icon";
 import { serviceParts } from "@/lib/dashboard-format";
 import {
   createDirectBookingRequest,
@@ -25,6 +26,7 @@ import { parseEuroToCents } from "@/lib/money";
 import { SERVICE_TYPES } from "@/lib/service-types";
 import { whenInWords } from "@/lib/simple-view";
 import { cn, formatEuros } from "@/lib/utils";
+import { useI18n } from "@/lib/i18n";
 
 export function Step({
   n,
@@ -61,6 +63,7 @@ export function BookingForm({
   lastAddress: JobAddress;
   onSent: () => void;
 }) {
+  const { t, tm, intl } = useI18n();
   const id = useId();
   const notify = useNotice();
   const queryClient = useQueryClient();
@@ -84,11 +87,11 @@ export function BookingForm({
     onSuccess: () => {
       notify({
         tone: "good",
-        text: `Deine Anfrage ist bei ${helperName}. Sobald die Zusage da ist, siehst du es hier.`,
+        text: t("app.bookingForm.hasYourRequestAsSoon", { helperName }),
       });
       onSent();
     },
-    onError: (e) => notify({ tone: "bad", text: problemText(e) }),
+    onError: (e) => notify({ tone: "bad", text: problemText(e, t, tm) }),
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: ["my-gigs"] });
       void queryClient.invalidateQueries({ queryKey: ["my-partners"] });
@@ -97,15 +100,15 @@ export function BookingForm({
   });
 
   if (infoQuery.isLoading)
-    return <p className="text-xl">Freie Zeiten werden geladen …</p>;
+    return <p className="text-xl">{t("app.common.loadingFreeTimes")}</p>;
   if (infoQuery.isError || !infoQuery.data) {
     return (
       <div className="space-y-4">
         <p className="text-xl text-destructive">
-          Die freien Zeiten konnten nicht geladen werden.
+          {t("app.bookingForm.theFreeTimesCouldntBe")}
         </p>
         <BigButton look="plain" onClick={() => infoQuery.refetch()}>
-          Noch einmal versuchen
+          {t("app.common.tryAgain")}
         </BigButton>
       </div>
     );
@@ -114,7 +117,7 @@ export function BookingForm({
   if (!info.bookable) {
     return (
       <p className="text-xl">
-        {helperName} nimmt gerade keine Termine an. {info.reason}
+        {t("app.bookingForm.isntTakingAnyAppointmentsRight", { helperName, reason: info.reason })}
       </p>
     );
   }
@@ -123,15 +126,15 @@ export function BookingForm({
   const offer = offers.find((s) => s.listingId === listingId);
   const priceCents = offer ? offer.priceCents : parseEuroToCents(price);
   const work =
-    offer?.title ?? (serviceType ? serviceParts(serviceType).name : "");
+    offer?.title ?? (serviceType ? tm(serviceParts(serviceType).name) : "");
   const missing = !work
-    ? "Bitte wähle aus, was gemacht werden soll."
+    ? t("app.common.pleaseChooseWhatNeedsTo")
     : !when
-      ? "Bitte wähle einen Tag und eine Uhrzeit."
+      ? t("app.bookingForm.pleaseChooseADayAnd")
       : !isJobAddressComplete(place)
-        ? "Bitte fülle Straße, Hausnummer, Postleitzahl und Stadtteil aus."
+        ? t("app.common.pleaseFillInStreetHouse")
         : !priceCents
-          ? "Bitte schreib, wie viel du bezahlen möchtest, zum Beispiel 30."
+          ? t("app.common.pleaseWriteHowMuchYoud")
           : null;
 
   const submit = () => {
@@ -171,7 +174,7 @@ export function BookingForm({
         submit();
       }}
     >
-      <Step n={1} title="Was soll gemacht werden?">
+      <Step n={1} title={t("app.common.whatNeedsToBeDone")}>
         <div className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(min(100%,16rem),1fr))]">
           {offers.length > 0
             ? offers.map((s) => (
@@ -189,12 +192,12 @@ export function BookingForm({
                     {s.title}
                   </span>
                   <strong className="whitespace-nowrap">
-                    {formatEuros(s.priceCents)}
+                    {formatEuros(s.priceCents, intl)}
                   </strong>
                 </button>
               ))
             : SERVICE_TYPES.map((s) => {
-                const { emoji, name } = serviceParts(s.value);
+                const name = tm(serviceParts(s.value).name);
                 return (
                   <button
                     key={s.value}
@@ -203,9 +206,7 @@ export function BookingForm({
                     className={choice(s.value === serviceType)}
                     onClick={() => setServiceType(s.value)}
                   >
-                    <span aria-hidden className="text-3xl">
-                      {emoji}
-                    </span>
+                    <ServiceIcon type={s.value} className="size-10" />
                     {name}
                   </button>
                 );
@@ -213,22 +214,22 @@ export function BookingForm({
         </div>
       </Step>
 
-      <Step n={2} title="An welchem Tag?">
+      <Step n={2} title={t("app.bookingForm.onWhichDay")}>
         <TimePicker info={info} value={when} onChange={setWhen} />
       </Step>
 
-      <Step n={3} title="Wo ist die Arbeit?">
+      <Step n={3} title={t("app.common.whereIsTheWork")}>
         <AddressFields
           place={place}
           onChange={setPlace}
-          hint={`${helperName} sieht deine Straße erst nach der Zusage.`}
+          hint={t("app.bookingForm.onlySeesYourStreetAfter", { helperName })}
         />
       </Step>
 
       {offers.length === 0 && (
-        <Step n={4} title="Wie viel möchtest du bezahlen?">
+        <Step n={4} title={t("app.common.howMuchWouldYouLike")}>
           <label htmlFor={`${id}-price`} className="block text-xl">
-            Für die ganze Arbeit, in Euro
+            {t("app.common.forTheWholeJobIn")}
           </label>
           <div className="flex items-center gap-3">
             <input
@@ -238,7 +239,7 @@ export function BookingForm({
               onChange={(e) => setPrice(e.target.value)}
               className={cn(fieldClass, "w-40")}
             />
-            <span className="text-2xl font-semibold">Euro</span>
+            <span className="text-2xl font-semibold">{t("app.bookingForm.euros")}</span>
           </div>
         </Step>
       )}
@@ -246,10 +247,9 @@ export function BookingForm({
       <div className="space-y-5 border-t border-border pt-8">
         {!missing && when && priceCents && (
           <p className="text-2xl leading-snug">
-            {helperName} soll <strong>{whenInWords(when)}</strong> kommen.
-            Arbeit: <strong>{work}</strong>. Ort:{" "}
-            <strong>{place.address}</strong>. Du bezahlst{" "}
-            <strong>{formatEuros(priceCents)}</strong>.
+            {t("app.bookingForm.youreAskingToCome", { helperName })}{" "}<strong>{whenInWords(when, undefined, intl)}</strong>{" "}{t("app.bookingForm.work")}{" "}<strong>{work}</strong>{t("app.bookingForm.place")}{" "}
+            <strong>{place.address}</strong>{t("app.bookingForm.youPay")}{" "}
+            <strong>{formatEuros(priceCents, intl)}</strong>.
           </p>
         )}
         <div className="[&_p]:text-lg">
@@ -269,7 +269,7 @@ export function BookingForm({
           className="w-full sm:w-auto"
         >
           <Send aria-hidden className="size-6" />
-          {book.isPending ? "Wird verschickt …" : `${helperName} anfragen`}
+          {book.isPending ? t("app.common.sending") : t("app.bookingForm.ask", { helperName })}
         </BigButton>
       </div>
     </form>

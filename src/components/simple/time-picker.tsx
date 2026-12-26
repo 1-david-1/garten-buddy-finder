@@ -12,6 +12,7 @@ import {
 } from "@/lib/booking-slots";
 import { berlinWallTimeToDate } from "@/lib/berlin-time";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/lib/i18n";
 
 /** Freie Zeiten des Helfers - derselbe Cache-Schlüssel wie im normalen Dashboard. */
 export function useBookingInfo(helperId: string, enabled = true) {
@@ -39,10 +40,10 @@ function freeDays(info: HelperBookingInfo): DaySchedule[] {
   return [...days.values()];
 }
 
-const dayParts = (key: string) => {
+const dayParts = (key: string, intl: string) => {
   const date = new Date(`${key}T12:00:00Z`);
   const part = (o: Intl.DateTimeFormatOptions) =>
-    date.toLocaleDateString("de-DE", { timeZone: "UTC", ...o });
+    date.toLocaleDateString(intl, { timeZone: "UTC", ...o });
   return {
     weekday: part({ weekday: "long" }),
     date: part({ day: "numeric", month: "long" }),
@@ -67,6 +68,7 @@ export function TimePicker({
   value: string | null;
   onChange: (iso: string | null) => void;
 }) {
+  const { t, intl } = useI18n();
   const days = useMemo(() => freeDays(info), [info]);
   const [dayKey, setDayKey] = useState<string | null>(null);
   const [all, setAll] = useState(false);
@@ -75,8 +77,7 @@ export function TimePicker({
   if (days.length === 0) {
     return (
       <p className="text-xl">
-        In den nächsten vier Wochen ist leider nichts frei. Schreib am besten
-        eine Nachricht.
+        {t("app.timePicker.unfortunatelyNothingIsFreeIn")}
       </p>
     );
   }
@@ -85,11 +86,11 @@ export function TimePicker({
     <div className="space-y-5">
       <div
         role="group"
-        aria-label="Tag"
+        aria-label={t("app.common.day")}
         className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(min(100%,11rem),1fr))]"
       >
         {(all ? days : days.slice(0, 6)).map((d) => {
-          const text = dayParts(d.date);
+          const text = dayParts(d.date, intl);
           return (
             <button
               key={d.date}
@@ -102,7 +103,7 @@ export function TimePicker({
               }}
             >
               <span className="block font-semibold">
-                {d.dayName === "Heute" ? "Heute" : text.weekday}
+                {d.dayName === "Heute" ? t("app.common.today") : text.weekday}
               </span>
               <span className="block text-lg">{text.date}</span>
             </button>
@@ -111,15 +112,15 @@ export function TimePicker({
       </div>
       {!all && days.length > 6 && (
         <BigButton look="plain" onClick={() => setAll(true)}>
-          Spätere Tage zeigen
+          {t("app.timePicker.showLaterDays")}
         </BigButton>
       )}
       {day && (
         <div className="space-y-3">
-          <p className="text-xl font-semibold">Um wie viel Uhr?</p>
+          <p className="text-xl font-semibold">{t("app.timePicker.atWhatTime")}</p>
           <div
             role="group"
-            aria-label="Uhrzeit"
+            aria-label={t("app.common.time")}
             className="flex flex-wrap gap-3"
           >
             {day.slots
@@ -136,7 +137,7 @@ export function TimePicker({
                     className={pick(iso === value)}
                     onClick={() => onChange(iso)}
                   >
-                    {mm === 0 ? hh : s.time} Uhr
+                    {t("app.timePicker.value", { x: mm === 0 ? hh : s.time })}
                   </button>
                 );
               })}

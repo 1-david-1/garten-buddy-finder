@@ -16,6 +16,7 @@ import type {
   ListingType,
   ServiceListingInput,
 } from "@/lib/service-listings.functions";
+import { useI18n } from "@/lib/i18n";
 
 const LISTING_TYPE_OPTIONS: {
   value: ListingType;
@@ -24,18 +25,18 @@ const LISTING_TYPE_OPTIONS: {
 }[] = [
   {
     value: "fixed_price",
-    label: "Festpreis",
-    hint: "Sofortkauf zu einem festen Preis",
+    label: "app.common.fixedPrice",
+    hint: "app.serviceListingForm.instantPurchaseAtAFixed",
   },
   {
     value: "auction",
-    label: "Auktion",
-    hint: "Kunden bieten, höchstes Gebot gewinnt",
+    label: "app.common.auction",
+    hint: "app.serviceListingForm.customersBidHighestBidWins",
   },
   {
     value: "negotiable",
-    label: "Verhandelbar",
-    hint: "Kunden können Angebote machen",
+    label: "app.common.negotiable",
+    hint: "app.serviceListingForm.customersCanMakeOffers",
   },
 ];
 
@@ -63,15 +64,16 @@ export function ServiceListingForm({
   helperId: string;
   listingId: string;
 }) {
+  const { t, tm } = useI18n();
   return (
     <div className="space-y-4">
-      <Card className="border-glass-border bg-glass backdrop-blur">
+      <Card className="border-border bg-card">
         <CardHeader>
           <CardTitle className="text-base font-semibold flex items-center gap-2">
             <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-xs text-primary-foreground font-bold">
               1
             </span>
-            Fotos
+            {t("app.common.photos")}
           </CardTitle>
         </CardHeader>
         <CardContent>
@@ -85,23 +87,23 @@ export function ServiceListingForm({
         </CardContent>
       </Card>
 
-      <Card className="border-glass-border bg-glass backdrop-blur">
+      <Card className="border-border bg-card">
         <CardHeader>
           <CardTitle className="text-base font-semibold flex items-center gap-2">
             <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-xs text-primary-foreground font-bold">
               2
             </span>
-            Was bietest du an?
+            {t("app.serviceListingForm.whatAreYouOffering")}
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <div>
             <Label htmlFor="listing-title" className="text-sm">
-              Titel *
+              {t("app.common.title")}
             </Label>
             <Input
               id="listing-title"
-              placeholder="z.B. Rasenmähen für Vorgärten bis 200m²"
+              placeholder={t("app.serviceListingForm.eGLawnMowingFor")}
               value={value.title}
               onChange={(e) => onChange({ title: e.target.value })}
               className="mt-1"
@@ -111,7 +113,7 @@ export function ServiceListingForm({
 
           <div>
             <Label htmlFor="listing-service-type" className="text-sm">
-              Leistungsart *
+              {t("app.common.typeOfWork")}
             </Label>
             <Select
               value={value.serviceType}
@@ -119,12 +121,12 @@ export function ServiceListingForm({
               disabled={disabled}
             >
               <SelectTrigger id="listing-service-type" className="mt-1">
-                <SelectValue placeholder="Leistungsart wählen" />
+                <SelectValue placeholder={t("app.serviceListingForm.chooseTypeOfWork")} />
               </SelectTrigger>
               <SelectContent>
                 {SERVICE_TYPES.map((s) => (
                   <SelectItem key={s.value} value={s.value}>
-                    {s.label}
+                    {tm(s.label)}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -133,11 +135,11 @@ export function ServiceListingForm({
 
           <div>
             <Label htmlFor="listing-description" className="text-sm">
-              Beschreibung
+              {t("app.common.description")}
             </Label>
             <Textarea
               id="listing-description"
-              placeholder="Was ist im Angebot enthalten? Besonderheiten, benötigtes Werkzeug…"
+              placeholder={t("app.serviceListingForm.whatsIncludedSpecialFeaturesTools")}
               value={value.description}
               onChange={(e) => onChange({ description: e.target.value })}
               className="mt-1 min-h-[100px]"
@@ -147,13 +149,13 @@ export function ServiceListingForm({
         </CardContent>
       </Card>
 
-      <Card className="border-glass-border bg-glass backdrop-blur">
+      <Card className="border-border bg-card">
         <CardHeader>
           <CardTitle className="text-base font-semibold flex items-center gap-2">
             <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-xs text-primary-foreground font-bold">
               3
             </span>
-            Preisgestaltung
+            {t("app.serviceListingForm.pricing")}
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -167,12 +169,12 @@ export function ServiceListingForm({
                 className={`rounded-xl border p-3 text-left transition ${
                   value.listingType === opt.value
                     ? "border-primary bg-primary/10"
-                    : "border-glass-border bg-glass/50 hover:border-primary/30"
+                    : "border-border bg-muted/50 hover:border-primary/30"
                 }`}
               >
-                <p className="text-sm font-semibold">{opt.label}</p>
+                <p className="text-sm font-semibold">{t(opt.label)}</p>
                 <p className="text-xs text-muted-foreground mt-0.5">
-                  {opt.hint}
+                  {t(opt.hint)}
                 </p>
               </button>
             ))}
@@ -183,8 +185,8 @@ export function ServiceListingForm({
             <div>
               <Label htmlFor="listing-price" className="text-sm">
                 {value.listingType === "negotiable"
-                  ? "Wunschpreis *"
-                  : "Preis *"}{" "}
+                  ? t("app.serviceListingForm.desiredPrice")
+                  : t("app.serviceListingForm.price")}{" "}
                 (€)
               </Label>
               <EuroInput
@@ -197,8 +199,7 @@ export function ServiceListingForm({
               />
               {value.listingType === "negotiable" && (
                 <p className="text-xs text-muted-foreground mt-1">
-                  Kunden können dir einen niedrigeren oder höheren Preis
-                  vorschlagen.
+                  {t("app.serviceListingForm.customersCanSuggestALower")}
                 </p>
               )}
             </div>
@@ -209,7 +210,7 @@ export function ServiceListingForm({
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
                   <Label htmlFor="listing-start-price" className="text-sm">
-                    Startpreis *
+                    {t("app.serviceListingForm.startingPrice")}
                   </Label>
                   <EuroInput
                     id="listing-start-price"
@@ -222,7 +223,7 @@ export function ServiceListingForm({
                 </div>
                 <div>
                   <Label htmlFor="listing-min-increment" className="text-sm">
-                    Mindest-Steigerung
+                    {t("app.serviceListingForm.minimumIncrement")}
                   </Label>
                   <EuroInput
                     id="listing-min-increment"
@@ -238,28 +239,27 @@ export function ServiceListingForm({
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
                   <Label htmlFor="listing-reserve-price" className="text-sm">
-                    Mindestpreis (optional)
+                    {t("app.serviceListingForm.reservePriceOptional")}
                   </Label>
                   <EuroInput
                     id="listing-reserve-price"
-                    placeholder="z.B. 20,00"
+                    placeholder={t("app.serviceListingForm.eg20")}
                     cents={value.reservePriceCents}
                     onCentsChange={(cents) => onChange({ reservePriceCents: cents })}
                     className="mt-1"
                     disabled={disabled}
                   />
                   <p className="text-xs text-muted-foreground mt-1">
-                    Wird dieser Preis nicht erreicht, endet die Auktion ohne
-                    Auftrag.
+                    {t("app.serviceListingForm.ifThisPriceIsntReached")}
                   </p>
                 </div>
                 <div>
                   <Label htmlFor="listing-buy-now-price" className="text-sm">
-                    Sofortpreis (optional)
+                    {t("app.serviceListingForm.buyNowPriceOptional")}
                   </Label>
                   <EuroInput
                     id="listing-buy-now-price"
-                    placeholder="z.B. 40,00"
+                    placeholder={t("app.serviceListingForm.eg40")}
                     cents={value.buyNowPriceCents}
                     onCentsChange={(cents) => onChange({ buyNowPriceCents: cents })}
                     className="mt-1"
@@ -270,7 +270,7 @@ export function ServiceListingForm({
 
               <div>
                 <Label htmlFor="listing-end-time" className="text-sm">
-                  Auktionsende *
+                  {t("app.serviceListingForm.endOfAuction")}
                 </Label>
                 <Input
                   id="listing-end-time"
@@ -292,35 +292,35 @@ export function ServiceListingForm({
         </CardContent>
       </Card>
 
-      <Card className="border-glass-border bg-glass backdrop-blur">
+      <Card className="border-border bg-card">
         <CardHeader>
           <CardTitle className="text-base font-semibold flex items-center gap-2">
             <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-xs text-primary-foreground font-bold">
               4
             </span>
-            Einsatzgebiet
+            {t("app.serviceListingForm.serviceArea")}
           </CardTitle>
         </CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-2">
           <div>
             <Label htmlFor="listing-location" className="text-sm">
-              Stadtteil oder Region
+              {t("app.serviceListingForm.districtOrRegion")}
             </Label>
             <Input
               id="listing-location"
-              placeholder="z.B. Freiburg und Umgebung"
+              placeholder={t("app.serviceListingForm.eGFreiburgAndSurroundings")}
               value={value.location}
               onChange={(e) => onChange({ location: e.target.value })}
               className="mt-1"
               disabled={disabled}
             />
             <p className="mt-1 text-xs text-muted-foreground">
-              Bitte nicht deine Adresse: Das sehen alle. Gearbeitet wird beim Kunden.
+              {t("app.serviceListingForm.pleaseDontEnterYourAddress")}
             </p>
           </div>
           <div>
             <Label htmlFor="listing-postal-code" className="text-sm">
-              PLZ
+              {t("app.serviceListingForm.postalCode")}
             </Label>
             <Input
               id="listing-postal-code"

@@ -3,47 +3,30 @@ import { useI18n } from "@/lib/i18n";
 
 /**
  * Gemeinsame Fußzeile für Startseite und öffentliche Informationsseiten ("Doodle Crew").
- * Farben: Sonnenblumen-Gelb als Papier, fast schwarze Tinte, Tomaten-Akzent.
- * Bewusst keine grüne Schrift und kein Karo-Muster.
+ * Hell: Butterblume als Papier mit dunkler Tinte. Dunkel: Nachtgrün mit heller Tinte. Farben in styles.css (--footer-*).
  */
-const PALETTE = { background: "#ffe36b", ink: "#141414", accent: "#ff5a36" };
+const PALETTE = { background: "var(--footer-paper)", ink: "var(--footer-ink)", accent: "var(--footer-accent)" };
 const DISPLAY_FONT = '"Bricolage Grotesque", "Arial Black", "Helvetica Neue", Arial, sans-serif';
 const TEXT_FONT = 'Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif';
 const DOODLES: DoodleKind[] = ["heart", "star", "sparkle", "sandwich", "star", "heart", "plane"];
 
 // Wortmarke GREENMATCH: G0 R1 E2 E3 N4 M5 A6 T7 C8 H9
-function crewFor(locale: "de" | "en"): CrewMember[] {
-  const says =
-    locale === "de"
-      ? {
-          yeti: "Hunger! Gibt's Kuchen?",
-          bird: "Piep! Hier wird geharkt.",
-          mushroom: "Ich bin ein Pilz, kein Unkraut!",
-          kid: "Von hier oben sehe ich alle Beete!",
-          cat: "Miau. Schöner Garten.",
-        }
-      : {
-          yeti: "Hungry! Any cake?",
-          bird: "Tweet! Raking in progress.",
-          mushroom: "I'm a mushroom, not a weed!",
-          kid: "From up here I can see every bed!",
-          cat: "Meow. Nice garden.",
-        };
+function crewFor(t: (key: string) => string): CrewMember[] {
   return [
-    { kind: "yeti", letter: 0, seat: "front", offset: -0.32, name: "Bruno", says: says.yeti },
-    { kind: "bird", letter: 1, seat: "top", offset: 0.02, name: "Pip", says: says.bird },
-    { kind: "mushroom", letter: 3, seat: "front", offset: 0.12, scale: 0.95, name: "Morel", says: says.mushroom },
-    { kind: "kid", letter: 5, seat: "top", offset: -0.05, name: "Juno", says: says.kid },
-    { kind: "cat", letter: 8, seat: "front", offset: 0.42, flip: true, name: "Patch", says: says.cat },
+    { kind: "yeti", letter: 0, seat: "front", offset: -0.32, name: "Bruno", says: t("lp.footer.yeti") },
+    { kind: "bird", letter: 1, seat: "top", offset: 0.02, name: "Pip", says: t("lp.footer.bird") },
+    { kind: "mushroom", letter: 3, seat: "front", offset: 0.12, scale: 0.95, name: "Morel", says: t("lp.footer.mushroom") },
+    { kind: "kid", letter: 5, seat: "top", offset: -0.05, name: "Juno", says: t("lp.footer.kid") },
+    { kind: "cat", letter: 8, seat: "front", offset: 0.42, flip: true, name: "Patch", says: t("lp.footer.cat") },
   ];
 }
 
 export function SiteFooter() {
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
 
   const columns: FooterColumn[] = [
     {
-      title: locale === "de" ? "Entdecken" : "Explore",
+      title: t("lp.footer.explore"),
       links: [
         { label: t("nav.how"), href: "/#how" },
         { label: t("nav.helpers"), href: "/#helpers" },
@@ -52,7 +35,7 @@ export function SiteFooter() {
       ],
     },
     {
-      title: locale === "de" ? "Vertrauen" : "Trust",
+      title: t("app.common.trust"),
       links: [
         { label: t("lp.footer.verm"), href: "/vermittler" },
         { label: t("lp.footer.work"), href: "/arbeit-und-versicherung" },
@@ -60,7 +43,7 @@ export function SiteFooter() {
       ],
     },
     {
-      title: locale === "de" ? "Region" : "Region",
+      title: t("lp.footer.region"),
       links: [{ label: t("lp.footer.freiburg"), href: "/freiburg" }],
     },
   ];
@@ -79,8 +62,10 @@ export function SiteFooter() {
         { label: t("lp.footer.privacy"), href: "/datenschutz" },
       ]}
       socials={[]}
-      backToTopLabel={locale === "de" ? "Nach oben" : "Back to top"}
-      crew={crewFor(locale)}
+      backToTopLabel={t("lp.footer.top")}
+      crew={crewFor(t)}
+      crewLabel={t("lp.footer.crew")}
+      navLabel={t("lp.footer.nav")}
       doodles={DOODLES}
       doodleCount={10}
       palette={PALETTE}

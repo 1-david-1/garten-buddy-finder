@@ -51,7 +51,7 @@ export function LiveCheckAdmin() {
       {items.map((p) => (
         <Card
           key={p.userId}
-          className="border-glass-border bg-glass backdrop-blur"
+          className="border-border bg-card"
         >
           <CardContent className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
             <div>
@@ -70,7 +70,7 @@ export function LiveCheckAdmin() {
                 </a>
               )}
             </div>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <Button
                 size="sm"
                 variant="outline"

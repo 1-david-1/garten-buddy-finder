@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 import { OPERATOR } from "@/lib/operator";
 import { acceptConsent, getMyConsents } from "@/lib/consents.functions";
+import { useI18n } from "@/lib/i18n";
 
 const KEY = ["my-consents"] as const;
 
@@ -19,6 +20,7 @@ const KEY = ["my-consents"] as const;
  * Lässt sich der Stand nicht laden, blockiert die Abfrage nicht.
  */
 export function TermsGate({ children }: { children: ReactNode }) {
+  const { t } = useI18n();
   const queryClient = useQueryClient();
   const getFn = useServerFn(getMyConsents);
   const acceptFn = useServerFn(acceptConsent);
@@ -28,7 +30,7 @@ export function TermsGate({ children }: { children: ReactNode }) {
   const accept = useMutation({
     mutationFn: () => acceptFn({ data: { kind: "terms_of_use" } }),
     onSuccess: () => queryClient.setQueryData(KEY, (old: typeof data) => old && { ...old, termsAccepted: true }),
-    onError: () => toast.error("Das hat nicht geklappt. Bitte versuche es erneut."),
+    onError: () => toast.error(t("app.common.thatDidntWorkPleaseTry")),
   });
 
   if (!data || data.termsAccepted) return <>{children}</>;
@@ -36,7 +38,7 @@ export function TermsGate({ children }: { children: ReactNode }) {
   return (
     <main className="flex min-h-screen items-center justify-center bg-background px-4 py-10 text-foreground">
       <div className="w-full max-w-lg space-y-5">
-        <h1 className="font-brand text-3xl">Bevor es losgeht</h1>
+        <h1 className="font-brand text-3xl">{t("app.termsGate.beforeYouStart")}</h1>
         <p className="text-sm leading-relaxed">Das Wichtigste aus unseren Nutzungsbedingungen:</p>
         <ul className="list-disc space-y-2 pl-5 text-sm leading-relaxed">
           <li>Den Auftrag schließt ihr direkt miteinander. GreenMatch ist nicht Arbeitgeber und nicht Vertragspartner.</li>
@@ -62,7 +64,7 @@ export function TermsGate({ children }: { children: ReactNode }) {
         <p className="text-xs text-muted-foreground">
           Wie wir mit deinen Daten umgehen, steht in der{" "}
           <Link to="/datenschutz" target="_blank" className="underline">
-            Datenschutzerklärung
+            {t("app.common.privacyPolicy")}
           </Link>
           . Du möchtest nicht zustimmen? Schreib an{" "}
           <a href={`mailto:${OPERATOR.email}`} className="underline">
@@ -73,7 +75,7 @@ export function TermsGate({ children }: { children: ReactNode }) {
         <div className="flex flex-wrap gap-2">
           <Button disabled={!checked || accept.isPending} onClick={() => accept.mutate()}>
             {accept.isPending && <Loader2 className="mr-2 size-4 animate-spin" />}
-            Zustimmen und weiter
+            {t("app.termsGate.agreeAndContinue")}
           </Button>
           <Button
             variant="ghost"
@@ -82,7 +84,7 @@ export function TermsGate({ children }: { children: ReactNode }) {
               window.location.href = "/";
             }}
           >
-            Abmelden
+            {t("app.common.signOut")}
           </Button>
         </div>
       </div>

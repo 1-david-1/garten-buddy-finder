@@ -14,6 +14,7 @@ import {
 import { berlinParts } from "@/lib/berlin-time";
 import { PROGRESS_STEPS } from "@/lib/simple-view";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/lib/i18n";
 
 /* Bausteine der einfachen Ansicht: überall dieselben großen Knöpfe, dieselben Karten, dieselbe Rückmeldung. */
 
@@ -74,31 +75,32 @@ export function Section({
 }
 
 const WEEKDAYS = [
-  "Montag",
-  "Dienstag",
-  "Mittwoch",
-  "Donnerstag",
-  "Freitag",
-  "Samstag",
-  "Sonntag",
+  "app.common.monday",
+  "app.common.tuesday",
+  "app.common.wednesday",
+  "app.common.thursday",
+  "app.common.friday",
+  "app.common.saturday",
+  "app.common.sunday",
 ];
 const MONTHS = [
-  "Januar",
-  "Februar",
-  "März",
-  "April",
-  "Mai",
-  "Juni",
-  "Juli",
-  "August",
-  "September",
-  "Oktober",
-  "November",
-  "Dezember",
+  "app.common.january",
+  "app.common.february",
+  "app.common.march",
+  "app.common.april",
+  "app.common.may",
+  "app.common.june",
+  "app.common.july",
+  "app.common.august",
+  "app.common.september",
+  "app.common.october",
+  "app.common.november",
+  "app.common.december",
 ];
 
 /** Die Datumskachel aus dem Dashboard, größer. Der Satz daneben nennt den Termin noch einmal. */
 export function CalendarSheet({ iso }: { iso: string | null }) {
+  const { t } = useI18n();
   const d = iso ? berlinParts(new Date(iso)) : null;
   return (
     <div
@@ -106,13 +108,13 @@ export function CalendarSheet({ iso }: { iso: string | null }) {
       className="w-32 shrink-0 overflow-hidden rounded-2xl border border-border bg-background text-center"
     >
       <div className="bg-primary px-2 py-1.5 text-base font-semibold text-primary-foreground">
-        {d ? MONTHS[d.month - 1] : "Termin"}
+        {d ? t(MONTHS[d.month - 1]) : t("app.common.appointment")}
       </div>
       <div className="pt-3 font-brand text-6xl leading-none tabular-nums">
         {d ? d.day : "?"}
       </div>
       <div className="pb-3 pt-2 text-base text-muted-foreground">
-        {d ? WEEKDAYS[d.isoWeekday - 1] : "noch offen"}
+        {d ? t(WEEKDAYS[d.isoWeekday - 1]) : t("app.common.stillOpen")}
       </div>
     </div>
   );
@@ -147,9 +149,10 @@ export function Initials({
 
 /** Wie weit ist der Auftrag? Vier Schritte mit Namen, erledigte mit Haken. */
 export function Progress({ done }: { done: number }) {
+  const { t, tm } = useI18n();
   return (
     <ol
-      aria-label="Fortschritt"
+      aria-label={t("app.simpleParts.progress")}
       className="grid grid-cols-2 gap-3 text-base sm:grid-cols-4"
     >
       {PROGRESS_STEPS.map((label, i) => (
@@ -171,9 +174,9 @@ export function Progress({ done }: { done: number }) {
           />
           <span className="flex items-center gap-1">
             {i < done && (
-              <Check aria-label="erledigt" className="size-4 text-primary" />
+              <Check aria-label={t("app.simpleParts.done")} className="size-4 text-primary" />
             )}
-            {label}
+            {tm(label)}
           </span>
         </li>
       ))}
@@ -187,7 +190,7 @@ export function AskFirst({
   title,
   text,
   yes,
-  no = "Nein, zurück",
+  no,
   danger,
   pending,
   onYes,
@@ -205,6 +208,7 @@ export function AskFirst({
   onClose: () => void;
   children?: ReactNode;
 }) {
+  const { t } = useI18n();
   return (
     <AlertDialog open={open} onOpenChange={(o) => !o && !pending && onClose()}>
       <AlertDialogContent className="w-[calc(100%-1.5rem)] max-w-xl rounded-3xl border border-input bg-popover">
@@ -219,10 +223,10 @@ export function AskFirst({
             disabled={pending}
             onClick={onYes}
           >
-            {pending ? "Bitte warten …" : yes}
+            {pending ? t("app.simpleParts.pleaseWait") : yes}
           </BigButton>
           <BigButton look="plain" disabled={pending} onClick={onClose}>
-            {no}
+            {no ?? t("app.common.noGoBack")}
           </BigButton>
         </div>
       </AlertDialogContent>
@@ -251,6 +255,7 @@ export function NoticeBar({
   notice: Notice | null;
   onClose: () => void;
 }) {
+  const { t } = useI18n();
   return (
     <div aria-live="assertive" className="fixed inset-x-0 bottom-0 z-[60]">
       {notice && (
@@ -274,7 +279,7 @@ export function NoticeBar({
             onClick={onClose}
             className="min-h-12 min-w-24 rounded-2xl bg-primary px-6 text-xl text-primary-foreground"
           >
-            OK
+            {t("app.simpleParts.ok")}
           </button>
         </div>
       )}
@@ -282,10 +287,14 @@ export function NoticeBar({
   );
 }
 
-export const problemText = (error: unknown) =>
+export const problemText = (
+  error: unknown,
+  t: (key: string) => string,
+  tm: (message: string) => string,
+) =>
   error instanceof Error && error.message
-    ? error.message
-    : "Das hat nicht geklappt. Bitte versuche es noch einmal.";
+    ? tm(error.message)
+    : t("app.simpleParts.thatDidntWorkPleaseTry");
 
 export const fieldClass =
   "block min-h-14 w-full rounded-2xl border border-input bg-background px-4 py-3 text-xl text-foreground placeholder:text-muted-foreground";

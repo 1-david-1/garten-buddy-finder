@@ -65,7 +65,7 @@ export function IdDocumentViewer({
     <Button
       type="button"
       variant="outline"
-      size="sm"
+      className="h-auto min-h-10 whitespace-normal text-left"
       disabled={open.isPending}
       onClick={() => open.mutate()}
     >

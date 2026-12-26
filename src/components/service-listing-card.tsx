@@ -1,46 +1,31 @@
-import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import {
-  Gavel,
-  Handshake,
-  Tag,
-  MapPin,
-  Clock,
-  ImageOff,
-  BadgeCheck,
-} from "lucide-react";
-import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { BadgeCheck, Clock } from "lucide-react";
+import { ServicePicture } from "@/components/service-icon";
 import type { ServiceListing } from "@/lib/service-listings.functions";
 import { postalCodeProximity } from "@/lib/service-listings.functions";
 import { formatEuros } from "@/lib/utils";
 import { SERVICE_TYPES } from "@/lib/service-types";
+import { useI18n } from "@/lib/i18n";
 
 const LISTING_TYPE_LABELS: Record<ServiceListing["listingType"], string> = {
-  fixed_price: "Festpreis",
-  auction: "Auktion",
-  negotiable: "Verhandelbar",
-};
-
-const LISTING_TYPE_ICONS: Record<ServiceListing["listingType"], ReactNode> = {
-  fixed_price: <Tag className="size-3" />,
-  auction: <Gavel className="size-3" />,
-  negotiable: <Handshake className="size-3" />,
+  fixed_price: "app.common.fixedPrice",
+  auction: "app.common.auction",
+  negotiable: "app.common.negotiable",
 };
 
 function serviceTypeLabel(value: string) {
   return SERVICE_TYPES.find((s) => s.value === value)?.label ?? value;
 }
 
-function auctionTimeRemaining(endTime: string | null) {
+function auctionTimeRemaining(endTime: string | null, t: ReturnType<typeof useI18n>["t"]) {
   if (!endTime) return null;
   const diffMs = new Date(endTime).getTime() - Date.now();
-  if (diffMs <= 0) return "Auktion beendet";
+  if (diffMs <= 0) return t("app.serviceListingCard.ended");
   const hours = Math.floor(diffMs / (1000 * 60 * 60));
   if (hours < 1)
-    return `${Math.max(1, Math.floor(diffMs / (1000 * 60)))} Min. verbleibend`;
-  if (hours < 24) return `${hours} Std. verbleibend`;
-  return `${Math.floor(hours / 24)} Tage verbleibend`;
+    return t("app.serviceListingCard.minLeft", { x: Math.max(1, Math.floor(diffMs / (1000 * 60))) });
+  if (hours < 24) return t("app.serviceListingCard.hrsLeft", { hours });
+  return t("app.serviceListingCard.daysLeft", { x: Math.floor(hours / 24) });
 }
 
 export function ServiceListingCard({
@@ -51,104 +36,61 @@ export function ServiceListingCard({
   /** Wenn gesetzt, wird bei guter PLZ-Übereinstimmung ein Nähe-Hinweis gezeigt. */
   nearPostalCode?: string;
 }) {
+  const { t, tm, intl } = useI18n();
   const proximity = nearPostalCode
     ? postalCodeProximity(listing.postalCode, nearPostalCode)
     : 0;
   const priceLabel =
     listing.listingType === "auction"
-      ? formatEuros(listing.currentPriceCents ?? listing.startPriceCents ?? 0)
-      : formatEuros(listing.priceCents ?? 0);
+      ? formatEuros(listing.currentPriceCents ?? listing.startPriceCents ?? 0, intl)
+      : formatEuros(listing.priceCents ?? 0, intl);
 
   return (
-    <Link to="/service-listings/$id" params={{ id: listing.id }}>
-      <Card className="border-glass-border bg-glass backdrop-blur transition hover:border-primary/40 h-full overflow-hidden">
-        {listing.photos.length > 0 ? (
-          <img
-            src={listing.photos[0]}
-            alt={listing.title}
-            className="aspect-video w-full object-cover"
-          />
-        ) : (
-          <div className="flex aspect-video w-full items-center justify-center bg-muted/30 text-muted-foreground/40">
-            <ImageOff className="size-8" />
-          </div>
-        )}
-        <CardContent className="pt-4 pb-4 flex flex-col gap-3 h-full">
-          <div className="flex items-start justify-between gap-2">
-            <h3 className="font-semibold leading-snug line-clamp-2">
-              {listing.title}
-            </h3>
-            <Badge
-              variant="outline"
-              className="shrink-0 flex items-center gap-1 text-[11px]"
-            >
-              {LISTING_TYPE_ICONS[listing.listingType]}
-              {LISTING_TYPE_LABELS[listing.listingType]}
-            </Badge>
-          </div>
+    <Link
+      to="/service-listings/$id"
+      params={{ id: listing.id }}
+      className="flex h-full overflow-hidden sm:flex-col rounded-xl border border-border bg-card transition-colors hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+    >
+      {listing.photos.length > 0 ? (
+        <img src={listing.photos[0]} alt={listing.title} loading="lazy" className="w-28 shrink-0 object-cover sm:aspect-[16/9] sm:w-full" />
+      ) : (
+        <ServicePicture type={listing.serviceType} className="w-24 shrink-0 sm:aspect-[16/9] sm:w-full" />
+      )}
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5 p-4 sm:gap-2">
+        <h3 className="line-clamp-2 font-semibold leading-snug">{listing.title}</h3>
+        <p className="text-sm text-muted-foreground">
+          {tm(serviceTypeLabel(listing.serviceType))}
+          {listing.location ? t("app.serviceListingCard.in", { location: listing.location }) : ""}
+          {proximity >= 2 && <span className="text-primary">{t("app.serviceListingCard.nearYou")}</span>}
+        </p>
+        {listing.description && <p className="line-clamp-2 text-sm text-muted-foreground">{listing.description}</p>}
 
-          <p className="text-xs text-muted-foreground">
-            {serviceTypeLabel(listing.serviceType)}
+        <div className="mt-auto flex flex-wrap items-baseline gap-x-2 pt-2">
+          <span className="font-brand text-2xl tabular-nums">{priceLabel}</span>
+          <span className="text-sm text-muted-foreground">
+            {listing.listingType === "auction" ? t("app.serviceListingCard.currentBid") : t(LISTING_TYPE_LABELS[listing.listingType])}
+          </span>
+        </div>
+        {listing.listingType === "auction" && listing.auctionEndTime && (
+          <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
+            <Clock className="size-4" aria-hidden />
+            {t("app.serviceListingCard.auction", { auctionEndTime: auctionTimeRemaining(listing.auctionEndTime, t) })}
           </p>
-
-          {listing.description && (
-            <p className="text-sm text-muted-foreground line-clamp-2">
-              {listing.description}
-            </p>
-          )}
-
-          <div className="mt-auto space-y-1.5">
-            <div className="flex items-baseline gap-1.5">
-              <span className="text-lg font-bold text-primary">
-                {priceLabel}
+        )}
+        {listing.helperName && (
+          <p className="flex items-center gap-1.5 border-t border-border pt-3 text-sm">
+            <span className="min-w-0 truncate">
+              {listing.helperName} ({listing.helperIsBusiness ? t("app.serviceListingCard.business") : t("app.serviceListingCard.private")})
+            </span>
+            {listing.helperVerifiedAt && (
+              <span className="inline-flex shrink-0 items-center gap-1 text-primary">
+                <BadgeCheck className="size-4" aria-hidden />
+                {t("app.serviceListingCard.verified")}
               </span>
-              {listing.listingType === "auction" && (
-                <span className="text-xs text-muted-foreground">
-                  aktuelles Gebot
-                </span>
-              )}
-            </div>
-
-            <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
-              {listing.location && (
-                <span className="flex items-center gap-1">
-                  <MapPin className="size-3" />
-                  {listing.location}
-                </span>
-              )}
-              {listing.listingType === "auction" && listing.auctionEndTime && (
-                <span className="flex items-center gap-1">
-                  <Clock className="size-3" />
-                  {auctionTimeRemaining(listing.auctionEndTime)}
-                </span>
-              )}
-              {proximity >= 2 && (
-                <span className="flex items-center gap-1 text-primary">
-                  <MapPin className="size-3" />
-                  in deiner Nähe
-                </span>
-              )}
-            </div>
-
-            {listing.helperName && (
-              <p className="flex items-center gap-1 text-xs text-muted-foreground">
-                <span>
-                  von {listing.helperName} · {listing.helperIsBusiness ? "Gewerblich" : "Privat"}
-                </span>
-                {listing.helperVerifiedAt && (
-                  <span
-                    className="inline-flex items-center gap-0.5 text-primary"
-                    title="Verifiziert"
-                  >
-                    <BadgeCheck className="size-3.5" aria-hidden="true" />
-                    <span className="sr-only">Verifiziert</span>
-                  </span>
-                )}
-              </p>
             )}
-          </div>
-        </CardContent>
-      </Card>
+          </p>
+        )}
+      </div>
     </Link>
   );
 }

@@ -35,11 +35,12 @@ import {
   type SimpleBid,
   type SimpleConversation,
 } from "@/lib/simple-view";
+import { useI18n } from "@/lib/i18n";
 
 const KIND: Record<MarketplaceHelper["role"], string> = {
-  helper_youth: "Jugendlich, 13 bis 17 Jahre, hilft mit Zustimmung der Eltern",
-  helper_adult: "Hilft in der Nachbarschaft",
-  helper_pro: "Profi-Gärtner",
+  helper_youth: "app.helperPage.teen13To17Years",
+  helper_adult: "app.helperPage.helpsInTheNeighborhood",
+  helper_pro: "app.common.professionalGardeners",
 };
 
 function latestAddress(gigs: MyGig[]): JobAddress {
@@ -81,6 +82,7 @@ export function HelperPage({
   toMessages?: boolean;
   onBooked: () => void;
 }) {
+  const { t, intl } = useI18n();
   const [booking, setBooking] = useState(startBooking);
   useEffect(() => {
     const target = toMessages ? "nachrichten" : startBooking ? "buchen" : null;
@@ -100,15 +102,15 @@ export function HelperPage({
           </h1>
           {profile && (
             <>
-              <p className="text-xl">{KIND[profile.role]}</p>
+              <p className="text-xl">{t(KIND[profile.role])}</p>
               <p className="flex items-center gap-2 text-xl">
                 <Star
                   aria-hidden
-                  className="size-6 shrink-0 fill-amber-300 text-amber-300"
+                  className="size-6 shrink-0 fill-star text-star"
                 />
                 {profile.rating !== null
-                  ? `${profile.rating.toFixed(1).replace(".", ",")} von 5 Sternen (${profile.reviewCount} ${profile.reviewCount === 1 ? "Bewertung" : "Bewertungen"})`
-                  : "Noch keine Bewertungen"}
+                  ? t("app.helperPage.of5Stars", { x: profile.rating.toLocaleString(intl, { minimumFractionDigits: 1, maximumFractionDigits: 1 }), reviewCount: profile.reviewCount, x2: profile.reviewCount === 1 ? t("app.common.rating") : t("app.common.reviews") })
+                  : t("app.common.noReviewsYet")}
               </p>
             </>
           )}
@@ -120,10 +122,10 @@ export function HelperPage({
         </div>
       </header>
 
-      <Section title="Termine" icon={<CalendarDays />}>
+      <Section title={t("app.common.appointments")} icon={<CalendarDays />}>
         {nothingYet && (
           <p className={cn(cardClass, "p-5 text-xl sm:p-7")}>
-            Mit {name} ist gerade kein Termin ausgemacht.
+            {t("app.helperPage.noAppointmentIsArrangedWith", { name })}
           </p>
         )}
         {bids.map((b) => (
@@ -134,7 +136,7 @@ export function HelperPage({
         ))}
         {booking ? (
           <div id="buchen" className="scroll-mt-6 space-y-5 pt-4">
-            <h3 className="font-brand text-2xl">Neuer Termin mit {name}</h3>
+            <h3 className="font-brand text-2xl">{t("app.helperPage.newAppointmentWith", { name })}</h3>
             <BookingForm
               helperId={id}
               helperName={name}
@@ -145,7 +147,7 @@ export function HelperPage({
               }}
             />
             <BigButton look="plain" onClick={() => setBooking(false)}>
-              Doch keinen neuen Termin
+              {t("app.helperPage.noNewAppointmentAfterAll")}
             </BigButton>
           </div>
         ) : (
@@ -154,7 +156,7 @@ export function HelperPage({
             onClick={() => setBooking(true)}
           >
             <CalendarPlus aria-hidden className="size-6" />
-            {nothingYet ? "Termin ausmachen" : "Noch einen Termin ausmachen"}
+            {nothingYet ? t("app.helperPage.arrangeAnAppointment") : t("app.helperPage.arrangeAnotherAppointment")}
           </BigButton>
         )}
       </Section>
@@ -166,7 +168,7 @@ export function HelperPage({
       />
 
       {past.length > 0 && (
-        <Section title="Das hat schon geklappt" icon={<History />}>
+        <Section title={t("app.helperPage.thisHasAlreadyWorkedOut")} icon={<History />}>
           <ul className={cn(cardClass, "divide-y divide-border px-5 sm:px-7")}>
             {past.map(({ gig, step }) => (
               <PastJob key={gig.id} gig={gig} step={step} helperName={name} />
@@ -175,11 +177,9 @@ export function HelperPage({
         </Section>
       )}
 
-      <Section title="Stimmt etwas nicht?" icon={<ShieldAlert />}>
+      <Section title={t("app.helperPage.isSomethingWrong")} icon={<ShieldAlert />}>
         <p className="text-xl leading-relaxed">
-          Bei Gefahr ruf sofort die <strong>112</strong> an. Hat sich {name}{" "}
-          schlecht verhalten, kannst du das melden. Nach dem Blockieren könnt
-          ihr euch nicht mehr schreiben.
+          {t("app.helperPage.inDangerCall")}{" "}<strong>112</strong>{" "}{t("app.helperPage.immediatelyIfBehavedBadlyYou", { name })}
         </p>
         <div className="[&_button]:min-h-14 [&_button]:border [&_button]:px-6 [&_button]:text-xl">
           <SafetyActions

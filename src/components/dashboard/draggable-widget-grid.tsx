@@ -30,6 +30,7 @@ import {
 	type ReactNode,
 } from "react";
 import { MotionConfig, motion, useDragControls } from "framer-motion";
+import { useI18n } from "@/lib/i18n";
 
 /* ------------------------------------------------------------------ *
  * Types
@@ -656,6 +657,7 @@ export function DraggableWidgetGrid({
 	radius = 24,
 	className = "",
 }: DraggableWidgetGridProps) {
+  const { t } = useI18n();
 	const [items, setItems] = useState(() => initialItems ?? DEFAULT_ITEMS);
 	const grid = useRef(null as HTMLDivElement | null);
 	const hintId = useId();
@@ -887,8 +889,7 @@ export function DraggableWidgetGrid({
 				style={{ "--widget-radius": `${radius}px` } as CSSProperties}>
 				{editable && (
 					<p id={hintId} className="sr-only">
-						Ziehen zum Umsortieren. Auf Touch-Geräten erst gedrückt halten. Mit
-						der Tastatur: Alt gedrückt halten und die Pfeiltasten nutzen.
+						{t("app.draggableWidgetGrid.dragToRearrangeOnTouch")}
 					</p>
 				)}
 				<div

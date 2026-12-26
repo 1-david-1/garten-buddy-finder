@@ -29,6 +29,7 @@ import {
   rulesToGrid,
   type BlockGrid,
 } from "@/lib/recurring-blocks";
+import { useI18n } from "@/lib/i18n";
 
 const QUERY_KEY = ["my-recurring-blocks"];
 
@@ -40,7 +41,8 @@ interface Props {
   pillLabel?: string;
 }
 
-export function RecurringBlocksCard({ variant = "card", pillLabel = "Stundenplan & Sperrzeiten" }: Props) {
+export function RecurringBlocksCard({ variant = "card", pillLabel }: Props) {
+  const { t, tm } = useI18n();
   const queryClient = useQueryClient();
   const getFn = useServerFn(getMyRecurringBlocks);
   const saveFn = useServerFn(saveMyRecurringBlocks);
@@ -80,11 +82,11 @@ export function RecurringBlocksCard({ variant = "card", pillLabel = "Stundenplan
         },
       }),
     onSuccess: () => {
-      toast.success("Sperrzeiten gespeichert. Nur noch freie Zeiten sind buchbar.");
+      toast.success(t("app.recurringBlocksCard.blockedTimesSavedOnlyFree"));
       queryClient.invalidateQueries({ queryKey: QUERY_KEY });
       setOpen(false);
     },
-    onError: (err) => toast.error((err as Error).message),
+    onError: (err) => toast.error(tm((err as Error).message)),
   });
 
   // ---- Raster bedienen: anklicken oder mit gedrückter Maus/Finger über mehrere Zellen ziehen ----
@@ -120,26 +122,24 @@ export function RecurringBlocksCard({ variant = "card", pillLabel = "Stundenplan
         <DialogTrigger asChild>
           <button
             type="button"
-            className="inline-flex items-center gap-2 rounded-2xl border border-glass-border bg-glass px-4 py-2.5 text-sm font-medium backdrop-blur transition-colors hover:bg-muted/60"
+            className="inline-flex min-h-11 items-center gap-2 rounded-md text-sm font-medium text-primary underline underline-offset-4 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <CalendarClock className="size-4 text-muted-foreground" />
-            {pillLabel}
+            {pillLabel ?? t("app.recurringBlocksCard.timetableBlockedTimes")}
           </button>
         </DialogTrigger>
       ) : (
         <DialogTrigger asChild>
           <Button variant="outline" size="sm" className="gap-2">
             <CalendarClock className="size-4" />
-            {savedHours > 0 ? "Sperrzeiten bearbeiten" : "Stundenplan eintragen"}
+            {savedHours > 0 ? t("app.recurringBlocksCard.editBlockedTimes") : t("app.recurringBlocksCard.enterTimetable")}
           </Button>
         </DialogTrigger>
       )}
       <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>Stundenplan & wiederkehrende Sperrzeiten</DialogTitle>
+          <DialogTitle>{t("app.recurringBlocksCard.timetableRecurringBlockedTimes")}</DialogTitle>
           <DialogDescription>
-            Markiere die Zeiten, in denen du jede Woche nicht arbeiten kannst (zum Beispiel Schule). Klicke Felder an oder
-            ziehe mit gedrückter Maus bzw. dem Finger darüber. Dann sind nur noch deine freien Zeiten buchbar.
+            {t("app.recurringBlocksCard.markTheTimesWhenYou")}
           </DialogDescription>
         </DialogHeader>
 
@@ -171,10 +171,10 @@ export function RecurringBlocksCard({ variant = "card", pillLabel = "Stundenplan
                       <button
                         type="button"
                         onClick={() => toggleDay(day)}
-                        title={`${d.long}: ganzen Tag sperren oder freigeben`}
+                        title={t("app.recurringBlocksCard.blockOrFreeUpThe", { long: tm(d.long) })}
                         className="w-full rounded-md py-1 text-muted-foreground hover:bg-muted hover:text-foreground"
                       >
-                        {d.short}
+                        {tm(d.short)}
                       </button>
                     </th>
                   ))}
@@ -194,7 +194,7 @@ export function RecurringBlocksCard({ variant = "card", pillLabel = "Stundenplan
                             data-day={day}
                             data-hour={hourIdx}
                             aria-pressed={blocked}
-                            aria-label={`${d.long} ${hh(hour)} bis ${hh(hour + 1)}: ${blocked ? "gesperrt" : "frei"}`}
+                            aria-label={t("app.recurringBlocksCard.to", { long: tm(d.long), hour: hh(hour), hh: hh(hour + 1), x: blocked ? t("app.recurringBlocksCard.cellBlocked") : t("app.recurringBlocksCard.cellFree") })}
                             onPointerDown={(e) => {
                               e.preventDefault();
                               paintValue.current = !blocked;
@@ -222,17 +222,17 @@ export function RecurringBlocksCard({ variant = "card", pillLabel = "Stundenplan
 
           <div className="flex flex-wrap items-center gap-2">
             <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <span className="size-3 rounded border border-destructive/40 bg-destructive/20" /> gesperrt
-              <span className="ml-2 size-3 rounded border border-border/40 bg-muted/30" /> frei
+              <span className="size-3 rounded border border-destructive/40 bg-destructive/20" />{" "}{t("app.recurringBlocksCard.blocked")}
+              <span className="ml-2 size-3 rounded border border-border/40 bg-muted/30" />{" "}{t("app.recurringBlocksCard.free")}
             </span>
             <span className="ml-auto text-xs font-medium">
-              {blockedHours === 0 ? "Keine Sperrzeiten" : `${blockedHours} Stunden pro Woche gesperrt`}
+              {blockedHours === 0 ? t("app.recurringBlocksCard.noBlockedTimes") : t("app.recurringBlocksCard.hoursPerWeekBlocked", { blockedHours })}
             </span>
           </div>
 
           <div className="flex flex-wrap gap-2">
             <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={copyMondayToWeekdays}>
-              <Copy className="size-3.5" /> Montag auf Mo–Fr übertragen
+              <Copy className="size-3.5" />{" "}{t("app.recurringBlocksCard.copyMondayToMonFri")}
             </Button>
             <Button
               type="button"
@@ -242,27 +242,27 @@ export function RecurringBlocksCard({ variant = "card", pillLabel = "Stundenplan
               onClick={() => setGrid(emptyGrid())}
               disabled={blockedHours === 0}
             >
-              <Eraser className="size-3.5" /> Alles freigeben
+              <Eraser className="size-3.5" />{" "}{t("app.recurringBlocksCard.freeUpEverything")}
             </Button>
           </div>
 
           <div className="grid gap-3 sm:grid-cols-3">
             <div className="sm:col-span-3">
               <Label htmlFor="block-label" className="text-xs">
-                Bezeichnung (nur für dich sichtbar, optional)
+                {t("app.recurringBlocksCard.labelOnlyVisibleToYou")}
               </Label>
               <Input
                 id="block-label"
                 value={label}
                 maxLength={40}
                 onChange={(e) => setLabel(e.target.value)}
-                placeholder="z. B. Schule"
+                placeholder={t("app.recurringBlocksCard.egSchool")}
                 className="mt-1"
               />
             </div>
             <div>
               <Label htmlFor="block-from" className="text-xs">
-                Gilt ab (optional)
+                {t("app.recurringBlocksCard.validFromOptional")}
               </Label>
               <Input
                 id="block-from"
@@ -274,7 +274,7 @@ export function RecurringBlocksCard({ variant = "card", pillLabel = "Stundenplan
             </div>
             <div>
               <Label htmlFor="block-until" className="text-xs">
-                Gilt bis (optional)
+                {t("app.recurringBlocksCard.validUntilOptional")}
               </Label>
               <Input
                 id="block-until"
@@ -288,22 +288,21 @@ export function RecurringBlocksCard({ variant = "card", pillLabel = "Stundenplan
           </div>
 
           <ul className="space-y-1 text-xs text-muted-foreground">
-            <li>Kunden sehen nur, dass diese Zeiten nicht buchbar sind – nicht, warum. Die Bezeichnung bleibt bei dir.</li>
-            <li>Bereits gebuchte Termine bleiben bestehen. Die Sperrzeiten gelten für neue Buchungen.</li>
+            <li>{t("app.recurringBlocksCard.customersOnlySeeThatThese")}</li>
+            <li>{t("app.recurringBlocksCard.appointmentsAlreadyBookedStayIn")}</li>
             <li>
-              In den Ferien kannst du frei sein: Begrenze den Stundenplan mit „Gilt bis“ oder gib die Zeiten für diese Zeit
-              wieder frei.
+              {t("app.recurringBlocksCard.youCanBeFreeDuring")}
             </li>
           </ul>
         </div>
 
         <DialogFooter>
           <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
-            Abbrechen
+            {t("app.common.cancel")}
           </Button>
           <Button type="button" onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending} className="gap-2">
             {saveMutation.isPending ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
-            Speichern
+            {t("app.common.save")}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -313,24 +312,24 @@ export function RecurringBlocksCard({ variant = "card", pillLabel = "Stundenplan
   if (variant === "pill") return dialog;
 
   const summary = (() => {
-    if (blocksQuery.isLoading) return "Wird geladen …";
-    if (savedHours === 0) return "Noch keine Sperrzeiten eingetragen. Trage zum Beispiel deinen Stundenplan ein.";
+    if (blocksQuery.isLoading) return t("app.common.loading");
+    if (savedHours === 0) return t("app.recurringBlocksCard.noBlockedTimesYetAdd");
     const days = GRID_WEEKDAYS.filter((_, d) => rulesToGrid(blocksQuery.data?.blocks ?? [])[d].some(Boolean))
-      .map((d) => d.short)
+      .map((d) => tm(d.short))
       .join(", ");
-    return `${savedHours} Stunden pro Woche gesperrt (${days}).`;
+    return t("app.recurringBlocksCard.hoursPerWeekBlocked2", { savedHours, days });
   })();
 
   return (
-    <Card id="sperrzeiten" className="border-glass-border bg-glass backdrop-blur">
-      <CardContent className="space-y-3 pt-5">
-        <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+    <Card id="sperrzeiten" className="border-border bg-card">
+      <CardContent className="space-y-3 pt-[var(--card-pad)]">
+        <p className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
           <CalendarClock className="size-3.5" />
-          Stundenplan & Sperrzeiten
+          {t("app.recurringBlocksCard.timetableBlockedTimes")}
         </p>
         <p className="text-sm text-muted-foreground">{summary}</p>
         <p className="text-xs text-muted-foreground">
-          Gesperrte Zeiten sind im Buchungskalender nicht buchbar – Kunden sehen nicht, warum.
+          {t("app.recurringBlocksCard.blockedTimesCantBeBooked")}
         </p>
         {dialog}
       </CardContent>

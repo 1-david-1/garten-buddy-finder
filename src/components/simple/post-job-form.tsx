@@ -18,6 +18,7 @@ import {
 } from "@/components/simple/simple-parts";
 import { acceptConsent, getMyConsents } from "@/lib/consents.functions";
 import { CUSTOMER_RULES_TEXT, GIG_SAFETY_TEXT } from "@/lib/consent-texts";
+import { ServiceIcon } from "@/components/service-icon";
 import { serviceParts } from "@/lib/dashboard-format";
 import { checkGigPosting, describeGigIssues } from "@/lib/gig-quality";
 import { createGig } from "@/lib/gigs.functions";
@@ -25,6 +26,7 @@ import { parseEuroToCents } from "@/lib/money";
 import { SERVICE_TYPES } from "@/lib/service-types";
 import { postTitle } from "@/lib/simple-view";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/lib/i18n";
 
 const HOURS = [1, 2, 3, 4];
 
@@ -66,6 +68,7 @@ export function PostJobForm({
   lastAddress: JobAddress;
   onSent: () => void;
 }) {
+  const { t, tm } = useI18n();
   const notify = useNotice();
   const queryClient = useQueryClient();
   const createFn = useServerFn(createGig);
@@ -105,19 +108,19 @@ export function PostJobForm({
   });
   // Immer nur das Nächste nennen, in der Reihenfolge der Fragen
   const missing = !work
-    ? "Bitte wähle aus, was gemacht werden soll."
+    ? t("app.common.pleaseChooseWhatNeedsTo")
     : !description.trim()
-      ? "Bitte beschreibe kurz, was zu tun ist."
+      ? t("app.postJobForm.pleaseDescribeBrieflyWhatNeeds")
       : !isJobAddressComplete(place)
-        ? "Bitte fülle Straße, Hausnummer, Postleitzahl und Stadtteil aus."
+        ? t("app.common.pleaseFillInStreetHouse")
         : !budgetCents
-          ? "Bitte schreib, wie viel du bezahlen möchtest, zum Beispiel 30."
+          ? t("app.common.pleaseWriteHowMuchYoud")
           : !check.ok
-            ? describeGigIssues(check)
+            ? tm(describeGigIssues(check))
             : needsRules && !rules
-              ? "Bitte bestätige die Kinderschutzregeln."
+              ? t("app.postJobForm.pleaseConfirmTheChildProtection")
               : !safe
-                ? "Bitte bestätige unten, dass die Arbeit ungefährlich ist."
+                ? t("app.postJobForm.pleaseConfirmBelowThatThe")
                 : null;
 
   const post = useMutation({
@@ -147,12 +150,12 @@ export function PostJobForm({
     onSuccess: () => {
       notify({
         tone: "good",
-        text: "Deine Arbeit ist ausgeschrieben. Sobald sich jemand meldet, siehst du das Angebot unter „Termine“.",
+        text: t("app.postJobForm.yourWorkHasBeenPosted"),
       });
       void queryClient.invalidateQueries({ queryKey: ["my-gigs"] });
       onSent();
     },
-    onError: (e) => notify({ tone: "bad", text: problemText(e) }),
+    onError: (e) => notify({ tone: "bad", text: problemText(e, t, tm) }),
   });
 
   return (
@@ -168,10 +171,10 @@ export function PostJobForm({
         post.mutate(place.district);
       }}
     >
-      <Step n={1} title="Was soll gemacht werden?">
+      <Step n={1} title={t("app.common.whatNeedsToBeDone")}>
         <div className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(min(100%,16rem),1fr))]">
           {SERVICE_TYPES.map((s) => {
-            const { emoji, name } = serviceParts(s.value);
+            const name = tm(serviceParts(s.value).name);
             return (
               <button
                 key={s.value}
@@ -180,9 +183,7 @@ export function PostJobForm({
                 className={choice(s.value === serviceType)}
                 onClick={() => setServiceType(s.value)}
               >
-                <span aria-hidden className="text-3xl">
-                  {emoji}
-                </span>
+                <ServiceIcon type={s.value} className="size-10" />
                 {name}
               </button>
             );
@@ -190,24 +191,24 @@ export function PostJobForm({
         </div>
       </Step>
 
-      <Step n={2} title="Beschreibe die Arbeit">
+      <Step n={2} title={t("app.postJobForm.describeTheWork")}>
         <label className="block text-xl">
-          Ein bis zwei Sätze reichen. Wie groß ist die Fläche? Ist Werkzeug da?
+          {t("app.postJobForm.oneOrTwoSentencesAre")}
           <textarea
             rows={4}
             maxLength={2000}
             value={description}
-            placeholder="Zum Beispiel: Der Rasen ist etwa 60 Quadratmeter groß. Ein Mäher ist vorhanden."
+            placeholder={t("app.postJobForm.forExampleTheLawnIs")}
             onChange={(e) => setDescription(e.target.value)}
             className={`${fieldClass} mt-2`}
           />
         </label>
       </Step>
 
-      <Step n={3} title="Wann? (darf leer bleiben)">
+      <Step n={3} title={t("app.postJobForm.whenMayStayEmpty")}>
         <div className="flex flex-wrap gap-4">
           <label className="block text-xl">
-            Tag
+            {t("app.common.day")}
             <input
               type="date"
               value={date}
@@ -217,7 +218,7 @@ export function PostJobForm({
           </label>
           {date && (
             <label className="block text-xl">
-              Uhrzeit
+              {t("app.common.time")}
               <input
                 type="time"
                 value={time}
@@ -229,15 +230,15 @@ export function PostJobForm({
         </div>
       </Step>
 
-      <Step n={4} title="Wo ist die Arbeit?">
+      <Step n={4} title={t("app.common.whereIsTheWork")}>
         <AddressFields
           place={place}
           onChange={setPlace}
-          hint="Helfer sehen zuerst nur den Stadtteil, deine Straße erst nach deiner Zusage."
+          hint={t("app.postJobForm.atFirstHelpersOnlySee")}
         />
       </Step>
 
-      <Step n={5} title="Wie lange dauert es etwa?">
+      <Step n={5} title={t("app.postJobForm.aboutHowLongWillIt")}>
         <div className="flex flex-wrap gap-3">
           {HOURS.map((h) => (
             <button
@@ -247,15 +248,15 @@ export function PostJobForm({
               className={choice(hours === h)}
               onClick={() => setHours(h)}
             >
-              {h} {h === 1 ? "Stunde" : "Stunden"}
+              {h} {h === 1 ? t("app.postJobForm.hour") : t("app.postJobForm.hours")}
             </button>
           ))}
         </div>
       </Step>
 
-      <Step n={6} title="Wie viel möchtest du bezahlen?">
+      <Step n={6} title={t("app.common.howMuchWouldYouLike")}>
         <label className="block text-xl">
-          Für die ganze Arbeit, in Euro
+          {t("app.common.forTheWholeJobIn")}
           <input
             value={price}
             inputMode="decimal"
@@ -267,7 +268,7 @@ export function PostJobForm({
 
       <div className="space-y-5 border-t border-border pt-8">
         <Tick checked={youth} onChange={setYouth}>
-          Auch Jugendliche dürfen sich melden (nur mit Zustimmung ihrer Eltern).
+          {t("app.postJobForm.teensMayAlsoReplyOnly")}
         </Tick>
         {needsRules && (
           <div className="space-y-3">
@@ -296,7 +297,7 @@ export function PostJobForm({
           className="w-full sm:w-auto"
         >
           <Send aria-hidden className="size-6" />
-          {post.isPending ? "Wird verschickt …" : "Arbeit ausschreiben"}
+          {post.isPending ? t("app.common.sending") : t("app.common.postWork")}
         </BigButton>
       </div>
     </form>

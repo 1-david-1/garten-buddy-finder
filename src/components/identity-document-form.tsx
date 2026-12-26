@@ -26,6 +26,7 @@ import {
   getMyIdCheckCode,
   requestIdentityVerification,
 } from "@/lib/verification.functions";
+import { useI18n } from "@/lib/i18n";
 
 const MAX_BYTES = 10 * 1024 * 1024;
 
@@ -34,6 +35,7 @@ const MAX_BYTES = 10 * 1024 * 1024;
  * geschwärzte Ausweiskopie hochladen (Hinweistext siehe IdCheckNotice).
  */
 export function IdentityDocumentForm({ onSubmitted }: { onSubmitted: () => void }) {
+  const { t, tm, intl, locale } = useI18n();
   const requestFn = useServerFn(requestIdentityVerification);
   // Gewähltes Foto samt Vorschau-URL (nur im Browser, wird nach dem Wechsel wieder freigegeben)
   const [picked, setPicked] = useState<{ file: File; url: string } | null>(null);
@@ -70,8 +72,8 @@ export function IdentityDocumentForm({ onSubmitted }: { onSubmitted: () => void 
     onSuccess: (res) => {
       toast.success(
         res.alreadyPending
-          ? "Deine Anfrage liegt bereits bei uns."
-          : "Ausweiskopie eingereicht. Wir prüfen sie und melden uns.",
+          ? t("app.identityDocumentForm.weAlreadyHaveYourRequest")
+          : t("app.identityDocumentForm.idCopySubmittedWellCheck"),
       );
       onSubmitted();
     },
@@ -83,15 +85,15 @@ export function IdentityDocumentForm({ onSubmitted }: { onSubmitted: () => void 
         replacePicked(null);
       }
       const text = m.includes("id_code_expired")
-        ? "Dein Prüfcode ist abgelaufen. Bitte mach ein neues Foto mit dem neuen Code."
+        ? t("app.identityDocumentForm.yourCheckCodeHasExpired")
         : m.includes("too_many_attempts")
-        ? "Zu viele abgelehnte Versuche. Bitte schreib uns eine E-Mail, dann prüfen wir deinen Ausweis persönlich."
+        ? t("app.identityDocumentForm.tooManyRejectedAttemptsPlease")
         : m.includes("server_misconfigured")
-        ? "Der Server ist noch nicht vollständig eingerichtet (Service-Schlüssel fehlt). Bitte informiere den Betreiber."
+        ? t("app.common.theServerIsntFullySet")
         : m.startsWith("Upload") || m.startsWith("Bitte")
-          ? m
-          : "Das hat nicht geklappt. Bitte versuche es später noch einmal.";
-      toast.error(text, m && text !== m ? { description: m.slice(0, 160) } : undefined);
+          ? tm(m)
+          : t("app.common.thatDidntWorkPleaseTry2");
+      toast.error(text, m && text !== tm(m) ? { description: tm(m).slice(0, 160) } : undefined);
     },
   });
 
@@ -117,7 +119,7 @@ export function IdentityDocumentForm({ onSubmitted }: { onSubmitted: () => void 
       setOriginal(f);
     } catch (e) {
       replacePicked(null);
-      toast.error(e instanceof ImageValidationError ? e.message : "Die Datei konnte nicht geprüft werden.");
+      toast.error(e instanceof ImageValidationError ? tm(e.message) : t("app.common.theFileCouldntBeChecked"));
     } finally {
       input.value = ""; // dieselbe Datei soll sich noch einmal wählen lassen
     }
@@ -129,13 +131,13 @@ export function IdentityDocumentForm({ onSubmitted }: { onSubmitted: () => void 
       picked
         ? [
             {
-              name: "Ausweis (geschwärzt)",
-              meta: (picked.file.size / 1024 / 1024).toFixed(1).replace(".", ",") + " MB",
+              name: t("app.identityDocumentForm.idRedacted"),
+              meta: (picked.file.size / 1024 / 1024).toLocaleString(intl, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + " MB",
               image: picked.url,
             },
           ]
         : [],
-    [picked],
+    [picked, t, intl],
   );
 
   return (
@@ -151,30 +153,30 @@ export function IdentityDocumentForm({ onSubmitted }: { onSubmitted: () => void 
         }}
       />
 
-      <div className="flex flex-col items-center gap-3 rounded-xl border border-glass-border p-4">
+      <div className="flex flex-col items-center gap-3 rounded-xl border border-border p-4">
         <GlassFolder
           width={250}
-          label="Ausweis"
-          meta={picked ? "Foto bereit" : "Noch leer"}
+          label={t("app.identityDocumentForm.id")}
+          meta={picked ? t("app.identityDocumentForm.photoReady") : t("app.identityDocumentForm.stillEmpty")}
           tone="light"
           art="verdant"
           seed={7}
-          strings={GLASS_FOLDER_DE}
+          strings={locale === "de" ? GLASS_FOLDER_DE : undefined}
           controlledFiles={folderFiles}
           action="add"
           onAddRequest={() => inputRef.current?.click()}
         />
-        <p className="text-center text-[11px] text-muted-foreground">
+        <p className="text-center text-xs text-muted-foreground">
           {picked
-            ? "Dein Foto liegt im Ordner. Klicke auf den Ordner, um es dir anzusehen."
-            : "Tippe auf das Plus, um das Foto deines Ausweises in den Ordner zu legen."}
+            ? t("app.identityDocumentForm.yourPhotoIsInThe")
+            : t("app.identityDocumentForm.tapThePlusToPut")}
         </p>
         <Button type="button" variant="outline" size="sm" onClick={() => inputRef.current?.click()}>
           <FileUp className="mr-1.5 size-3.5" />
-          {picked ? "Anderes Foto wählen" : "Foto auswählen"}
+          {picked ? t("app.identityDocumentForm.chooseAnotherPhoto") : t("app.identityDocumentForm.choosePhoto")}
         </Button>
         <Label htmlFor="identity-file" className="sr-only">
-          Foto deines Ausweises (geschwärzt, nur JPG, PNG oder WebP)
+          {t("app.identityDocumentForm.photoOfYourIdRedacted")}
         </Label>
         <Input
           ref={inputRef}
@@ -185,9 +187,8 @@ export function IdentityDocumentForm({ onSubmitted }: { onSubmitted: () => void 
           tabIndex={-1}
           onChange={(e) => void pick(e.target)}
         />
-        <p className="text-center text-[11px] text-muted-foreground">
-          Nur Bilder (JPG, PNG, WebP), höchstens 10 MB. Nach der Auswahl kannst du alles schwärzen, was wir
-          nicht brauchen. Das Original und Standortdaten (EXIF) verlassen deinen Browser nicht.
+        <p className="text-center text-xs text-muted-foreground">
+          {t("app.identityDocumentForm.imagesOnlyJpgPngWebp")}
         </p>
       </div>
 
@@ -195,7 +196,7 @@ export function IdentityDocumentForm({ onSubmitted }: { onSubmitted: () => void 
         value={note}
         maxLength={500}
         onChange={(e) => setNote(e.target.value)}
-        placeholder="Optional: Hinweis für unser Team (z. B. Link zu deiner Website)"
+        placeholder={t("app.identityDocumentForm.optionalNoteForOurTeam")}
         className="min-h-20 text-sm"
       />
 
@@ -221,7 +222,7 @@ export function IdentityDocumentForm({ onSubmitted }: { onSubmitted: () => void 
         <Label htmlFor="identity-consent" className="text-xs font-normal leading-relaxed">
           {ID_CONSENT_TEXT}{" "}
           <a href="/datenschutz" target="_blank" rel="noreferrer" className="text-primary underline">
-            Datenschutzerklärung
+            {t("app.common.privacyPolicy")}
           </a>
         </Label>
       </div>
@@ -232,7 +233,7 @@ export function IdentityDocumentForm({ onSubmitted }: { onSubmitted: () => void 
         onClick={() => submit.mutate()}
       >
         {submit.isPending && <Loader2 className="mr-2 size-4 animate-spin" />}
-        Zur Prüfung einreichen
+        {t("app.common.submitForReview")}
       </Button>
     </div>
   );

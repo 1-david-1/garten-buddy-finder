@@ -15,6 +15,7 @@ import {
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { blockUser, getMyBlockedUserIds, REPORT_REASONS, reportUser } from "@/lib/safety.functions";
+import { useI18n } from "@/lib/i18n";
 
 const BLOCKS_KEY = ["my-blocked-users"] as const;
 
@@ -41,6 +42,7 @@ export function SafetyActions({
   onChanged?: () => void;
   size?: "sm" | "default";
 }) {
+  const { t } = useI18n();
   const queryClient = useQueryClient();
   const blockFn = useServerFn(blockUser);
   const getBlocksFn = useServerFn(getMyBlockedUserIds);
@@ -58,19 +60,19 @@ export function SafetyActions({
     onSuccess: (_r, value) => {
       toast.success(
         value
-          ? `${userName} wurde blockiert. Neue Nachrichten und Aufträge sind nicht mehr möglich.`
-          : `Blockierung von ${userName} aufgehoben.`,
+          ? t("app.safetyActions.hasBeenBlockedNewMessages", { userName })
+          : t("app.safetyActions.hasBeenUnblocked", { userName }),
       );
       queryClient.invalidateQueries({ queryKey: BLOCKS_KEY });
       onChanged?.();
     },
-    onError: () => toast.error("Das hat nicht geklappt. Bitte versuche es später noch einmal."),
+    onError: () => toast.error(t("app.common.thatDidntWorkPleaseTry2")),
   });
 
   function toggleBlock() {
     if (!blocked) {
       const ok = window.confirm(
-        `${userName} blockieren? Ihr könnt euch dann keine Nachrichten mehr schreiben und keine neuen Aufträge miteinander abschließen.`,
+        t("app.safetyActions.blockYouThenCantWrite", { userName }),
       );
       if (!ok) return;
     }
@@ -82,7 +84,7 @@ export function SafetyActions({
       <div className="flex flex-wrap gap-2">
         <Button size={size} variant="outline" className="gap-1.5" onClick={() => setReportOpen(true)}>
           <Flag className="size-3.5" />
-          Melden
+          {t("app.safetyActions.report")}
         </Button>
         <Button
           size={size}
@@ -92,7 +94,7 @@ export function SafetyActions({
           onClick={toggleBlock}
         >
           {block.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Ban className="size-3.5" />}
-          {blocked ? "Blockierung aufheben" : "Blockieren"}
+          {blocked ? t("app.safetyActions.unblock") : t("app.safetyActions.block")}
         </Button>
       </div>
       <ReportDialog
@@ -122,6 +124,7 @@ function ReportDialog({
   gigId?: string;
   onBehalfOfChildId?: string;
 }) {
+  const { t, tm } = useI18n();
   const reportFn = useServerFn(reportUser);
   const [reason, setReason] = useState<string>(REPORT_REASONS[0].value);
   const [details, setDetails] = useState("");
@@ -138,32 +141,32 @@ function ReportDialog({
         },
       }),
     onSuccess: () => {
-      toast.success("Danke – unser Team prüft deine Meldung.");
+      toast.success(t("app.safetyActions.thankYouOurTeamWill"));
       setDetails("");
       onOpenChange(false);
     },
-    onError: () => toast.error("Die Meldung konnte nicht gesendet werden."),
+    onError: () => toast.error(t("app.safetyActions.theReportCouldntBeSent")),
   });
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{userName} melden</DialogTitle>
+          <DialogTitle>{t("app.safetyActions.report2", { userName })}</DialogTitle>
           <DialogDescription>
-            Das GreenMatch-Team prüft jede Meldung. Bei akuter Gefahr wähle bitte den Notruf 112.
+            {t("app.safetyActions.theGreenmatchTeamReviewsEvery")}
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-3">
           <div className="space-y-1.5">
-            <Label className="text-xs">Grund</Label>
+            <Label className="text-xs">{t("app.common.reason")}</Label>
             <div className="grid gap-1.5">
               {REPORT_REASONS.map((r) => (
                 <label
                   key={r.value}
                   className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm ${
-                    reason === r.value ? "border-primary bg-primary/10" : "border-glass-border"
+                    reason === r.value ? "border-primary bg-primary/10" : "border-border"
                   }`}
                 >
                   <input
@@ -173,14 +176,14 @@ function ReportDialog({
                     checked={reason === r.value}
                     onChange={() => setReason(r.value)}
                   />
-                  {r.label}
+                  {tm(r.label)}
                 </label>
               ))}
             </div>
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="report-details" className="text-xs">
-              Was ist passiert? (optional)
+              {t("app.safetyActions.whatHappenedOptional")}
             </Label>
             <Textarea
               id="report-details"
@@ -194,11 +197,11 @@ function ReportDialog({
 
         <DialogFooter>
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
-            Abbrechen
+            {t("app.common.cancel")}
           </Button>
           <Button disabled={report.isPending} onClick={() => report.mutate()}>
             {report.isPending && <Loader2 className="mr-2 size-4 animate-spin" />}
-            Meldung senden
+            {t("app.safetyActions.sendReport")}
           </Button>
         </DialogFooter>
       </DialogContent>

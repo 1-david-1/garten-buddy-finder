@@ -8,6 +8,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { acceptConsent } from "@/lib/consents.functions";
 import { CUSTOMER_RULES_TEXT, HELPER_SAFETY_POINTS } from "@/lib/consent-texts";
+import { useI18n } from "@/lib/i18n";
 
 /**
  * Einmalige Bestätigungen in der Verifizierung:
@@ -23,40 +24,41 @@ export function ConsentAcknowledgement({
   accepted: boolean;
   onAccepted: () => void;
 }) {
+  const { t } = useI18n();
   const acceptFn = useServerFn(acceptConsent);
   const [checked, setChecked] = useState(false);
   const accept = useMutation({
     mutationFn: () => acceptFn({ data: { kind } }),
     onSuccess: () => {
-      toast.success("Bestätigt.");
+      toast.success(t("app.common.confirmed"));
       onAccepted();
     },
-    onError: () => toast.error("Das hat nicht geklappt. Bitte versuche es erneut."),
+    onError: () => toast.error(t("app.common.thatDidntWorkPleaseTry")),
   });
 
   const isHelper = kind === "helper_safety_info";
-  const title = isHelper ? "Sicherheitsinformationen" : "Kinderschutzregeln und verbotene Tätigkeiten";
+  const title = isHelper ? t("app.consentAcknowledgement.safetyInformation") : t("app.consentAcknowledgement.childProtectionRulesAndProhibited");
 
   if (accepted) {
     return (
       <p className="flex items-center gap-2 text-xs text-primary">
         <CheckCircle2 className="size-4" />
-        {title}: bestätigt.
+        {t("app.consentAcknowledgement.confirmed", { title })}
       </p>
     );
   }
 
   return (
-    <div className="space-y-3 rounded-xl border border-glass-border p-4">
+    <div className="space-y-3 border-t border-border pt-5">
       <p className="text-sm font-semibold">{title}</p>
       {isHelper ? (
-        <ul className="list-disc space-y-1 pl-5 text-xs leading-relaxed">
+        <ul className="list-disc space-y-1 pl-5 text-sm leading-relaxed">
           {HELPER_SAFETY_POINTS.map((p) => (
             <li key={p}>{p}</li>
           ))}
         </ul>
       ) : (
-        <p className="text-xs leading-relaxed">{CUSTOMER_RULES_TEXT}</p>
+        <p className="text-sm leading-relaxed">{CUSTOMER_RULES_TEXT}</p>
       )}
       <div className="flex items-start gap-3">
         <Checkbox
@@ -65,13 +67,13 @@ export function ConsentAcknowledgement({
           onCheckedChange={(v) => setChecked(v === true)}
           className="mt-0.5"
         />
-        <Label htmlFor={`ack-${kind}`} className="text-xs font-normal leading-relaxed">
+        <Label htmlFor={`ack-${kind}`} className="text-sm font-normal leading-relaxed">
           {isHelper ? "Ich habe die Sicherheitsinformationen gelesen und verstanden." : "Ich akzeptiere die Regeln."}
         </Label>
       </div>
-      <Button size="sm" disabled={!checked || accept.isPending} onClick={() => accept.mutate()}>
+      <Button disabled={!checked || accept.isPending} onClick={() => accept.mutate()}>
         {accept.isPending && <Loader2 className="mr-2 size-4 animate-spin" />}
-        Bestätigen
+        {t("app.common.confirm")}
       </Button>
     </div>
   );

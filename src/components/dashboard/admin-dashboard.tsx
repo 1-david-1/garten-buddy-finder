@@ -1,21 +1,14 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle,
   BarChart3,
-  Euro,
   Info,
-  ScrollText,
   Search,
-  Settings as SettingsIcon,
-  Activity,
-  Flag,
   ShieldCheck,
   ShieldOff,
   Trash2,
-  Users as UsersIcon,
-  ClipboardList,
   Wrench,
 } from "lucide-react";
 import { parseEuroToCents } from "@/lib/money";
@@ -74,6 +67,7 @@ import {
   type DashboardWidget,
 } from "@/components/dashboard/customizable-dashboard";
 import { useI18n } from "@/lib/i18n";
+import { ROLE_LABELS } from "@/lib/role-labels";
 import {
   adjustTrustScore,
   deleteAdminUser,
@@ -160,6 +154,10 @@ export function AdminDashboard() {
   const intlLocale = locale === "de" ? "de-DE" : "en-GB";
   const queryClient = useQueryClient();
   const [tab, setTab] = useState("overview");
+  // Am Handy ist die Reiter-Leiste breiter als der Bildschirm: den gewählten Reiter ins Bild holen.
+  useEffect(() => {
+    document.querySelector('[role="tab"][data-state="active"]')?.scrollIntoView({ block: "nearest", inline: "center" });
+  }, [tab]);
   const [userSearch, setUserSearch] = useState("");
   const [gigStatusFilter, setGigStatusFilter] = useState<GigStatusFilter>("all");
   const [settingDrafts, setSettingDrafts] = useState<Record<string, string>>({});
@@ -316,72 +314,36 @@ export function AdminDashboard() {
           defaultWidth: "full",
           essential: true,
           render: () => (
-            <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(13rem,1fr))]">
-          <Card className="border-glass-border bg-glass backdrop-blur">
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-normal text-muted-foreground">
-                {t("admin.overview.kpi.totalUsers")}
-              </CardTitle>
-              <UsersIcon className="size-4 text-primary" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-semibold">{overview.kpis.totalUsers}</div>
-              <p className="mt-1 text-xs text-muted-foreground">
-                {overview.kpis.totalHelpers} {t("admin.overview.kpi.helpers")} ·{" "}
-                {overview.kpis.totalCustomers} {t("admin.overview.kpi.customers")}
-              </p>
-            </CardContent>
-          </Card>
-
-          <Card className="border-glass-border bg-glass backdrop-blur">
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-normal text-muted-foreground">
-                {t("admin.overview.kpi.activeGigs")}
-              </CardTitle>
-              <ClipboardList className="size-4 text-primary" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-semibold">{overview.kpis.activeGigs}</div>
-              <p className="mt-1 text-xs text-muted-foreground">
-                {overview.kpis.completedGigs} {t("admin.overview.kpi.completedGigs")}
-              </p>
-            </CardContent>
-          </Card>
-
-          <Card className="border-glass-border bg-glass backdrop-blur">
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-normal text-muted-foreground">
-                {t("admin.overview.kpi.grossVolume")}
-              </CardTitle>
-              <Euro className="size-4 text-primary" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-semibold">
-                {formatEuros(overview.kpis.grossVolumeCents, intlLocale)}
-              </div>
-              <p className="mt-1 text-xs text-muted-foreground">
-                {t("admin.overview.kpi.platformFees")}:{" "}
-                {formatEuros(overview.kpis.platformFeesCents, intlLocale)}
-              </p>
-            </CardContent>
-          </Card>
-
-          <Card className="border-glass-border bg-glass backdrop-blur">
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-normal text-muted-foreground">
-                {t("admin.overview.kpi.openDisputes")}
-              </CardTitle>
-              <AlertTriangle
-                className={`size-4 ${overview.kpis.openDisputes > 0 ? "text-destructive" : "text-primary"}`}
-              />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-semibold">
-                {overview.kpis.openDisputes}
-              </div>
-            </CardContent>
-          </Card>
-            </div>
+            <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border bg-border lg:grid-cols-4">
+              {[
+                {
+                  label: t("admin.overview.kpi.totalUsers"),
+                  value: overview.kpis.totalUsers,
+                  sub: `${overview.kpis.totalHelpers} ${t("admin.overview.kpi.helpers")}, ${overview.kpis.totalCustomers} ${t("admin.overview.kpi.customers")}`,
+                },
+                {
+                  label: t("admin.overview.kpi.activeGigs"),
+                  value: overview.kpis.activeGigs,
+                  sub: `${overview.kpis.completedGigs} ${t("admin.overview.kpi.completedGigs")}`,
+                },
+                {
+                  label: t("admin.overview.kpi.grossVolume"),
+                  value: formatEuros(overview.kpis.grossVolumeCents, intlLocale),
+                  sub: `${t("admin.overview.kpi.platformFees")}: ${formatEuros(overview.kpis.platformFeesCents, intlLocale)}`,
+                },
+                {
+                  label: t("admin.overview.kpi.openDisputes"),
+                  value: overview.kpis.openDisputes,
+                  alert: overview.kpis.openDisputes > 0,
+                },
+              ].map((k) => (
+                <div key={k.label} className="bg-card p-4 sm:p-5">
+                  <dt className="text-sm text-muted-foreground">{k.label}</dt>
+                  <dd className={`mt-1 font-brand text-2xl tabular-nums ${k.alert ? "text-destructive" : ""}`}>{k.value}</dd>
+                  {k.sub && <dd className="mt-0.5 text-xs text-muted-foreground">{k.sub}</dd>}
+                </div>
+              ))}
+            </dl>
           ),
         },
         {
@@ -389,9 +351,9 @@ export function AdminDashboard() {
           title: "Wachstum",
           description: "Neue Registrierungen und Aufträge im Zeitverlauf.",
           render: () => (
-        <Card className="h-full border-glass-border bg-glass backdrop-blur">
+        <Card className="h-full border-border bg-card">
           <CardHeader>
-            <CardTitle className="font-brand text-lg">
+            <CardTitle className="font-brand text-xl">
               {t("admin.overview.chart.title")}
             </CardTitle>
             <p className="text-sm text-muted-foreground">
@@ -409,10 +371,10 @@ export function AdminDashboard() {
                 />
                 <YAxis hide />
                 <Tooltip
-                  cursor={{ fill: "var(--color-glass)" }}
+                  cursor={{ fill: "var(--color-muted)" }}
                   contentStyle={{
                     background: "var(--color-background)",
-                    border: "1px solid var(--color-glass-border)",
+                    border: "1px solid var(--color-border)",
                     borderRadius: 12,
                     fontSize: 12,
                   }}
@@ -427,7 +389,7 @@ export function AdminDashboard() {
                 <Bar
                   dataKey="gigs"
                   name={t("admin.overview.chart.gigs")}
-                  fill="var(--color-muted-foreground)"
+                  fill="var(--color-chart-2)"
                   radius={[6, 6, 0, 0]}
                 />
               </BarChart>
@@ -441,9 +403,9 @@ export function AdminDashboard() {
           title: "Aufträge nach Status",
           description: "Verteilung aller Aufträge auf ihre Status.",
           render: () => (
-        <Card className="h-full border-glass-border bg-glass backdrop-blur">
+        <Card className="h-full border-border bg-card">
           <CardHeader>
-            <CardTitle className="font-brand text-lg">
+            <CardTitle className="font-brand text-xl">
               {t("admin.overview.statusBreakdown.title")}
             </CardTitle>
             <p className="text-sm text-muted-foreground">
@@ -481,9 +443,9 @@ export function AdminDashboard() {
           description: "Wartungsmodus und Registrierung mit einem Schalter ändern.",
           essential: true,
           render: () => (
-        <Card className="h-full border-glass-border bg-glass backdrop-blur">
+        <Card className="h-full border-border bg-card">
           <CardHeader>
-            <CardTitle className="font-brand text-lg">
+            <CardTitle className="font-brand text-xl">
               {t("admin.overview.quickSettings.title")}
             </CardTitle>
             <p className="text-sm text-muted-foreground">
@@ -491,7 +453,7 @@ export function AdminDashboard() {
             </p>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="flex items-center justify-between rounded-xl border border-glass-border p-3">
+            <div className="flex items-center justify-between py-1">
               <div className="flex items-center gap-2">
                 <Wrench className="size-4 text-muted-foreground" />
                 <span className="text-sm">{t("admin.overview.quickSettings.maintenance")}</span>
@@ -504,7 +466,7 @@ export function AdminDashboard() {
                 }
               />
             </div>
-            <div className="flex items-center justify-between rounded-xl border border-glass-border p-3">
+            <div className="flex items-center justify-between py-1">
               <div className="flex items-center gap-2">
                 <ShieldCheck className="size-4 text-muted-foreground" />
                 <span className="text-sm">
@@ -531,10 +493,10 @@ export function AdminDashboard() {
           title: "Letzte Admin-Aktionen",
           description: "Die jüngsten Einträge aus dem Audit-Log.",
           render: () => (
-        <Card className="h-full border-glass-border bg-glass backdrop-blur">
+        <Card className="h-full border-border bg-card">
           <CardHeader className="flex flex-row items-center justify-between">
             <div>
-              <CardTitle className="font-brand text-lg">
+              <CardTitle className="font-brand text-xl">
                 {t("admin.overview.auditPreview.title")}
               </CardTitle>
               <p className="text-sm text-muted-foreground">
@@ -555,7 +517,7 @@ export function AdminDashboard() {
                 {overview.recentAuditLog.map((entry) => (
                   <li
                     key={entry.id}
-                    className="flex items-center justify-between border-b border-glass-border pb-2 last:border-0 last:pb-0"
+                    className="flex items-center justify-between border-b border-border pb-2 last:border-0 last:pb-0"
                   >
                     <span>
                       <span className="font-medium">{entry.adminName}</span>{" "}
@@ -578,41 +540,33 @@ export function AdminDashboard() {
   return (
     <DashboardShell title={t("admin.title")} navItems={navItems} activeKey="admin">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="font-brand text-2xl">{t("admin.title")}</h1>
+        <h1 className="font-brand text-3xl">{t("admin.title")}</h1>
       </div>
 
       <Tabs value={tab} onValueChange={setTab} className="mt-6">
-        <TabsList className="flex-wrap h-auto">
-          <TabsTrigger value="overview" className="gap-1.5">
-            <BarChart3 className="size-3.5" />
+        <TabsList className="no-scrollbar h-12 w-full justify-start overflow-x-auto">
+          <TabsTrigger value="overview">
             {t("admin.nav.overview")}
           </TabsTrigger>
-          <TabsTrigger value="users" className="gap-1.5">
-            <UsersIcon className="size-3.5" />
+          <TabsTrigger value="users">
             {t("admin.nav.users")}
           </TabsTrigger>
-          <TabsTrigger value="gigs" className="gap-1.5">
-            <ClipboardList className="size-3.5" />
+          <TabsTrigger value="gigs">
             {t("admin.nav.gigs")}
           </TabsTrigger>
-          <TabsTrigger value="settings" className="gap-1.5">
-            <SettingsIcon className="size-3.5" />
+          <TabsTrigger value="settings">
             {t("admin.nav.settings")}
           </TabsTrigger>
-          <TabsTrigger value="youth" className="gap-1.5">
-            <ShieldCheck className="size-4" />
+          <TabsTrigger value="youth">
             Verifizierung
           </TabsTrigger>
-          <TabsTrigger value="reports" className="gap-1.5">
-            <Flag className="size-3.5" />
+          <TabsTrigger value="reports">
             Meldungen
           </TabsTrigger>
-          <TabsTrigger value="system" className="gap-1.5">
-            <Activity className="size-3.5" />
+          <TabsTrigger value="system">
             Systemstatus
           </TabsTrigger>
-          <TabsTrigger value="audit" className="gap-1.5">
-            <ScrollText className="size-3.5" />
+          <TabsTrigger value="audit">
             {t("admin.nav.audit")}
           </TabsTrigger>
         </TabsList>
@@ -631,7 +585,7 @@ export function AdminDashboard() {
           ) : overviewQ.isLoading || !overviewQ.data ? (
             <p className="text-muted-foreground">{t("common.loading")}</p>
           ) : (
-              <CustomizableDashboard scope="admin" widgets={overviewWidgets} title="Überblick" />
+              <CustomizableDashboard scope="admin" widgets={overviewWidgets} />
           )}
         </TabsContent>
 
@@ -639,19 +593,19 @@ export function AdminDashboard() {
         {/* Nutzer                                                        */}
         {/* ------------------------------------------------------------ */}
         <TabsContent value="users" className="mt-6">
-          <Card className="border-glass-border bg-glass backdrop-blur">
-            <CardHeader className="flex flex-row items-center justify-between gap-4">
+          <Card className="border-border bg-card">
+            <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <CardTitle className="font-brand text-lg">{t("admin.users.title")}</CardTitle>
+                <CardTitle className="font-brand text-xl">{t("admin.users.title")}</CardTitle>
                 <p className="text-sm text-muted-foreground">{t("admin.users.sub")}</p>
               </div>
               <div className="relative w-full max-w-xs">
-                <Search className="absolute left-2.5 top-2.5 size-4 text-muted-foreground" />
+                <Search className="absolute left-3 top-3.5 size-4 text-muted-foreground" />
                 <Input
                   value={userSearch}
                   onChange={(e) => setUserSearch(e.target.value)}
                   placeholder={t("admin.users.search")}
-                  className="pl-8"
+                  className="pl-9"
                 />
               </div>
             </CardHeader>
@@ -666,191 +620,144 @@ export function AdminDashboard() {
               ) : filteredUsers.length === 0 ? (
                 <p className="text-sm text-muted-foreground">{t("admin.users.empty")}</p>
               ) : (
-                <div className="overflow-x-auto">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>{t("admin.users.col.name")}</TableHead>
-                        <TableHead>{t("admin.users.col.roles")}</TableHead>
-                        <TableHead className="hidden md:table-cell">
-                          {t("admin.users.col.city")}
-                        </TableHead>
-                        <TableHead className="min-w-56">Jugenddaten / Eltern</TableHead>
-                        <TableHead>{t("admin.users.col.trust")}</TableHead>
-                        <TableHead className="hidden sm:table-cell">
-                          {t("admin.users.col.verified")}
-                        </TableHead>
-                        <TableHead className="hidden lg:table-cell">
-                          {t("admin.users.col.joined")}
-                        </TableHead>
-                        <TableHead>{t("admin.users.col.actions")}</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {filteredUsers.map((u) => (
-                        <TableRow key={u.id}>
-                          <TableCell className="font-medium">
-                            {u.displayName || "—"}
-                            {u.businessName && (
-                              <div className="text-xs text-muted-foreground">
-                                {u.businessName}
-                              </div>
-                            )}
-                          </TableCell>
-                          <TableCell>
-                            <div className="flex flex-wrap gap-1">
-                              {u.roles.length === 0 ? (
-                                <span className="text-xs text-muted-foreground">—</span>
-                              ) : (
-                                u.roles.map((r) => (
-                                  <Badge key={r} variant="outline" className="text-[10px]">
-                                    {r}
-                                  </Badge>
-                                ))
-                              )}
-                            </div>
-                          </TableCell>
-                          <TableCell className="hidden text-muted-foreground md:table-cell">
-                            {u.city ?? "—"}
-                          </TableCell>
-                          <TableCell className="text-xs">
-                            {u.youthDetails ? (
-                              <div className="space-y-1">
-                                <p className="break-all">
-                                  <span className="text-muted-foreground">Konto-E-Mail Kind: </span>
-                                  {u.youthDetails.childEmail ?? "—"}
-                                </p>
-                                <p>
-                                  <span className="text-muted-foreground">Geburtsdatum Kind: </span>
-                                  {u.youthDetails.birthdate
-                                    ? formatDate(u.youthDetails.birthdate, intlLocale)
-                                    : "—"}
-                                </p>
-                                <p>
-                                  <span className="text-muted-foreground">Elternteil (Unterlagen): </span>
-                                  {u.youthDetails.guardianName ?? "—"}
-                                </p>
-                                <p className="break-all">
-                                  <span className="text-muted-foreground">Eltern-E-Mail: </span>
-                                  {u.youthDetails.guardianEmail ?? "—"}
-                                </p>
-                                {(u.youthDetails.guardianAccountName ||
-                                  u.youthDetails.guardianAccountEmail) && (
-                                  <p className="break-all">
-                                    <span className="text-muted-foreground">Eltern-Konto: </span>
-                                    {u.youthDetails.guardianAccountName ?? "—"}
-                                    {u.youthDetails.guardianAccountEmail
-                                      ? ` (${u.youthDetails.guardianAccountEmail})`
-                                      : ""}
-                                  </p>
-                                )}
-                                {u.youthDetails.guardianLinkState && (
-                                  <p className="text-muted-foreground">
-                                    Elternkonto: {u.youthDetails.guardianLinkState === "active" ? "verknüpft" : "eingeladen"}
-                                  </p>
-                                )}
-                              </div>
-                            ) : (
-                              "—"
-                            )}
-                          </TableCell>
-                          <TableCell>
-                            <div className="flex items-center gap-1.5">
-                              <span className="font-mono text-sm">{u.trustScore}</span>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                className="size-6"
-                                disabled={trustMutation.isPending}
-                                onClick={() =>
-                                  trustMutation.mutate({ userId: u.id, delta: -5 })
-                                }
-                              >
-                                −
-                              </Button>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                className="size-6"
-                                disabled={trustMutation.isPending}
-                                onClick={() => trustMutation.mutate({ userId: u.id, delta: 5 })}
-                              >
-                                +
-                              </Button>
-                            </div>
-                          </TableCell>
-                          <TableCell className="hidden sm:table-cell">
+                <ul className="divide-y divide-border">
+                  {filteredUsers.map((u) => (
+                    <li key={u.id} className="space-y-3 py-4 first:pt-0 last:pb-0">
+                      <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p className="font-medium">{u.displayName || "—"}</p>
+                            {u.roles.map((r) => (
+                              <Badge key={r} variant="outline">
+                                {ROLE_LABELS[r] ?? r}
+                              </Badge>
+                            ))}
                             {u.verifiedAt ? (
                               <Badge className="gap-1">
                                 <ShieldCheck className="size-3" />
-                                {formatDate(u.verifiedAt, intlLocale)}
-                                {u.verificationMethod === "guardian_consent" && " · Unterlagen"}
+                                {t("admin.users.col.verified")} {formatDate(u.verifiedAt, intlLocale)}
                               </Badge>
-                            ) : u.pendingVerification === "identity" ? (
-                              <Badge variant="outline" className="border-amber-400/50 text-amber-400">
-                                Prüfung angefragt
+                            ) : u.pendingVerification ? (
+                              <Badge variant="outline" className="border-warning-line text-warning">
+                                {u.pendingVerification === "identity" ? "Prüfung angefragt" : "Unterlagen prüfen"}
                               </Badge>
-                            ) : u.pendingVerification === "youth_documents" ? (
-                              <Badge variant="outline" className="border-amber-400/50 text-amber-400">
-                                Unterlagen prüfen
-                              </Badge>
+                            ) : null}
+                          </div>
+                          <p className="mt-1 text-sm text-muted-foreground">
+                            {[u.businessName, u.city].filter(Boolean).join(", ")}
+                            {u.businessName || u.city ? ", " : ""}
+                            {t("admin.users.col.joined")} {formatDate(u.createdAt, intlLocale)}
+                          </p>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
+                          <div className="flex items-center gap-1 text-sm">
+                            <span className="text-muted-foreground">{t("admin.users.col.trust")}</span>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              aria-label={`${t("admin.users.col.trust")} −5`}
+                              disabled={trustMutation.isPending}
+                              onClick={() => trustMutation.mutate({ userId: u.id, delta: -5 })}
+                            >
+                              −
+                            </Button>
+                            <span className="min-w-6 text-center font-medium tabular-nums">{u.trustScore}</span>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              aria-label={`${t("admin.users.col.trust")} +5`}
+                              disabled={trustMutation.isPending}
+                              onClick={() => trustMutation.mutate({ userId: u.id, delta: 5 })}
+                            >
+                              +
+                            </Button>
+                          </div>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={verifyMutation.isPending}
+                            onClick={() =>
+                              verifyMutation.mutate({
+                                userId: u.id,
+                                verified: !u.verifiedAt,
+                              })
+                            }
+                          >
+                            {u.verifiedAt ? (
+                              <>
+                                <ShieldOff className="mr-1.5 size-3.5" />
+                                {t("admin.users.unverify")}
+                              </>
                             ) : (
-                              <Badge variant="outline">—</Badge>
+                              <>
+                                <ShieldCheck className="mr-1.5 size-3.5" />
+                                {t("admin.users.verify")}
+                              </>
                             )}
-                          </TableCell>
-                          <TableCell className="hidden text-muted-foreground lg:table-cell">
-                            {formatDate(u.createdAt, intlLocale)}
-                          </TableCell>
-                          <TableCell>
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                disabled={verifyMutation.isPending}
-                                onClick={() =>
-                                  verifyMutation.mutate({
-                                    userId: u.id,
-                                    verified: !u.verifiedAt,
-                                  })
-                                }
-                              >
-                                {u.verifiedAt ? (
-                                  <>
-                                    <ShieldOff className="mr-1.5 size-3.5" />
-                                    {t("admin.users.unverify")}
-                                  </>
-                                ) : (
-                                  <>
-                                    <ShieldCheck className="mr-1.5 size-3.5" />
-                                    {t("admin.users.verify")}
-                                  </>
-                                )}
-                              </Button>
-                              {!u.roles.includes("admin") && (
-                                <Button
-                                  variant="outline"
-                                  size="sm"
-                                  className="border-destructive/40 text-destructive hover:bg-destructive/10"
-                                  disabled={deleteMutation.isPending}
-                                  onClick={() => {
-                                    setDeleteReason("");
-                                    setDeleteTarget({
-                                      id: u.id,
-                                      displayName: u.displayName || "Unbenannt",
-                                    });
-                                  }}
-                                >
-                                  <Trash2 className="mr-1.5 size-3.5" />
-                                  Löschen
-                                </Button>
-                              )}
-                            </div>
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
+                          </Button>
+                          {!u.roles.includes("admin") && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="border-destructive/40 text-destructive hover:bg-destructive/10"
+                              disabled={deleteMutation.isPending}
+                              onClick={() => {
+                                setDeleteReason("");
+                                setDeleteTarget({
+                                  id: u.id,
+                                  displayName: u.displayName || "Unbenannt",
+                                });
+                              }}
+                            >
+                              <Trash2 className="mr-1.5 size-3.5" />
+                              Löschen
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                      {u.youthDetails && (
+                        <details className="rounded-lg bg-muted px-3 text-sm">
+                          <summary className="min-h-10 cursor-pointer py-2.5 font-medium">Daten zu Kind und Eltern</summary>
+                          <div className="space-y-1 pb-3">
+                            <p className="break-all">
+                              <span className="text-muted-foreground">Konto-E-Mail Kind: </span>
+                              {u.youthDetails.childEmail ?? "—"}
+                            </p>
+                            <p>
+                              <span className="text-muted-foreground">Geburtsdatum Kind: </span>
+                              {u.youthDetails.birthdate
+                                ? formatDate(u.youthDetails.birthdate, intlLocale)
+                                : "—"}
+                            </p>
+                            <p>
+                              <span className="text-muted-foreground">Elternteil (Unterlagen): </span>
+                              {u.youthDetails.guardianName ?? "—"}
+                            </p>
+                            <p className="break-all">
+                              <span className="text-muted-foreground">Eltern-E-Mail: </span>
+                              {u.youthDetails.guardianEmail ?? "—"}
+                            </p>
+                            {(u.youthDetails.guardianAccountName ||
+                              u.youthDetails.guardianAccountEmail) && (
+                              <p className="break-all">
+                                <span className="text-muted-foreground">Eltern-Konto: </span>
+                                {u.youthDetails.guardianAccountName ?? "—"}
+                                {u.youthDetails.guardianAccountEmail
+                                  ? ` (${u.youthDetails.guardianAccountEmail})`
+                                  : ""}
+                              </p>
+                            )}
+                            {u.youthDetails.guardianLinkState && (
+                              <p className="text-muted-foreground">
+                                Elternkonto: {u.youthDetails.guardianLinkState === "active" ? "verknüpft" : "eingeladen"}
+                              </p>
+                            )}
+                          </div>
+                        </details>
+                      )}
+                    </li>
+                  ))}
+                </ul>
               )}
             </CardContent>
           </Card>
@@ -860,10 +767,10 @@ export function AdminDashboard() {
         {/* Aufträge                                                      */}
         {/* ------------------------------------------------------------ */}
         <TabsContent value="gigs" className="mt-6">
-          <Card className="border-glass-border bg-glass backdrop-blur">
-            <CardHeader className="flex flex-row items-center justify-between gap-4">
+          <Card className="border-border bg-card">
+            <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <CardTitle className="font-brand text-lg">{t("admin.gigs.title")}</CardTitle>
+                <CardTitle className="font-brand text-xl">{t("admin.gigs.title")}</CardTitle>
                 <p className="text-sm text-muted-foreground">{t("admin.gigs.sub")}</p>
               </div>
               <Select
@@ -969,9 +876,9 @@ export function AdminDashboard() {
         {/* Einstellungen                                                 */}
         {/* ------------------------------------------------------------ */}
         <TabsContent value="settings" className="mt-6">
-          <Card className="border-glass-border bg-glass backdrop-blur">
+          <Card className="border-border bg-card">
             <CardHeader>
-              <CardTitle className="font-brand text-lg">{t("admin.settings.title")}</CardTitle>
+              <CardTitle className="font-brand text-xl">{t("admin.settings.title")}</CardTitle>
               <p className="text-sm text-muted-foreground">{t("admin.settings.sub")}</p>
             </CardHeader>
             <CardContent>
@@ -993,7 +900,7 @@ export function AdminDashboard() {
                     return (
                       <div
                         key={s.key}
-                        className="flex flex-col gap-2 rounded-xl border border-glass-border p-3 sm:flex-row sm:items-center sm:justify-between"
+                        className="flex flex-col gap-2 rounded-xl border border-border p-3 sm:flex-row sm:items-center sm:justify-between"
                       >
                         <div className="min-w-0">
                           <p className="text-sm font-medium">
@@ -1026,7 +933,7 @@ export function AdminDashboard() {
                                   [s.key]: e.target.value,
                                 }))
                               }
-                              className="h-9 w-48"
+                              className="w-40"
                             />
                           )}
                           <Button
@@ -1070,9 +977,9 @@ export function AdminDashboard() {
         </TabsContent>
 
         <TabsContent value="audit" className="mt-6">
-          <Card className="border-glass-border bg-glass backdrop-blur">
+          <Card className="border-border bg-card">
             <CardHeader>
-              <CardTitle className="font-brand text-lg">{t("admin.audit.title")}</CardTitle>
+              <CardTitle className="font-brand text-xl">{t("admin.audit.title")}</CardTitle>
               <p className="text-sm text-muted-foreground">{t("admin.audit.sub")}</p>
             </CardHeader>
             <CardContent>
@@ -1113,7 +1020,7 @@ export function AdminDashboard() {
                           </TableCell>
                           <TableCell className="hidden text-xs text-muted-foreground sm:table-cell">
                             {e.targetType}
-                            {e.targetId ? ` · ${e.targetId.slice(0, 8)}…` : ""}
+                            {e.targetId ? ` (${e.targetId.slice(0, 8)}…)` : ""}
                           </TableCell>
                           <TableCell className="hidden max-w-xs truncate text-xs text-muted-foreground md:table-cell">
                             {e.metadata ? JSON.stringify(e.metadata) : "—"}

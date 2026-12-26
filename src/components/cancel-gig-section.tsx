@@ -6,9 +6,11 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { cancelGig } from "@/lib/gigs.functions";
+import { useI18n } from "@/lib/i18n";
 
 /** Kunde zieht einen offenen Auftrag zurück oder storniert einen vergebenen (mit Begründung). */
 export function CancelGigSection({ gigId, hasHelper, onDone }: { gigId: string; hasHelper: boolean; onDone: () => void }) {
+  const { t, tm } = useI18n();
   const cancelFn = useServerFn(cancelGig);
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
@@ -16,16 +18,16 @@ export function CancelGigSection({ gigId, hasHelper, onDone }: { gigId: string; 
   const cancel = useMutation({
     mutationFn: () => cancelFn({ data: { gigId, reason: reason.trim() || "Vom Auftraggeber zurückgezogen" } }),
     onSuccess: () => {
-      toast.success(hasHelper ? "Auftrag storniert. Der Helfer wird informiert." : "Auftrag zurückgezogen.");
+      toast.success(hasHelper ? t("app.cancelGigSection.jobCancelledTheHelperWill") : t("app.cancelGigSection.jobWithdrawn"));
       onDone();
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(tm((e as Error).message)),
   });
 
   if (!open) {
     return (
       <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
-        {hasHelper ? "Auftrag stornieren" : "Auftrag zurückziehen"}
+        {hasHelper ? t("app.common.cancelJob") : t("app.cancelGigSection.withdrawJob")}
       </Button>
     );
   }
@@ -33,10 +35,10 @@ export function CancelGigSection({ gigId, hasHelper, onDone }: { gigId: string; 
     <div className="space-y-2 rounded-xl border border-destructive/40 p-4">
       <p className="text-sm">
         {hasHelper
-          ? "Der Auftrag wird für beide Seiten beendet. Der Helfer sieht deine Begründung."
-          : "Der Auftrag verschwindet vom Marktplatz, offene Gebote werden beendet."}
+          ? t("app.cancelGigSection.theJobEndsForBoth")
+          : t("app.cancelGigSection.theJobDisappearsFromThe")}
       </p>
-      <Label htmlFor="cancel-reason">Grund {hasHelper ? "*" : "(optional)"}</Label>
+      <Label htmlFor="cancel-reason">{t("app.cancelGigSection.reason", { x: hasHelper ? "*" : t("app.cancelGigSection.optional") })}</Label>
       <Textarea
         id="cancel-reason"
         value={reason}
@@ -52,10 +54,10 @@ export function CancelGigSection({ gigId, hasHelper, onDone }: { gigId: string; 
           disabled={cancel.isPending || (hasHelper && !reason.trim())}
           onClick={() => cancel.mutate()}
         >
-          {hasHelper ? "Jetzt stornieren" : "Jetzt zurückziehen"}
+          {hasHelper ? t("app.cancelGigSection.cancelNow") : t("app.cancelGigSection.withdrawNow")}
         </Button>
         <Button size="sm" variant="ghost" onClick={() => setOpen(false)}>
-          Doch nicht
+          {t("app.cancelGigSection.neverMind")}
         </Button>
       </div>
     </div>

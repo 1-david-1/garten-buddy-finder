@@ -6,6 +6,7 @@ import { ChevronLeft, ChevronRight, Clock, Check, X, Loader2 } from "lucide-reac
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { useI18n } from "@/lib/i18n";
 
 interface DayAvailability {
   date: string;
@@ -46,20 +47,20 @@ const timeSlots = [
   "18:00",
 ];
 
-const dayNames = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
+const dayNames = ["app.common.sun", "app.common.mon", "app.common.tue", "app.common.wed", "app.common.thu", "app.common.fri", "app.common.sat"];
 const monthNames = [
-  "Januar",
-  "Februar",
-  "März",
-  "April",
-  "Mai",
-  "Juni",
-  "Juli",
-  "August",
-  "September",
-  "Oktober",
-  "November",
-  "Dezember",
+  "app.common.january",
+  "app.common.february",
+  "app.common.march",
+  "app.common.april",
+  "app.common.may",
+  "app.common.june",
+  "app.common.july",
+  "app.common.august",
+  "app.common.september",
+  "app.common.october",
+  "app.common.november",
+  "app.common.december",
 ];
 
 function generateWeekDays(offset: number = 0): DayAvailability[] {
@@ -93,6 +94,7 @@ export function AvailabilityCalendar({
   onSave,
   className,
 }: AvailabilityCalendarProps) {
+  const { t } = useI18n();
   const [weekOffset, setWeekOffset] = useState(0);
   const [availability, setAvailability] = useState<DayAvailability[]>(
     initialAvailability || generateWeekDays(0),
@@ -170,13 +172,13 @@ export function AvailabilityCalendar({
       <div className="p-6 border-b border-border/50">
         <div className="flex items-center justify-between">
           <div>
-            <h2 className="text-xl font-semibold text-foreground">Verfügbarkeit</h2>
+            <h2 className="text-xl font-semibold text-foreground">{t("app.availabilityCalendar.availability")}</h2>
             <p className="text-sm text-muted-foreground mt-1">
-              Legen Sie fest, wann Sie arbeiten können
+              {t("app.availabilityCalendar.setWhenYouCanWork")}
             </p>
           </div>
           <div className="text-right">
-            <p className="text-sm text-muted-foreground">Verfügbare Slots</p>
+            <p className="text-sm text-muted-foreground">{t("app.availabilityCalendar.availableSlots")}</p>
             <p className="text-2xl font-bold text-primary">{availableCount}</p>
           </div>
         </div>
@@ -221,16 +223,16 @@ export function AvailabilityCalendar({
                     className={cn(
                       "w-10 h-10 rounded-lg flex items-center justify-center font-semibold",
                       isFullyAvailable
-                        ? "bg-emerald-100 text-emerald-700"
+                        ? "bg-success-soft text-success"
                         : isPartiallyAvailable
-                          ? "bg-amber-100 text-amber-700"
+                          ? "bg-warning-soft text-warning"
                           : "bg-muted text-muted-foreground",
                     )}
                   >
                     {day.dayNumber}
                   </div>
                   <div>
-                    <p className="font-medium text-foreground">{day.dayName}</p>
+                    <p className="font-medium text-foreground">{t(day.dayName)}</p>
                     <p className="text-xs text-muted-foreground">{day.month}</p>
                   </div>
                 </div>
@@ -239,14 +241,14 @@ export function AvailabilityCalendar({
                     onClick={() => selectAllDay(dayIndex, true)}
                     className="text-xs text-muted-foreground hover:text-foreground transition-colors"
                   >
-                    Alle
+                    {t("app.common.all")}
                   </button>
                   <span className="text-xs text-muted-foreground">•</span>
                   <button
                     onClick={() => selectAllDay(dayIndex, false)}
                     className="text-xs text-muted-foreground hover:text-foreground transition-colors"
                   >
-                    Keine
+                    {t("app.availabilityCalendar.none")}
                   </button>
                 </div>
               </div>
@@ -262,7 +264,7 @@ export function AvailabilityCalendar({
                     className={cn(
                       "px-3 py-1.5 text-sm rounded-lg border transition-all",
                       slot.isAvailable
-                        ? "bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100"
+                        ? "bg-success-soft border-success-line text-success hover:bg-success"
                         : "bg-muted/50 border-border/30 text-muted-foreground hover:bg-muted",
                     )}
                   >
@@ -282,21 +284,21 @@ export function AvailabilityCalendar({
       <div className="p-4 border-t border-border/50 bg-muted/20">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            <span className="w-3 h-3 rounded bg-emerald-50 border border-emerald-200"></span>
-            <span>Verfügbar</span>
+            <span className="w-3 h-3 rounded bg-success-soft border border-success-line"></span>
+            <span>{t("app.common.available")}</span>
             <span className="w-3 h-3 rounded bg-muted/50 border border-border/30 ml-2"></span>
-            <span>Nicht verfügbar</span>
+            <span>{t("app.availabilityCalendar.notAvailable")}</span>
           </div>
           <Button onClick={handleSave} disabled={!hasChanges || isSaving} className="gap-2">
             {isSaving ? (
               <>
                 <Loader2 className="w-4 h-4 animate-spin" />
-                Speichern...
+                {t("app.availabilityCalendar.saving")}
               </>
             ) : (
               <>
                 <Check className="w-4 h-4" />
-                Speichern
+                {t("app.common.save")}
               </>
             )}
           </Button>

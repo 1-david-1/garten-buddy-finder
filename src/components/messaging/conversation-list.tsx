@@ -3,17 +3,18 @@ import { MessageSquare } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import type { ConversationSummary } from "@/lib/messaging.functions";
+import { useI18n } from "@/lib/i18n";
 
-function formatRelativeTime(value: string) {
+function formatRelativeTime(value: string, t: ReturnType<typeof useI18n>["t"]) {
   const minutes = Math.max(
     0,
     Math.floor((Date.now() - new Date(value).getTime()) / 60_000),
   );
-  if (minutes < 1) return "gerade eben";
-  if (minutes < 60) return `vor ${minutes} Min.`;
+  if (minutes < 1) return t("app.common.justNow");
+  if (minutes < 60) return t("app.conversationList.minAgo", { minutes });
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `vor ${hours} Std.`;
-  return `vor ${Math.floor(hours / 24)} T.`;
+  if (hours < 24) return t("app.common.hrsAgo", { hours });
+  return t("app.conversationList.dAgo", { x: Math.floor(hours / 24) });
 }
 
 export function ConversationList({
@@ -23,13 +24,14 @@ export function ConversationList({
   conversations: ConversationSummary[];
   activeConversationId?: string;
 }) {
+  const { t, tm } = useI18n();
   if (!conversations.length) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center px-4 text-center">
         <MessageSquare className="mb-3 size-10 text-muted-foreground/40" />
-        <p className="font-medium">Noch keine Nachrichten</p>
+        <p className="font-medium">{t("app.conversationList.noMessagesYet")}</p>
         <p className="mt-1 text-sm text-muted-foreground">
-          Starte eine Konversation über ein Angebot oder einen Auftrag.
+          {t("app.conversationList.startAConversationFromA")}
         </p>
       </div>
     );
@@ -62,13 +64,13 @@ export function ConversationList({
                   </p>
                   {conversation.contextLabel && (
                     <p className="truncate text-xs text-muted-foreground">
-                      {conversation.contextLabel}
+                      {tm(conversation.contextLabel)}
                     </p>
                   )}
                 </div>
                 <div className="flex shrink-0 flex-col items-end gap-1">
                   <span className="text-xs text-muted-foreground">
-                    {formatRelativeTime(conversation.lastMessageAt)}
+                    {formatRelativeTime(conversation.lastMessageAt, t)}
                   </span>
                   {conversation.unreadCount > 0 && (
                     <Badge>{conversation.unreadCount}</Badge>
@@ -76,8 +78,8 @@ export function ConversationList({
                 </div>
               </div>
               <p className="mt-1 truncate text-sm text-muted-foreground">
-                {isOwnLastMessage && conversation.lastMessage ? "Du: " : ""}
-                {conversation.lastMessage?.body ?? "Noch keine Nachrichten"}
+                {isOwnLastMessage && conversation.lastMessage ? t("app.conversationList.youPrefix") : ""}
+                {conversation.lastMessage?.body ?? t("app.conversationList.noMessagesYet")}
               </p>
             </div>
           </Link>

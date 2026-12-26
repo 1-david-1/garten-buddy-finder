@@ -49,7 +49,7 @@ export function ReportsAdmin() {
       {query.isLoading && <p className="text-sm text-muted-foreground">Lädt…</p>}
       {query.isError && <p className="text-sm text-destructive">Konnte nicht geladen werden.</p>}
       {!query.isLoading && open.length === 0 && (
-        <Card className="border-glass-border bg-glass backdrop-blur">
+        <Card className="border-border bg-card">
           <CardContent className="py-8 text-center text-sm text-muted-foreground">Keine offenen Meldungen.</CardContent>
         </Card>
       )}
@@ -58,7 +58,7 @@ export function ReportsAdmin() {
       ))}
       {closed.length > 0 && (
         <div className="space-y-2 pt-4">
-          <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Bearbeitet</h3>
+          <h3 className="font-brand text-lg">Bearbeitet</h3>
           {closed.slice(0, 20).map((r) => (
             <ReportCard key={r.id} item={r} onDone={refresh} />
           ))}
@@ -125,15 +125,15 @@ function ReportCard({ item, onDone }: { item: AdminReportItem; onDone: () => voi
   const isOpen = item.status === "open" || item.status === "escalated";
 
   return (
-    <Card className={`bg-glass backdrop-blur ${item.severity === "severe" ? "border-destructive/60" : "border-glass-border"}`}>
-      <CardContent className="space-y-3 pt-5 text-sm">
+    <Card className={`bg-card ${item.severity === "severe" ? "border-destructive/60" : "border-border"}`}>
+      <CardContent className="space-y-3 pt-[var(--card-pad)] text-sm">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <strong>{REASON_LABEL[item.reason] ?? item.reason}</strong>
             {item.severity === "severe" && <Badge variant="destructive">Schwere Meldung</Badge>}
             {item.status === "escalated" && <Badge variant="destructive">Eskaliert</Badge>}
             {item.childName && (
-              <Badge variant="outline" className="border-amber-400/40 text-amber-400">
+              <Badge variant="outline" className="border-warning-line text-warning">
                 Eltern-Meldung für {item.childName}
               </Badge>
             )}
@@ -146,10 +146,10 @@ function ReportCard({ item, onDone }: { item: AdminReportItem; onDone: () => voi
         <p>
           <span className="text-muted-foreground">Gemeldet: </span>
           <strong>{item.reportedName}</strong>
-          <span className="text-muted-foreground"> · von </span>
+          <span className="text-muted-foreground">, von </span>
           {item.reporterName}
-          {item.gigTitle ? <span className="text-muted-foreground"> · Auftrag: {item.gigTitle}</span> : null}
-          {item.hasMessage ? <span className="text-muted-foreground"> · mit Nachricht</span> : null}
+          {item.gigTitle ? <span className="text-muted-foreground">, Auftrag: {item.gigTitle}</span> : null}
+          {item.hasMessage ? <span className="text-muted-foreground">, mit Nachricht</span> : null}
         </p>
         {item.details && <p className="whitespace-pre-line rounded-lg bg-muted/30 p-3">{item.details}</p>}
         {item.resolutionNote && <p className="text-xs text-muted-foreground">Notiz des Teams: {item.resolutionNote}</p>}
@@ -172,10 +172,10 @@ function ReportCard({ item, onDone }: { item: AdminReportItem; onDone: () => voi
         )}
 
         {item.events.length > 0 && (
-          <ul className="space-y-0.5 border-l border-glass-border pl-3 text-xs text-muted-foreground">
+          <ul className="space-y-0.5 border-l border-border pl-3 text-xs text-muted-foreground">
             {item.events.map((e, i) => (
               <li key={i}>
-                {new Date(e.at).toLocaleString("de-DE")} · {e.action}
+                {new Date(e.at).toLocaleString("de-DE")}: {e.action}
                 {e.note ? ` – ${e.note}` : ""}
               </li>
             ))}
@@ -183,26 +183,27 @@ function ReportCard({ item, onDone }: { item: AdminReportItem; onDone: () => voi
         )}
 
         {isOpen && (
-          <div className="space-y-3 border-t border-glass-border pt-3">
+          <div className="space-y-3 border-t border-border pt-3">
             <Textarea
               value={note}
               maxLength={500}
               onChange={(e) => setNote(e.target.value)}
               placeholder="Interne Notiz (wird protokolliert; bei Sperren nicht an die Person weitergegeben)"
-              className="min-h-16 text-sm"
+              className="min-h-24 text-sm"
             />
             <Textarea
               value={publicReason}
               maxLength={400}
               onChange={(e) => setPublicReason(e.target.value)}
               placeholder="Begründung für die gesperrte Person: Was ist passiert, und wann? Nicht nennen, wer gemeldet hat. (Pflicht bei Sperren)"
-              className="min-h-16 text-sm"
+              className="min-h-24 text-sm"
             />
             <div className="flex flex-wrap items-center gap-2">
               <select
                 value={kind}
                 onChange={(e) => setKind(e.target.value)}
-                className="rounded-md border border-input bg-background px-2 py-1.5 text-sm"
+                aria-label="Art der Sperre"
+                className="min-h-10 w-full rounded-md border border-input bg-card px-3 text-sm sm:w-auto"
               >
                 {RESTRICTION_KINDS.map((r) => (
                   <option key={r.value} value={r.value}>

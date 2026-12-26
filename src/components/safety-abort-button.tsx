@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { abortGigForSafety } from "@/lib/safety.functions";
+import { useI18n } from "@/lib/i18n";
 
 /**
  * Notfall- und Abbruchfunktion: Auftrag sofort abbrechen, wenn Unsicherheit oder Gefahr besteht.
@@ -13,6 +14,7 @@ import { abortGigForSafety } from "@/lib/safety.functions";
  * Eltern werden automatisch informiert.
  */
 export function SafetyAbortButton({ gigId, onDone }: { gigId: string; onDone?: () => void }) {
+  const { t, tm } = useI18n();
   const abortFn = useServerFn(abortGigForSafety);
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState("");
@@ -20,22 +22,21 @@ export function SafetyAbortButton({ gigId, onDone }: { gigId: string; onDone?: (
   const abort = useMutation({
     mutationFn: () => abortFn({ data: { gigId, note: note.trim() || undefined } }),
     onSuccess: () => {
-      toast.success("Der Auftrag wurde abgebrochen. Die Beteiligten werden informiert.");
+      toast.success(t("app.safetyAbortButton.theJobHasBeenStopped"));
       setOpen(false);
       onDone?.();
     },
-    onError: (e) => toast.error(e instanceof Error ? e.message : "Abbruch fehlgeschlagen."),
+    onError: (e) => toast.error(e instanceof Error ? tm(e.message) : t("app.safetyAbortButton.stoppingTheJobFailed")),
   });
 
   return (
-    <div className="mt-6 rounded-xl border border-amber-400/40 bg-amber-400/5 p-4">
+    <div className="mt-6 rounded-xl border border-warning-line bg-warning-soft p-4">
       <h4 className="mb-1 flex items-center gap-2 text-sm font-semibold">
-        <Siren className="size-4 text-amber-400" />
-        Unsicher oder in Gefahr?
+        <Siren className="size-4 text-warning" />
+        {t("app.safetyAbortButton.feelingUnsafeOrInDanger")}
       </h4>
       <p className="mb-3 text-xs text-muted-foreground">
-        Bei akuter Gefahr wähle sofort den <strong>Notruf 112</strong>. Du kannst den Auftrag jederzeit
-        abbrechen – ohne negative Bewertung und ohne Begründung.
+        {t("app.safetyAbortButton.inAcuteDangerCallThe")}{" "}<strong>{t("app.common.emergencyNumber112")}</strong>{t("app.safetyAbortButton.immediatelyYouCanStopThe")}
       </p>
       {open ? (
         <div className="space-y-2">
@@ -43,23 +44,23 @@ export function SafetyAbortButton({ gigId, onDone }: { gigId: string; onDone?: (
             value={note}
             maxLength={500}
             onChange={(e) => setNote(e.target.value)}
-            placeholder="Optional: Was ist passiert?"
+            placeholder={t("app.safetyAbortButton.optionalWhatHappened")}
             rows={2}
             className="text-sm"
           />
           <div className="flex gap-2">
             <Button size="sm" variant="destructive" disabled={abort.isPending} onClick={() => abort.mutate()}>
               {abort.isPending && <Loader2 className="mr-2 size-4 animate-spin" />}
-              Auftrag jetzt abbrechen
+              {t("app.safetyAbortButton.stopTheJobNow")}
             </Button>
             <Button size="sm" variant="ghost" onClick={() => setOpen(false)}>
-              Zurück
+              {t("app.common.back")}
             </Button>
           </div>
         </div>
       ) : (
         <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
-          Sicherheitsabbruch
+          {t("app.safetyAbortButton.safetyStop")}
         </Button>
       )}
     </div>

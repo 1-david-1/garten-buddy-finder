@@ -1,6 +1,7 @@
 import { ShieldCheck } from "lucide-react";
 import { ID_CODE_VALID_HOURS, ID_COPY_MAX_DAYS } from "@/lib/id-check";
 import { OPERATOR } from "@/lib/operator";
+import { useI18n } from "@/lib/i18n";
 
 /**
  * Textbausteine der Verifizierung: Ausweisprüfung (für alle Gruppen, in jeweils
@@ -9,28 +10,27 @@ import { OPERATOR } from "@/lib/operator";
 
 /** Hinweise zur Ausweisprüfung - vor jedem Ausweis-Upload anzeigen. */
 export function IdCheckNotice({ code }: { code?: string }) {
+  const { t } = useI18n();
   return (
-    <div className="space-y-3 rounded-xl border border-glass-border bg-muted/20 p-4 text-xs leading-relaxed">
-      <p className="text-sm font-semibold">Ausweisprüfung</p>
+    <div className="space-y-3 rounded-xl border border-border bg-muted/20 p-4 text-xs leading-relaxed">
+      <p className="text-sm font-semibold">{t("app.youthProtectionRules.idCheck")}</p>
       <ol className="list-decimal space-y-2 pl-5">
         <li>
-          Lege deinen <strong>eigenen</strong>, gültigen Ausweis hin und daneben einen Zettel mit deinem Prüfcode
+          {t("app.youthProtectionRules.putDownYour")}{" "}<strong>{t("app.youthProtectionRules.own")}</strong>{t("app.youthProtectionRules.validIdAndNextTo")}
           {code ? (
             <>
               {" "}
               <strong className="whitespace-nowrap font-mono text-sm">{code}</strong>
             </>
           ) : null}
-          . Er gilt {ID_CODE_VALID_HOURS / 24} Tage. So sehen wir, dass das Foto wirklich für dieses Konto gemacht wurde. Den Ausweis einer anderen Person darfst
-          du nicht hochladen, auch nicht den deiner Eltern oder Kinder.
+          {t("app.youthProtectionRules.itIsValidForDays", { x: ID_CODE_VALID_HOURS / 24 })}
         </li>
         <li>
-          Fotografiere nur die <strong>Vorderseite</strong> und lade das Bild hoch.
+          {t("app.youthProtectionRules.onlyPhotographThe")}{" "}<strong>{t("app.youthProtectionRules.frontSide")}</strong>{" "}{t("app.youthProtectionRules.andUploadTheImage")}
         </li>
         <li>
-          Schwärze im nächsten Schritt alles, was wir nicht brauchen. Sichtbar bleiben nur{" "}
-          <strong>Vor- und Nachname, Geburtsdatum, Gültigkeitsdatum</strong> und der Prüfcode. Schwarz müssen sein:
-          Ausweisnummer, Zugangsnummer (CAN), Lichtbild, Unterschrift, Geburtsort und Staatsangehörigkeit.
+          {t("app.youthProtectionRules.inTheNextStepBlack")}{" "}
+          <strong>{t("app.youthProtectionRules.firstAndLastNameDate")}</strong>{" "}{t("app.youthProtectionRules.andTheCheckCodeThese")}
         </li>
       </ol>
       <p>
@@ -39,19 +39,17 @@ export function IdCheckNotice({ code }: { code?: string }) {
         Prüfverfahren.
       </p>
       <p>
-        <strong>Eltern und Auftraggeber, die Jugendliche beauftragen,</strong> zeigen uns den Ausweis zusätzlich einmal
-        persönlich, per Videogespräch oder vor Ort. Wir melden uns dazu nach der Prüfung. Aufgezeichnet wird dabei nichts.
+        <strong>{t("app.youthProtectionRules.parentsAndCustomersWhoHire")}</strong>{" "}{t("app.youthProtectionRules.alsoShowUsTheirId")}
       </p>
       <p>
-        Du möchtest kein Foto hochladen? Schreib uns an{" "}
+        {t("app.youthProtectionRules.youDontWantToUpload")}{" "}
         <a href={`mailto:${OPERATOR.email}`} className="text-primary underline">
           {OPERATOR.email}
         </a>
-        , dann reicht der persönliche Termin.
+        {t("app.youthProtectionRules.thenTheAppointmentInPerson")}
       </p>
       <p className="text-muted-foreground">
-        Die Prüfung bestätigt nur Name und Alter. Sie sagt nichts darüber, ob jemand zuverlässig oder für einen Auftrag
-        geeignet ist.
+        {t("app.youthProtectionRules.theCheckOnlyConfirmsName")}
       </p>
     </div>
   );

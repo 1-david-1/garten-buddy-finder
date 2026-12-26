@@ -50,7 +50,7 @@ export function YouthVerificationAdmin() {
       {query.isLoading && <p className="text-sm text-muted-foreground">Lädt…</p>}
       {query.isError && <p className="text-sm text-destructive">Konnte nicht geladen werden.</p>}
       {!query.isLoading && items.length === 0 && (
-        <Card className="border-glass-border bg-glass backdrop-blur">
+        <Card className="border-border bg-card">
           <CardContent className="py-8 text-center text-sm text-muted-foreground">
             Keine offenen Prüfungen.
           </CardContent>
@@ -100,8 +100,8 @@ function ReviewCard({ item, onDone }: { item: YouthVerificationItem; onDone: () 
   });
 
   return (
-    <Card className="border-glass-border bg-glass backdrop-blur">
-      <CardContent className="space-y-4 pt-5">
+    <Card className="border-border bg-card">
+      <CardContent className="space-y-4 pt-[var(--card-pad)]">
         <div className="grid gap-1 text-sm sm:grid-cols-2">
           <p>
             <span className="text-muted-foreground">Kind: </span>
@@ -131,7 +131,7 @@ function ReviewCard({ item, onDone }: { item: YouthVerificationItem; onDone: () 
                 </span>
               </>
             ) : (
-              <span className="text-amber-400">noch nicht verknüpft – Verifizieren erst danach möglich</span>
+              <span className="text-warning">noch nicht verknüpft – Verifizieren erst danach möglich</span>
             )}
           </p>
           <p className="text-xs text-muted-foreground sm:col-span-2">
@@ -154,7 +154,7 @@ function ReviewCard({ item, onDone }: { item: YouthVerificationItem; onDone: () 
             d.available ? (
               <IdDocumentViewer key={d.key} requestId={item.requestId} docKey={d.key} label={DOC_LABELS[d.key]} />
             ) : (
-              <p key={d.key} className="text-xs text-amber-400">
+              <p key={d.key} className="text-xs text-warning">
                 {DOC_LABELS[d.key]}: fehlt
               </p>
             ),
@@ -170,7 +170,7 @@ function ReviewCard({ item, onDone }: { item: YouthVerificationItem; onDone: () 
               placeholder="Grund für die Ablehnung (wird dem Jugendlichen angezeigt)"
               className="min-h-20 text-sm"
             />
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <Button
                 variant="destructive"
                 disabled={!reason.trim() || decide.isPending}
@@ -187,13 +187,13 @@ function ReviewCard({ item, onDone }: { item: YouthVerificationItem; onDone: () 
         ) : (
           <div className="space-y-3">
             {!item.guardianLiveChecked && (
-              <p className="text-xs text-amber-400">
+              <p className="text-xs text-warning">
                 Der Elternteil hat sich noch nicht persönlich ausgewiesen. Bitte zuerst unter „Ausweisprüfung“ den
                 persönlichen Abgleich erledigen und dabei fragen, ob die Unterschrift stimmt.
               </p>
             )}
             <IdFactsFields id={item.requestId} value={facts} onChange={setFacts} />
-            <label className="flex items-start gap-3 text-xs">
+            <label className="flex items-start gap-3 text-sm">
               <input
                 type="checkbox"
                 className="mt-0.5"
@@ -205,7 +205,7 @@ function ReviewCard({ item, onDone }: { item: YouthVerificationItem; onDone: () 
               {item.expectedCode ? `. Der Code ${item.expectedCode} ist auf dem Ausweisfoto zu sehen` : ""}.
             </label>
             {decide.isError && (decide.error as Error).message.includes("identity_duplicate") && (
-              <label className="flex items-start gap-3 text-xs">
+              <label className="flex items-start gap-3 text-sm">
                 <input
                   type="checkbox"
                   className="mt-0.5"
@@ -215,7 +215,7 @@ function ReviewCard({ item, onDone }: { item: YouthVerificationItem; onDone: () 
                 Ich habe geklärt, dass das zweite Konto in Ordnung ist.
               </label>
             )}
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
             <Button
               disabled={
                 decide.isPending ||

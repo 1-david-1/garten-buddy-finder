@@ -20,6 +20,7 @@ import {
   Initials,
   Section,
 } from "@/components/simple/simple-parts";
+import { TourStartButton } from "@/components/tour/app-tour";
 import type { MarketplaceHelper } from "@/lib/marketplace.functions";
 import {
   allJobs,
@@ -30,13 +31,19 @@ import {
   type SimpleTodo,
 } from "@/lib/simple-view";
 import { cn, formatEuros } from "@/lib/utils";
+import { useI18n } from "@/lib/i18n";
 
 type Go = (target: SimpleTarget) => void;
 
-const stars = (h: MarketplaceHelper) =>
+const starsText = (
+  h: MarketplaceHelper,
+  { t, intl }: Pick<ReturnType<typeof useI18n>, "t" | "intl">,
+) =>
   h.rating !== null
-    ? `${h.rating.toFixed(1).replace(".", ",")} von 5 Sternen`
-    : "Noch keine Bewertungen";
+    ? t("app.common.of5Stars", {
+        x: h.rating.toLocaleString(intl, { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
+      })
+    : t("app.common.noReviewsYet");
 
 export function PageTitle({ title, text }: { title: string; text?: string }) {
   return (
@@ -51,30 +58,34 @@ function Tile({
   icon,
   title,
   text,
+  tour,
   onClick,
 }: {
   icon: ReactNode;
   title: string;
   text: string;
+  /** Name für die Führung (lib/app-tour.ts) */
+  tour?: string;
   onClick: () => void;
 }) {
   return (
     <button
       type="button"
+      data-tour={tour}
       onClick={onClick}
       className={cn(
         cardClass,
-        "flex flex-col items-start gap-4 p-6 text-left transition-colors hover:border-primary/60 hover:bg-accent/50",
+        "grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-1 p-5 text-left sm:flex sm:flex-col sm:items-start sm:gap-4 sm:p-6 transition-colors hover:border-primary/60 hover:bg-accent/50",
       )}
     >
       <span
         aria-hidden
-        className="flex size-16 items-center justify-center rounded-2xl bg-primary/15 text-primary [&_svg]:size-8"
+        className="row-span-2 flex size-14 items-center justify-center rounded-2xl bg-primary/15 text-primary [&_svg]:size-8"
       >
         {icon}
       </span>
-      <span className="font-brand text-2xl leading-tight">{title}</span>
-      <span className="text-lg leading-snug text-muted-foreground">{text}</span>
+      <span className="self-end font-brand text-2xl leading-tight sm:self-start">{title}</span>
+      <span className="self-start text-lg leading-snug text-muted-foreground">{text}</span>
     </button>
   );
 }
@@ -91,45 +102,52 @@ export function StartPage({
   loading: boolean;
   go: Go;
 }) {
+  const { t, tm } = useI18n();
   const next = allJobs(gigs).current.find((x) => x.step === "planned");
   return (
     <div className="space-y-12">
-      <PageTitle title="Was möchtest du tun?" />
+      <PageTitle title={t("app.pages.whatWouldYouLikeTo")} />
       <div className="grid gap-5 [grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr))]">
         <Tile
           icon={<CalendarPlus />}
-          title="Helfer buchen"
-          text="Du suchst dir jemanden aus und wählst Tag und Uhrzeit."
+          title={t("app.pages.bookAHelper")}
+          text={t("app.pages.youChooseSomeoneAndPick")}
+          tour="simple-book"
           onClick={() => go({ seite: "buchen" })}
         />
         <Tile
           icon={<Megaphone />}
-          title="Arbeit ausschreiben"
-          text="Du sagst, was zu tun ist. Helfer melden sich bei dir."
+          title={t("app.common.postWork")}
+          text={t("app.pages.youSayWhatNeedsTo")}
+          tour="simple-post"
           onClick={() => go({ seite: "ausschreiben" })}
         />
         <Tile
           icon={<CalendarCheck />}
-          title="Termine verwalten"
-          text="Ansehen, ändern, absagen, bezahlen und bewerten."
+          title={t("app.pages.manageAppointments")}
+          text={t("app.pages.viewChangeCancelPayAnd")}
           onClick={() => go({ seite: "termine" })}
         />
       </div>
+      <TourStartButton
+        tour="simple"
+        className="h-auto min-h-14 whitespace-normal rounded-xl px-6 text-lg font-semibold [&_svg]:size-6"
+      />
 
-      <Section title="Das wartet auf dich">
+      <Section title={t("app.pages.thisIsWaitingForYou")}>
         {todos.length > 0 ? (
           <ul className="space-y-3">
-            {todos.map((t) => (
-              <li key={t.key}>
+            {todos.map((todo) => (
+              <li key={todo.key}>
                 <button
                   type="button"
-                  onClick={() => go(t.target)}
-                  className="flex min-h-16 w-full items-center justify-between gap-4 rounded-2xl border border-amber-300/50 bg-amber-300/10 px-5 py-3 text-left text-xl font-semibold hover:bg-amber-300/20"
+                  onClick={() => go(todo.target)}
+                  className="flex min-h-16 w-full items-center justify-between gap-4 rounded-2xl border border-warning-line bg-warning-soft px-5 py-3 text-left text-xl font-semibold hover:border-warning"
                 >
-                  {t.text}
+                  {tm(todo.text)}
                   <ChevronRight
                     aria-hidden
-                    className="size-7 shrink-0 text-amber-300"
+                    className="size-7 shrink-0 text-warning"
                   />
                 </button>
               </li>
@@ -137,17 +155,17 @@ export function StartPage({
           </ul>
         ) : (
           <p className={cn(cardClass, "p-5 text-xl")}>
-            {loading ? "Wird geladen …" : "Gerade nichts. Alles erledigt."}
+            {loading ? t("app.common.loading") : t("app.pages.nothingRightNowAllDone")}
           </p>
         )}
       </Section>
 
       {next && (
-        <Section title="Dein nächster Termin">
+        <Section title={t("app.pages.yourNextAppointment")}>
           <JobCard
             gig={next.gig}
             step={next.step}
-            helperName={next.gig.helper_name || "Dein Helfer"}
+            helperName={next.gig.helper_name || t("app.pages.yourHelper")}
             onMessage={() =>
               go({
                 seite: "helfer",
@@ -174,6 +192,7 @@ export function BookPage({
   loading: boolean;
   go: Go;
 }) {
+  const { t, intl } = useI18n();
   const known = new Set(mine.map((h) => h.id));
   const sorted = [...helpers].sort(
     (a, b) => Number(known.has(b.id)) - Number(known.has(a.id)),
@@ -181,14 +200,14 @@ export function BookPage({
   return (
     <div className="space-y-8">
       <PageTitle
-        title="Wen möchtest du buchen?"
-        text="Danach wählst du Arbeit, Tag und Uhrzeit."
+        title={t("app.pages.whoWouldYouLikeTo")}
+        text={t("app.pages.thenYouChooseTheWork")}
       />
       {sorted.length === 0 && (
         <p className="text-xl">
           {loading
-            ? "Helfer werden geladen …"
-            : "Zurzeit ist kein Helfer frei. Du kannst deine Arbeit ausschreiben."}
+            ? t("app.common.loadingHelpers")
+            : t("app.pages.noHelperIsFreeAt")}
         </p>
       )}
       <ul className="space-y-4">
@@ -203,29 +222,29 @@ export function BookPage({
               <p className="flex items-center gap-2 text-lg">
                 <Star
                   aria-hidden
-                  className="size-5 shrink-0 fill-amber-300 text-amber-300"
+                  className="size-5 shrink-0 fill-star text-star"
                 />
-                {stars(h)}
+                {starsText(h, { t, intl })}
               </p>
               <p className="text-lg text-muted-foreground">
-                {known.has(h.id) && "Kennst du schon. "}
+                {known.has(h.id) && t("app.pages.youAlreadyKnowThem")}
                 {h.fromPriceCents != null &&
-                  `Ab ${formatEuros(h.fromPriceCents)}.`}
+                  t("app.pages.from", { fromPriceCents: formatEuros(h.fromPriceCents, intl) })}
               </p>
             </div>
             <BigButton
-              aria-label={`${h.displayName} buchen`}
+              aria-label={t("app.pages.book", { displayName: h.displayName })}
               onClick={() => go({ seite: "buchen", helfer: h.id })}
             >
               <CalendarPlus aria-hidden className="size-6" />
-              Buchen
+              {t("app.common.book")}
             </BigButton>
           </li>
         ))}
       </ul>
       <BigButton look="plain" onClick={() => go({ seite: "ausschreiben" })}>
         <Megaphone aria-hidden className="size-6" />
-        Lieber Arbeit ausschreiben
+        {t("app.pages.postWorkInstead")}
       </BigButton>
     </div>
   );
@@ -243,37 +262,38 @@ export function JobsPage({
   loading: boolean;
   go: Go;
 }) {
+  const { t } = useI18n();
   const { current, past } = allJobs(gigs);
   const open = openJobs(gigs);
-  const name = (g: MyGig) => g.helper_name || "Dein Helfer";
+  const name = (g: MyGig) => g.helper_name || t("app.pages.yourHelper");
   const empty = current.length + past.length + open.length + bids.length === 0;
   return (
     <div className="space-y-12">
-      <PageTitle title="Meine Termine" />
+      <PageTitle title={t("app.pages.myAppointments")} />
       <div className="flex flex-wrap gap-4">
         <BigButton onClick={() => go({ seite: "buchen" })}>
           <CalendarPlus aria-hidden className="size-6" />
-          Helfer buchen
+          {t("app.pages.bookAHelper")}
         </BigButton>
         <BigButton look="plain" onClick={() => go({ seite: "ausschreiben" })}>
           <Megaphone aria-hidden className="size-6" />
-          Arbeit ausschreiben
+          {t("app.common.postWork")}
         </BigButton>
       </div>
       {empty && (
         <p className={cn(cardClass, "p-5 text-xl")}>
-          {loading ? "Wird geladen …" : "Du hast noch keine Termine."}
+          {loading ? t("app.common.loading") : t("app.pages.youDontHaveAnyAppointments")}
         </p>
       )}
       {bids.length > 0 && (
-        <Section title="Angebote für dich">
+        <Section title={t("app.pages.offersForYou")}>
           {bids.map((b) => (
             <OfferCard key={b.id} bid={b} />
           ))}
         </Section>
       )}
       {current.length > 0 && (
-        <Section title="Geplant und zu erledigen">
+        <Section title={t("app.pages.plannedAndToDo")}>
           {current.map(({ gig, step }) => (
             <JobCard
               key={gig.id}
@@ -292,7 +312,7 @@ export function JobsPage({
         </Section>
       )}
       {open.length > 0 && (
-        <Section title="Ausgeschrieben">
+        <Section title={t("app.pages.posted")}>
           {open.map((g) => (
             <OpenJobCard
               key={g.id}
@@ -305,7 +325,7 @@ export function JobsPage({
         </Section>
       )}
       {past.length > 0 && (
-        <Section title="Erledigt">
+        <Section title={t("app.common.done")}>
           <ul className={cn(cardClass, "divide-y divide-border px-5 sm:px-7")}>
             {past.map(({ gig, step }) => (
               <PastJob
@@ -332,15 +352,16 @@ export function HelpersPage({
   loading: boolean;
   go: Go;
 }) {
+  const { t, tm } = useI18n();
   return (
     <div className="space-y-8">
       <PageTitle
-        title="Deine Helfer"
-        text="Hier schreibst du Nachrichten und meldest Probleme."
+        title={t("app.pages.yourHelpers")}
+        text={t("app.pages.hereYouWriteMessagesAnd")}
       />
       {mine.length === 0 ? (
         <p className={cn(cardClass, "p-5 text-xl")}>
-          {loading ? "Wird geladen …" : "Noch niemand. Buche zuerst jemanden."}
+          {loading ? t("app.common.loading") : t("app.pages.nobodyYetBookSomeoneFirst")}
         </p>
       ) : (
         <ul className="space-y-4">
@@ -362,10 +383,10 @@ export function HelpersPage({
                   <span
                     className={cn(
                       "block text-lg",
-                      h.needsYou ? "text-amber-300" : "text-muted-foreground",
+                      h.needsYou ? "text-warning" : "text-muted-foreground",
                     )}
                   >
-                    {h.hint}
+                    {tm(h.hint)}
                   </span>
                 </span>
                 <ChevronRight aria-hidden className="size-7 shrink-0" />
@@ -376,7 +397,7 @@ export function HelpersPage({
       )}
       <BigButton look="plain" onClick={() => go({ seite: "buchen" })}>
         <UserRound aria-hidden className="size-6" />
-        Neue Helfer ansehen
+        {t("app.pages.seeNewHelpers")}
       </BigButton>
     </div>
   );

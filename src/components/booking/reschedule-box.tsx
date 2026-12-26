@@ -4,9 +4,10 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useReschedule, useRescheduleProposals } from "@/lib/use-reschedule";
+import { useI18n } from "@/lib/i18n";
 
-const when = (iso: string) =>
-  new Date(iso).toLocaleString("de-DE", {
+const formatWhen = (iso: string, intl: string) =>
+  new Date(iso).toLocaleString(intl, {
     timeZone: "Europe/Berlin",
     weekday: "short",
     day: "2-digit",
@@ -25,6 +26,8 @@ export function RescheduleBox({
   status: string;
   scheduledAt: string | null;
 }) {
+  const { t, intl } = useI18n();
+  const when = (iso: string) => formatWhen(iso, intl);
   const query = useRescheduleProposals();
   const [open, setOpen] = useState(false);
   const [date, setDate] = useState("");
@@ -47,54 +50,52 @@ export function RescheduleBox({
       onClick={(e) => e.stopPropagation()}
     >
       {proposal && !proposal.mine && (
-        <div className="space-y-2 rounded-md border border-amber-400/40 bg-amber-400/10 p-2">
-          <p className="text-amber-300">
-            Neuer Termin vorgeschlagen: <strong>{when(proposal.newScheduledAt)}</strong>
-            {scheduledAt ? ` (bisher ${when(scheduledAt)})` : ""}
+        <div className="space-y-2 rounded-md border border-warning-line bg-warning-soft p-2">
+          <p className="text-warning">
+            {t("app.rescheduleBox.newAppointmentSuggested")}{" "}<strong>{when(proposal.newScheduledAt)}</strong>
+            {scheduledAt ? ` ${t("app.rescheduleBox.before", { when: when(scheduledAt) })}` : ""}
           </p>
           <div className="flex flex-wrap gap-2">
             <Button
               size="sm"
-              className="h-7 text-xs"
               disabled={pending}
               onClick={() => respond.mutate({ proposalId: proposal.id, accept: true })}
             >
-              Annehmen
+              {t("app.common.accept")}
             </Button>
             <Button
               size="sm"
               variant="outline"
-              className="h-7 text-xs"
               disabled={pending}
               onClick={() => respond.mutate({ proposalId: proposal.id, accept: false })}
             >
-              Ablehnen
+              {t("app.common.decline")}
             </Button>
           </div>
         </div>
       )}
       {proposal?.mine && (
         <p className="flex flex-wrap items-center gap-2 text-muted-foreground">
-          Dein Vorschlag {when(proposal.newScheduledAt)} wartet auf Antwort.
+          {t("app.rescheduleBox.yourSuggestionIsWaitingFor", { newScheduledAt: when(proposal.newScheduledAt) })}
           <Button
             size="sm"
             variant="ghost"
-            className="h-7 text-xs"
             disabled={pending}
             onClick={() => withdraw.mutate(proposal.id)}
           >
-            Zurückziehen
+            {t("app.common.withdraw")}
           </Button>
         </p>
       )}
       <Button
         size="sm"
         variant="outline"
-        className="h-7 gap-1 text-xs"
+        // Auf schmalen Handys passt der Text nicht in eine Zeile: dann bricht er um.
+        className="h-auto min-h-10 max-w-full gap-1.5 whitespace-normal py-1.5 text-left"
         onClick={() => setOpen(!open)}
       >
         <CalendarClock className="size-3" />
-        {open ? "Doch nicht verschieben" : "Anderen Termin vorschlagen"}
+        {open ? t("app.rescheduleBox.dontReschedule") : t("app.rescheduleBox.suggestAnotherAppointment")}
       </Button>
       {open && (
         <form
@@ -103,7 +104,7 @@ export function RescheduleBox({
             e.preventDefault();
             const at = new Date(`${date}T${time}`);
             if (!date || Number.isNaN(at.getTime())) {
-              toast.error("Bitte wähle Tag und Uhrzeit.");
+              toast.error(t("app.rescheduleBox.pleaseChooseADayAnd"));
               return;
             }
             propose.mutate({ gigId, scheduledAt: at.toISOString() });
@@ -111,20 +112,20 @@ export function RescheduleBox({
         >
           <Input
             type="date"
-            aria-label="Neuer Tag"
+            aria-label={t("app.rescheduleBox.newDay")}
             value={date}
             onChange={(e) => setDate(e.target.value)}
-            className="h-8 w-40"
+            className="w-44"
           />
           <Input
             type="time"
-            aria-label="Neue Uhrzeit"
+            aria-label={t("app.rescheduleBox.newTime")}
             value={time}
             onChange={(e) => setTime(e.target.value)}
-            className="h-8 w-28"
+            className="w-32"
           />
-          <Button size="sm" type="submit" className="h-8 text-xs" disabled={pending}>
-            Vorschlagen
+          <Button size="sm" type="submit" disabled={pending}>
+            {t("app.rescheduleBox.suggest")}
           </Button>
         </form>
       )}

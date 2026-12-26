@@ -2,7 +2,7 @@ import { parseEuroToCents } from "@/lib/money";
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarClock, Hourglass, Inbox } from "lucide-react";
+import { CalendarClock, Hourglass } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -17,46 +17,47 @@ import {
   type RequestState,
 } from "@/lib/negotiations.functions";
 import { SERVICE_TYPES } from "@/lib/service-types";
+import { useI18n } from "@/lib/i18n";
 
 const STATE: Record<RequestState, { label: string; hint: string; className: string }> = {
   awaiting_guardian: {
-    label: "Wartet auf deine Eltern",
-    hint: "Deine Eltern müssen das Gebot im Eltern-Konto freigeben, erst dann geht es an den Kunden.",
-    className: "text-amber-400 border-amber-400/30 bg-amber-400/10",
+    label: "app.helperRequests.waitingForYourParents",
+    hint: "app.helperRequests.yourParentsHaveToApprove",
+    className: "text-warning border-warning-line bg-warning-soft",
   },
   pending: {
-    label: "Offen",
-    hint: "Der Kunde hat noch nicht geantwortet.",
-    className: "text-sky-400 border-sky-400/30 bg-sky-400/10",
+    label: "app.common.open",
+    hint: "app.helperRequests.theCustomerHasntAnsweredYet",
+    className: "text-info border-info-line bg-info-soft",
   },
   countered: {
-    label: "Gegenangebot – du bist dran",
-    hint: "Der Kunde hat einen anderen Preis vorgeschlagen.",
-    className: "text-amber-400 border-amber-400/30 bg-amber-400/10",
+    label: "app.helperRequests.counterofferItsYourTurn",
+    hint: "app.helperRequests.theCustomerSuggestedADifferent",
+    className: "text-warning border-warning-line bg-warning-soft",
   },
   accepted: {
-    label: "Angenommen",
-    hint: "Der Preis ist vereinbart. Bitte bestätige den Auftrag weiter unten.",
-    className: "text-emerald-400 border-emerald-400/30 bg-emerald-400/10",
+    label: "app.common.accepted",
+    hint: "app.helperRequests.thePriceIsAgreedPlease",
+    className: "text-success border-success-line bg-success-soft",
   },
   declined: {
-    label: "Abgelehnt",
-    hint: "Der Kunde hat das Gebot abgelehnt oder den Auftrag anderweitig vergeben.",
+    label: "app.common.declined",
+    hint: "app.helperRequests.theCustomerDeclinedTheBid",
     className: "text-destructive border-destructive/30 bg-destructive/10",
   },
   withdrawn: {
-    label: "Zurückgezogen",
-    hint: "Du hast das Gebot zurückgezogen.",
+    label: "app.common.withdrawn",
+    hint: "app.helperRequests.youWithdrewTheBid",
     className: "text-muted-foreground border-border bg-muted/30",
   },
   guardian_declined: {
-    label: "Eltern haben abgelehnt",
-    hint: "Deine Eltern haben das Gebot nicht freigegeben.",
+    label: "app.helperRequests.parentsDeclined",
+    hint: "app.helperRequests.yourParentsDidntApproveThe",
     className: "text-destructive border-destructive/30 bg-destructive/10",
   },
   expired: {
-    label: "Abgelaufen",
-    hint: "Die Eltern-Freigabe ist abgelaufen. Du kannst ein neues Gebot abgeben.",
+    label: "app.common.expired",
+    hint: "app.helperRequests.theParentalApprovalHasExpired",
     className: "text-muted-foreground border-border bg-muted/30",
   },
 };
@@ -66,6 +67,7 @@ const euro = (cents: number, locale: string) =>
 
 /** Anfragen (Gebote) des Helfers an Kundenaufträge mit Status - im Aufträge-Fenster. */
 export function HelperRequests({ intlLocale }: { intlLocale: string }) {
+  const { t, tm } = useI18n();
   const queryClient = useQueryClient();
   const getFn = useServerFn(getMyRequests);
   const acceptCounterFn = useServerFn(acceptCounter);
@@ -83,14 +85,14 @@ export function HelperRequests({ intlLocale }: { intlLocale: string }) {
     void queryClient.invalidateQueries({ queryKey: ["my-bids"] });
   };
   const onError = (err: unknown) => {
-    toast.error((err as Error).message);
+    toast.error(tm((err as Error).message));
     refresh();
   };
 
   const accept = useMutation({
     mutationFn: (negotiationId: string) => acceptCounterFn({ data: { negotiationId } }),
     onSuccess: () => {
-      toast.success("Gegenangebot angenommen! Bitte bestätige den Auftrag unten.");
+      toast.success(t("app.helperRequests.counterofferAcceptedPleaseConfirmThe"));
       refresh();
     },
     onError,
@@ -99,9 +101,9 @@ export function HelperRequests({ intlLocale }: { intlLocale: string }) {
     mutationFn: (v: { negotiationId: string; bidCents: number }) => rebidFn({ data: v }),
     onSuccess: (res) => {
       if (res.awaitingGuardian) {
-        toast.info("Deine Eltern müssen zustimmen", { description: res.awaitingGuardian, duration: 10000 });
+        toast.info(t("app.common.yourParentsHaveToAgree"), { description: tm(res.awaitingGuardian), duration: 10000 });
       } else {
-        toast.success("Neues Gebot gesendet.", res.autoApproved ? { description: res.autoApproved } : undefined);
+        toast.success(t("app.common.newBidSent"), res.autoApproved ? { description: tm(res.autoApproved) } : undefined);
       }
       setRebidId(null);
       setRebidAmount("");
@@ -112,7 +114,7 @@ export function HelperRequests({ intlLocale }: { intlLocale: string }) {
   const withdraw = useMutation({
     mutationFn: (negotiationId: string) => withdrawFn({ data: { negotiationId } }),
     onSuccess: () => {
-      toast.success("Gebot zurückgezogen.");
+      toast.success(t("app.common.bidWithdrawn"));
       refresh();
     },
     onError,
@@ -129,21 +131,21 @@ export function HelperRequests({ intlLocale }: { intlLocale: string }) {
   const renderItem = (r: HelperRequestItem) => {
     const st = STATE[r.state];
     return (
-      <Card key={`${r.source}-${r.id}`} className="border-glass-border bg-glass backdrop-blur">
+      <Card key={`${r.source}-${r.id}`} className="border-border bg-card">
         <CardContent className="space-y-3 p-4">
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
-              <p className="text-sm font-semibold leading-tight">{r.title}</p>
+              <p className="text-sm font-semibold leading-tight">{tm(r.title)}</p>
               <p className="mt-0.5 text-xs text-muted-foreground">
-                {serviceLabel(r.serviceType)} · {r.customerName}
+                {t("app.helperRequests.for", { serviceType: tm(serviceLabel(r.serviceType)), customerName: r.customerName })}
               </p>
             </div>
-            <Badge variant="outline" className={`shrink-0 text-[10px] ${st.className}`}>
-              {st.label}
+            <Badge variant="outline" className={`shrink-0 text-xs ${st.className}`}>
+              {t(st.label)}
             </Badge>
           </div>
 
-          <div className="space-y-1 text-xs text-muted-foreground">
+          <div className="space-y-1 text-sm text-muted-foreground">
             {r.scheduledAt && (
               <p className="flex items-center gap-1">
                 <CalendarClock className="size-3 shrink-0" />
@@ -157,18 +159,18 @@ export function HelperRequests({ intlLocale }: { intlLocale: string }) {
               </p>
             )}
             <p>
-              Dein Gebot: <span className="font-medium text-foreground">{euro(r.bidCents, intlLocale)}</span>
-              {r.gigBudgetCents > 0 && <> · Wunschpreis des Kunden: {euro(r.gigBudgetCents, intlLocale)}</>}
+              {t("app.helperRequests.yourBid")}{" "}<span className="font-medium text-foreground">{euro(r.bidCents, intlLocale)}</span>
+              {r.gigBudgetCents > 0 && <>{t("app.helperRequests.customersPreferredPrice", { gigBudgetCents: euro(r.gigBudgetCents, intlLocale) })}</>}
             </p>
             {r.counterBidCents != null && r.state === "countered" && (
               <p>
-                Gegenangebot:{" "}
-                <span className="font-semibold text-amber-400">{euro(r.counterBidCents, intlLocale)}</span>
+                {t("app.helperRequests.counteroffer")}{" "}
+                <span className="font-semibold text-warning">{euro(r.counterBidCents, intlLocale)}</span>
               </p>
             )}
             <p className="flex items-start gap-1">
               <Hourglass className="mt-0.5 size-3 shrink-0" />
-              {st.hint}
+              {t(st.hint)}
             </p>
           </div>
 
@@ -180,13 +182,12 @@ export function HelperRequests({ intlLocale }: { intlLocale: string }) {
                     type="number"
                     min="1"
                     step="0.5"
-                    placeholder="Neues Gebot (€)"
+                    placeholder={t("app.common.newBid")}
                     value={rebidAmount}
                     onChange={(e) => setRebidAmount(e.target.value)}
-                    className="h-8 text-sm"
                   />
                   <Button size="sm" variant="outline" onClick={() => setRebidId(null)}>
-                    Abbrechen
+                    {t("app.common.cancel")}
                   </Button>
                   <Button
                     size="sm"
@@ -195,16 +196,16 @@ export function HelperRequests({ intlLocale }: { intlLocale: string }) {
                       newBid.mutate({ negotiationId: r.id, bidCents: parseEuroToCents(rebidAmount) ?? 0 })
                     }
                   >
-                    Senden
+                    {t("app.common.send")}
                   </Button>
                 </div>
               ) : (
                 <div className="flex flex-wrap gap-2">
                   <Button size="sm" disabled={accept.isPending} onClick={() => accept.mutate(r.id)}>
-                    Annehmen ({euro(r.counterBidCents, intlLocale)})
+                    {t("app.helperRequests.accept", { counterBidCents: euro(r.counterBidCents, intlLocale) })}
                   </Button>
                   <Button size="sm" variant="outline" onClick={() => setRebidId(r.id)}>
-                    Neues Gebot
+                    {t("app.common.newBid2")}
                   </Button>
                   <Button
                     size="sm"
@@ -213,7 +214,7 @@ export function HelperRequests({ intlLocale }: { intlLocale: string }) {
                     disabled={withdraw.isPending}
                     onClick={() => withdraw.mutate(r.id)}
                   >
-                    Ablehnen
+                    {t("app.common.decline")}
                   </Button>
                 </div>
               )}
@@ -227,7 +228,7 @@ export function HelperRequests({ intlLocale }: { intlLocale: string }) {
               disabled={withdraw.isPending}
               onClick={() => withdraw.mutate(r.id)}
             >
-              Gebot zurückziehen
+              {t("app.common.withdrawBid")}
             </Button>
           )}
         </CardContent>
@@ -236,30 +237,29 @@ export function HelperRequests({ intlLocale }: { intlLocale: string }) {
   };
 
   return (
-    <Card className="mt-6 border-glass-border bg-glass backdrop-blur">
+    <Card className="mt-6 border-border bg-card">
       <CardHeader>
-        <CardTitle className="flex items-center gap-2 font-brand text-lg">
-          <Inbox className="size-5 text-primary" />
-          Meine Anfragen
+        <CardTitle className="flex items-center gap-2 font-brand text-xl">
+          {t("app.helperRequests.myRequests")}
           {open.length > 0 && (
-            <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[11px] font-bold text-primary-foreground">
+            <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-sun px-1.5 text-xs font-semibold">
               {open.length}
             </span>
           )}
         </CardTitle>
         <p className="text-xs text-muted-foreground">
-          Aufträge von Kunden, auf die du geboten hast, mit dem aktuellen Stand deiner Anfrage.
+          {t("app.helperRequests.customerJobsYouveBidOn")}
         </p>
       </CardHeader>
       <CardContent className="space-y-4">
         {q.isError && (
-          <p className="text-sm text-destructive">{(q.error as Error)?.message ?? "Anfragen konnten nicht geladen werden."}</p>
+          <p className="text-sm text-destructive">{tm((q.error as Error)?.message) ?? t("app.helperRequests.requestsCouldntBeLoaded")}</p>
         )}
-        {open.length > 0 && <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{open.map(renderItem)}</div>}
+        {open.length > 0 && <div className="grid gap-3 lg:grid-cols-2">{open.map(renderItem)}</div>}
         {done.length > 0 && (
           <div className="space-y-2">
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Bisherige Anfragen</h3>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{done.map(renderItem)}</div>
+            <h3 className="text-xs font-semibold text-muted-foreground">{t("app.helperRequests.previousRequests")}</h3>
+            <div className="grid gap-3 lg:grid-cols-2">{done.map(renderItem)}</div>
           </div>
         )}
       </CardContent>

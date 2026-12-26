@@ -10,17 +10,19 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { acceptOffer, getMyOffers, withdrawOffer, type OfferStatus } from "@/lib/service-listings.functions";
 import { formatEuros } from "@/lib/utils";
+import { useI18n } from "@/lib/i18n";
 
 const STATUS: Record<OfferStatus, string> = {
-  pending: "Wartet auf Antwort",
-  countered: "Gegenangebot für dich",
-  accepted: "Angenommen",
-  rejected: "Abgelehnt",
-  withdrawn: "Zurückgezogen",
+  pending: "app.myOffersCard.waitingForAnAnswer",
+  countered: "app.myOffersCard.counterofferForYou",
+  accepted: "app.common.accepted",
+  rejected: "app.common.declined",
+  withdrawn: "app.common.withdrawn",
 };
 
 /** Preisvorschläge, die ich Helfern gemacht habe. Ohne Vorschläge bleibt der Bereich unsichtbar. */
 export function MyOffersCard() {
+  const { t, tm, intl } = useI18n();
   const queryClient = useQueryClient();
   const listFn = useServerFn(getMyOffers);
   const acceptFn = useServerFn(acceptOffer);
@@ -33,17 +35,17 @@ export function MyOffersCard() {
   const accept = useMutation({
     mutationFn: (id: string) => acceptFn({ data: id }),
     onSuccess: (gig) => {
-      toast.success("Angenommen! Schlage jetzt unter „Meine Aufträge“ einen Termin vor.");
-      if (gig.guardian) toast.info(gig.guardian.message);
+      toast.success(t("app.myOffersCard.acceptedNowSuggestAnAppointment"));
+      if (gig.guardian) toast.info(tm(gig.guardian.message));
       queryClient.invalidateQueries({ queryKey: ["my-gigs"] });
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(tm((e as Error).message)),
     onSettled: refresh,
   });
   const withdraw = useMutation({
     mutationFn: (id: string) => withdrawFn({ data: id }),
-    onSuccess: () => toast.success("Preisvorschlag beendet."),
-    onError: (e) => toast.error((e as Error).message),
+    onSuccess: () => toast.success(t("app.myOffersCard.priceOfferEnded")),
+    onError: (e) => toast.error(tm((e as Error).message)),
     onSettled: refresh,
   });
 
@@ -56,13 +58,13 @@ export function MyOffersCard() {
   const busy = accept.isPending || withdraw.isPending;
 
   return (
-    <Card className="mb-6 border-glass-border bg-glass backdrop-blur">
-      <CardContent className="space-y-3 pt-5 pb-5">
-        <h2 className="font-semibold">Meine Preisvorschläge</h2>
-        {visible.length === 0 && <p className="text-sm text-muted-foreground">Gerade ist kein Vorschlag offen.</p>}
+    <Card className="mb-6 border-border bg-card">
+      <CardContent className="space-y-3 pt-[var(--card-pad)]">
+        <h2 className="font-semibold">{t("app.myOffersCard.myPriceOffers")}</h2>
+        {visible.length === 0 && <p className="text-sm text-muted-foreground">{t("app.myOffersCard.noOfferIsOpenRight")}</p>}
         <ul className="space-y-3">
           {visible.map((o) => (
-            <li key={o.id} className="space-y-3 rounded-xl border border-glass-border p-3">
+            <li key={o.id} className="space-y-3 rounded-xl border border-border p-3">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <Link
@@ -70,15 +72,15 @@ export function MyOffersCard() {
                     params={{ id: o.listingId }}
                     className="text-sm font-medium underline-offset-2 hover:underline"
                   >
-                    {o.listingTitle ?? "Angebot nicht mehr verfügbar"}
+                    {o.listingTitle ?? t("app.myOffersCard.listingNoLongerAvailable")}
                   </Link>
                   <p className="text-xs text-muted-foreground">
-                    Dein Vorschlag: {formatEuros(o.amountCents)}
-                    {o.counterAmountCents !== null && <> · Gegenangebot: {formatEuros(o.counterAmountCents)}</>}
+                    {t("app.myOffersCard.yourOffer", { amountCents: formatEuros(o.amountCents, intl) })}
+                    {o.counterAmountCents !== null && <>{t("app.myOffersCard.counteroffer", { counterAmountCents: formatEuros(o.counterAmountCents, intl) })}</>}
                   </p>
                 </div>
-                <Badge variant="outline" className={o.status === "countered" ? "border-amber-400/40 text-amber-400" : undefined}>
-                  {STATUS[o.status]}
+                <Badge variant="outline" className={o.status === "countered" ? "border-warning-line text-warning" : undefined}>
+                  {t(STATUS[o.status])}
                 </Badge>
               </div>
               {o.status === "countered" && <ContractNotice partner="helper" />}
@@ -86,11 +88,11 @@ export function MyOffersCard() {
                 <div className="flex flex-wrap gap-2">
                   {o.status === "countered" && (
                     <Button size="sm" disabled={busy} onClick={() => accept.mutate(o.id)}>
-                      Für {formatEuros(o.counterAmountCents ?? o.amountCents)} annehmen
+                      {t("app.myOffersCard.acceptFor", { formatEuros: formatEuros(o.counterAmountCents ?? o.amountCents, intl) })}
                     </Button>
                   )}
                   <Button size="sm" variant="outline" disabled={busy} onClick={() => withdraw.mutate(o.id)}>
-                    {o.status === "countered" ? "Absagen" : "Zurückziehen"}
+                    {o.status === "countered" ? t("app.myOffersCard.decline") : t("app.common.withdraw")}
                   </Button>
                 </div>
               )}
@@ -99,7 +101,7 @@ export function MyOffersCard() {
         </ul>
         {offers.length > open.length && (
           <Button size="sm" variant="ghost" onClick={() => setShowAll((v) => !v)}>
-            {showAll ? "Nur offene zeigen" : "Auch erledigte zeigen"}
+            {showAll ? t("app.myOffersCard.showOpenOnesOnly") : t("app.myOffersCard.showFinishedOnesToo")}
           </Button>
         )}
       </CardContent>
