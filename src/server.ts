@@ -64,16 +64,17 @@ function supabaseOrigins(): string[] {
   }
 }
 
-function buildCsp(): string {
+function buildCsp(nonce: string): string {
   const connect = ["'self'", ...supabaseOrigins()].join(" ");
   return [
     "default-src 'self'",
-    // TanStack Start (SSR) setzt Inline-Skripte für die Hydration ein -> 'unsafe-inline' nötig.
-    "script-src 'self' 'unsafe-inline'",
+    // Inline-Skripte nur mit der Einmal-Kennung dieser Antwort (TanStack Start und das Theme-Skript in __root.tsx).
+    // Die Entwicklungsumgebung setzt eigene Inline-Skripte ohne Kennung ein.
+    import.meta.env.PROD ? `script-src 'self' 'nonce-${nonce}'` : "script-src 'self' 'unsafe-inline'",
     "style-src 'self' 'unsafe-inline'",
     "font-src 'self' data:",
-    // Bilder: eigene, Datenschutz-Uploads (Supabase Storage) und https-Quellen für Inserate-Fotos.
-    "img-src 'self' data: blob: https:",
+    // Bilder: nur eigene und Uploads aus dem Supabase-Speicher. Fremde Adressen könnten mitlesen, wer ein Angebot ansieht.
+    `img-src 'self' data: blob: ${supabaseOrigins()[0]}`,
     `connect-src ${connect}`,
     "object-src 'none'",
     "base-uri 'self'",
@@ -88,16 +89,18 @@ function buildCsp(): string {
  * Setzt die Standard-Sicherheitsheader. Setzt CSP_MODE=report-only in der Umgebung, wird die CSP
  * nur gemeldet statt erzwungen (zum vorsichtigen Einführen, falls etwas blockiert wird).
  */
-function withSecurityHeaders(response: Response): Response {
+function withSecurityHeaders(response: Response, nonce: string): Response {
   if (response.status === 101) return response; // WebSocket-Upgrade nicht anfassen
   const headers = new Headers(response.headers);
   const reportOnly = typeof process !== "undefined" && process.env.CSP_MODE === "report-only";
-  headers.set(reportOnly ? "Content-Security-Policy-Report-Only" : "Content-Security-Policy", buildCsp());
+  headers.set(reportOnly ? "Content-Security-Policy-Report-Only" : "Content-Security-Policy", buildCsp(nonce));
   headers.set("Strict-Transport-Security", "max-age=31536000");
   headers.set("X-Content-Type-Options", "nosniff");
   headers.set("X-Frame-Options", "DENY");
   if (!headers.has("Referrer-Policy")) headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
   headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=()");
+  // Seiten und Antworten enthalten persönliche Daten: nirgends zwischenspeichern.
+  if (!headers.has("Cache-Control")) headers.set("Cache-Control", "private, no-store");
   return new Response(response.body, {
     status: response.status,
     statusText: response.statusText,
@@ -123,13 +126,31 @@ function scheduleRetention(ctx: unknown): void {
   );
 }
 
+/**
+ * Reicht die Einmal-Kennung an die Seite weiter und überschreibt dabei einen vom Browser mitgeschickten Wert. Nur Seitenaufrufe
+ * brauchen sie. Bewusst aus Adresse und Kopfzeilen neu gebaut: Ein Node-Server lässt sich nicht mit new Request(request) kopieren.
+ */
+function withNonce(request: Request, nonce: string): Request {
+  if (request.method !== "GET" && request.method !== "HEAD") return request;
+  const headers = new Headers(request.headers);
+  headers.set("x-csp-nonce", nonce);
+  return new Request(request.url, { method: request.method, headers, signal: request.signal });
+}
+
+/** Bilder gehen direkt in den Speicher, Server-Aufrufe enthalten nur Text. */
+const MAX_BODY_BYTES = 1_000_000;
+
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
+    const nonce = crypto.randomUUID().replace(/-/g, "");
     try {
+      if (Number(request.headers.get("content-length") ?? 0) > MAX_BODY_BYTES) {
+        return withSecurityHeaders(new Response("Anfrage zu groß.", { status: 413 }), nonce);
+      }
       const handler = await getServerEntry();
       scheduleRetention(ctx);
-      const response = await handler.fetch(request, env, ctx);
-      return withSecurityHeaders(await normalizeCatastrophicSsrResponse(response));
+      const response = await handler.fetch(withNonce(request, nonce), env, ctx);
+      return withSecurityHeaders(await normalizeCatastrophicSsrResponse(response), nonce);
     } catch (error) {
       // Nur serverseitig loggen: Details (Pfade, Stacktrace) gehören nicht zum Client.
       console.error(error);
@@ -138,6 +159,7 @@ export default {
           status: 500,
           headers: { "content-type": "text/html; charset=utf-8" },
         }),
+        nonce,
       );
     }
   },

@@ -21,7 +21,7 @@ export function renderErrorPage(): string {
       <h1>Das hat leider nicht geklappt</h1>
       <p>Die Seite konnte nicht geladen werden. Bitte versuche es noch einmal.</p>
       <div class="actions">
-        <button class="primary" onclick="location.reload()">Noch einmal versuchen</button>
+        <a class="primary" href="">Noch einmal versuchen</a>
         <a class="secondary" href="/">Zur Startseite</a>
       </div>
     </div>

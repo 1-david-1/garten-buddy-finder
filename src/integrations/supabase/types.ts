@@ -1197,16 +1197,19 @@ export type Database = {
           blocker_id: string;
           blocked_id: string;
           created_at: string;
+          locked: boolean;
         };
         Insert: {
           blocker_id: string;
           blocked_id: string;
           created_at?: string;
+          locked?: boolean;
         };
         Update: {
           blocker_id?: string;
           blocked_id?: string;
           created_at?: string;
+          locked?: boolean;
         };
         Relationships: [
         ];
@@ -1531,7 +1534,7 @@ export type Database = {
       purge_expired_legal_data: { Args: Record<PropertyKey, never>; Returns: Json };
       release_source_listing: { Args: { p_gig: Database["public"]["Tables"]["gigs"]["Row"] | null }; Returns: undefined };
       respond_reschedule: { Args: { p_proposal_id: string | null; p_accept: boolean | null }; Returns: Database["public"]["Tables"]["gig_reschedule_proposals"]["Row"] };
-      respond_to_booking: { Args: { p_gig_id: string | null; p_accept: boolean | null }; Returns: Database["public"]["Tables"]["gigs"]["Row"] };
+      respond_to_booking: { Args: { p_gig_id: string | null; p_accept: boolean | null; p_expected_scheduled_at?: string | null }; Returns: Database["public"]["Tables"]["gigs"]["Row"] };
       save_booking_address: { Args: { p_listing_id: string | null; p_address: string | null; p_postal_code: string | null; p_district: string | null }; Returns: undefined };
       setting_is_true: { Args: { p_key: string | null; p_default: boolean | null }; Returns: boolean };
       strip_unsafe_chars: { Args: { v: string | null; max_len: number | null }; Returns: string };

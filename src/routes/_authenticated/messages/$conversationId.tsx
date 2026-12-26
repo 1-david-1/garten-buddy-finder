@@ -86,8 +86,10 @@ function ConversationDetail() {
   });
 
   const respondMutation = useMutation({
-    mutationFn: async (input: { gigId: string; accept: boolean; customerId: string }) => {
-      await respondFn({ data: { gigId: input.gigId, accept: input.accept } });
+    mutationFn: async (input: { gigId: string; accept: boolean; customerId: string; expectedScheduledAt?: string | null }) => {
+      await respondFn({
+        data: { gigId: input.gigId, accept: input.accept, expectedScheduledAt: input.expectedScheduledAt },
+      });
       return input;
     },
     onSuccess: (input) => {
@@ -264,6 +266,7 @@ function ConversationDetail() {
                         respondMutation.mutate({
                           gigId: conversation.gigId!,
                           accept: true,
+                          expectedScheduledAt: gigQuery.data?.gig?.scheduled_at,
                           customerId: gigQuery.data?.gig?.customer_id ?? "",
                         })
                       }

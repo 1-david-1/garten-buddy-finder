@@ -297,7 +297,7 @@ export function VerificationCard() {
                       </Button>
                     </div>
                   </div>
-                ) : (
+                ) : data.guardianAccount?.state === "active" ? null : (
                   <button
                     type="button"
                     onClick={() => setEditingEmail(true)}

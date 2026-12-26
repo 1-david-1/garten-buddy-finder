@@ -51,8 +51,8 @@ export async function createGuardianInvite(
   childId: string,
   email: string | null,
 ): Promise<{
-  /** Link zum Weitergeben (ohne Anmeldung; legt kein Konto an) */
-  link: string;
+  /** Link zum Weitergeben. null, wenn die Eltern ihn per E-Mail bekommen haben: Dann braucht das Kind ihn nicht. */
+  link: string | null;
   emailMasked: string | null;
   /** false, wenn der E-Mail-Versand nicht eingerichtet ist oder fehlgeschlagen ist */
   emailSent: boolean;
@@ -159,7 +159,7 @@ export async function createGuardianInvite(
   }
 
   return {
-    link,
+    link: emailSent ? null : link,
     emailMasked: email ? maskEmail(email) : null,
     emailSent,
     emailError,
@@ -579,6 +579,16 @@ export async function setChildPaused(guardianUserId: string, childId: string, pa
 export async function changeGuardianEmail(childId: string, email: string): Promise<void> {
   await assertServiceRole();
   await assertYouth(childId);
+  // Mit verknüpftem Eltern-Konto gehen Mails an dessen Login-Adresse. Das Kind darf keine weitere Adresse dazusetzen:
+  // In den Freigabe-Mails steht die genaue Adresse des Auftraggebers.
+  const { data: active } = await supabaseAdmin
+    .from("guardian_links")
+    .select("id")
+    .eq("child_id", childId)
+    .eq("status", "active")
+    .limit(1)
+    .maybeSingle();
+  if (active) throw new VerificationError("already_linked");
   const { error } = await supabaseAdmin
     .from("profile_private")
     .upsert({ id: childId, guardian_email: email }, { onConflict: "id" });
@@ -692,6 +702,14 @@ export async function endGuardianLink(guardianUserId: string, childId: string) {
     .eq("status", "active");
   if (error) throw error;
 
+  // Ein neues Eltern-Konto muss das Team wieder prüfen. Sonst könnte das Kind nach dem Rückzug der Eltern
+  // irgendeine andere erwachsene Person als "Eltern" eintragen und sofort weitermachen.
+  const { error: recheckError } = await supabaseAdmin
+    .from("profiles")
+    .update({ reverification_required_at: nowIso })
+    .eq("id", childId);
+  if (recheckError) throw recheckError;
+
   await cancelOpenApprovals(childId);
 
   await notifyUserByEmail({
@@ -701,7 +719,7 @@ export async function endGuardianLink(guardianUserId: string, childId: string) {
     html: emailTemplate({
       heading: "Eltern-Konto getrennt",
       bodyLines: [
-        "Deine Eltern haben die Verknüpfung beendet. Du kannst keine neuen Aufträge annehmen, bis ein Eltern-Konto wieder verknüpft ist und zugestimmt hat. Offene Freigaben sind erloschen.",
+        "Deine Eltern haben die Verknüpfung beendet. Du kannst keine neuen Aufträge annehmen, bis ein Eltern-Konto wieder verknüpft ist, das GreenMatch-Team es geprüft hat und deine Eltern zugestimmt haben. Offene Freigaben sind erloschen.",
       ],
       ctaLabel: "Zur Verifizierung",
       ctaPath: "/profile",

@@ -27,6 +27,36 @@ export function fillText(text: string, vars?: TextVars): string {
 }
 
 export const MESSAGES_EN: Record<string, string> = {
+  // Sicherheits-Durchgang 26.12.2026
+  "Der Betrag darf höchstens {betrag} sein.": "The amount may be at most {betrag}.",
+  "Bitte keine Kontaktdaten und keine Adresse in den Grund schreiben.":
+    "Please don't include contact details or an address in the reason.",
+  "Diese Verhandlung ist zurzeit nicht möglich. Bei Fragen hilft dir das GreenMatch-Team.":
+    "This negotiation isn't possible at the moment. If you have questions, the GreenMatch team will help you.",
+  "Diese Blockierung dient deinem Schutz. Nur deine Eltern oder das GreenMatch-Team können sie aufheben.":
+    "This block is there to protect you. Only your parents or the GreenMatch team can remove it.",
+  "Bitte lade Fotos direkt bei GreenMatch hoch. Bilder von anderen Seiten sind nicht möglich.":
+    "Please upload photos directly to GreenMatch. Images from other sites aren't possible.",
+  "Mit einem Jugend-Konto kannst du keine Aufträge vergeben.":
+    "You can't post jobs with a youth account.",
+  "Der Titel darf keine spitzen Klammern enthalten.":
+    "The title can't contain angle brackets.",
+  "Eltern können ihr eigenes Kind nicht über GreenMatch beauftragen.":
+    "Parents can't hire their own child through GreenMatch.",
+  "Bitte keine genaue Adresse in Titel oder Beschreibung. Sie wird nach der Annahme automatisch angezeigt.":
+    "Please don't put an exact address in the title or description. It is shown automatically once the job is accepted.",
+  "Der Termin hat noch nicht begonnen. Du kannst den Auftrag danach abschließen.":
+    "The appointment hasn't started yet. You can complete the job afterwards.",
+  "Bitte keine Telefonnummern, E-Mail-Adressen, Links oder Adressen ins Profil schreiben. Kontakt läuft über den Chat in GreenMatch.":
+    "Please don't put phone numbers, email addresses, links or addresses in your profile. Contact takes place in the GreenMatch chat.",
+  "Bitte keine Kontaktdaten und keine Adresse in die Nachricht zum Gebot schreiben.":
+    "Please don't include contact details or an address in your bid message.",
+  "Der Termin darf höchstens ein Jahr in der Zukunft liegen.":
+    "The appointment can be at most one year in the future.",
+  "Der Termin wurde inzwischen geändert. Bitte lade die Seite neu und prüfe ihn noch einmal.":
+    "The appointment has been changed in the meantime. Please reload the page and check it again.",
+  "Das waren sehr viele Anfragen in kurzer Zeit. Bitte warte eine Stunde und versuche es dann noch einmal.":
+    "That was a lot of requests in a short time. Please wait an hour and then try again.",
   // Leistungen, Rollen, Status
   Rasenmähen: "Lawn mowing",
   Heckenschnitt: "Hedge trimming",
@@ -418,8 +448,8 @@ export const MESSAGES_EN: Record<string, string> = {
   "Dieser Helfer macht gerade Urlaub.": "This helper is on vacation right now.",
   "Der Helfer ist zu diesem Zeitpunkt im Urlaub.":
     "The helper is on vacation at that time.",
-  "Zu diesem Zeitpunkt hat der Helfer schon einen anderen Termin. Bitte wähle eine andere Zeit.":
-    "The helper already has another appointment at that time. Please choose a different time.",
+  "Zu diesem Zeitpunkt gibt es schon einen anderen Termin. Bitte wähle eine andere Zeit.":
+    "There is already another appointment at that time. Please choose a different time.",
   "Diese Person unter 18 kannst du derzeit nicht buchen.":
     "You can't book this person under 18 at the moment.",
   "Bevor du Jugendliche buchen kannst, brauchst du den persönlichen Abgleich deiner Identität (Profil → Verifizierung).":

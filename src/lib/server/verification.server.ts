@@ -361,7 +361,7 @@ export async function loadJobDetails(gigId: string): Promise<(JobDetails & { cus
   };
 }
 
-/** E-Mail-Empfänger für Eltern-Mails: Eltern-Konto (Login-Adresse) und die vom Kind angegebene Adresse. */
+/** E-Mail-Empfänger für Eltern-Mails: Eltern-Konto (Login-Adresse), ersatzweise die vom Kind angegebene Adresse. */
 export async function guardianRecipients(
   guardianUserId: string | null,
   statedEmail: string | null | undefined,
@@ -371,7 +371,8 @@ export async function guardianRecipients(
     const { data } = await supabaseAdmin.auth.admin.getUserById(guardianUserId);
     if (data?.user?.email) list.push(data.user.email.trim());
   }
-  if (statedEmail?.trim()) list.push(statedEmail.trim());
+  // Die vom Kind angegebene Adresse zählt nur, solange es noch kein Eltern-Konto gibt.
+  if (list.length === 0 && statedEmail?.trim()) list.push(statedEmail.trim());
   const seen = new Set<string>();
   return list.filter((e) => {
     const key = e.toLowerCase();
@@ -639,6 +640,8 @@ export async function decideJobApprovalAsGuardian(
     .select("id, title, status, customer_id")
     .eq("id", request.gig_id)
     .maybeSingle();
+  // Wer den Auftrag selbst vergibt, kann ihn nicht als Elternteil freigeben.
+  if (decision === "approve" && gig?.customer_id === guardianUserId) throw new VerificationError("forbidden");
 
   if (decision === "revoke") {
     if (request.status !== "approved") throw new VerificationError("not_approved");
@@ -697,10 +700,15 @@ export async function decideJobApprovalAsGuardian(
     }
   }
 
-  await supabaseAdmin
+  // Nur wenn die Anfrage noch offen ist: In der Zwischenzeit kann sie ein geänderter Termin ungültig gemacht haben.
+  const { data: decided, error: decideError } = await supabaseAdmin
     .from("verification_requests")
     .update({ status: approved ? "approved" : "declined", decided_at: nowIso })
-    .eq("id", request.id);
+    .eq("id", request.id)
+    .eq("status", "pending")
+    .select("id");
+  if (decideError) throw decideError;
+  if (!decided?.length) throw new VerificationError("already_decided");
   await recordJobConsent(guardianUserId, request, approved ? "approved" : "declined", {
     // Die ausdrückliche Bestätigung ("Trotzdem erlauben") wird im Protokoll festgehalten.
     hedgeConditionsConfirmed: approved && activityChecked,
@@ -778,9 +786,23 @@ async function coverJobApprovalIfPossible(input: {
     findStandingApproval(userId, details.customerId, gigId),
     loadFirstApprovedBid(userId, gigId),
   ]);
+  // Gab es für diesen Auftrag schon einmal eine Freigabe-Anfrage mit anderen Daten (z. B. anderer Termin), deckt die
+  // allererste Freigabe den neuen Stand nicht mehr: Die Eltern haben ihn nie gesehen.
+  const { data: earlier, error: earlierError } = await supabaseAdmin
+    .from("verification_requests")
+    .select("documents")
+    .eq("kind", "job_approval")
+    .eq("user_id", userId)
+    .eq("gig_id", gigId);
+  if (earlierError) throw earlierError;
+  const now = toSnapshot(details);
+  const changedSince = (earlier ?? []).some((r) => {
+    const before = (r.documents as { snapshot?: JobSnapshot } | null)?.snapshot;
+    return !!before && requiresNewApproval(before, now);
+  });
   const reason = coverageReason({
     standing,
-    first,
+    first: changedSince ? null : first,
     final: {
       gigId,
       customerId: details.customerId,

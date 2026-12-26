@@ -148,6 +148,37 @@ function mapListing(row: ListingRow): ServiceListing {
   };
 }
 
+/** Für fremde Augen: ohne geheimen Mindestpreis, bei Jugendlichen auch ohne PLZ. */
+function publicListing(listing: ServiceListing, viewerId: string, youthIds: Set<string>): ServiceListing {
+  if (listing.helperId === viewerId) return listing;
+  return {
+    ...listing,
+    reservePriceCents: null,
+    postalCode: youthIds.has(listing.helperId) ? null : listing.postalCode,
+  };
+}
+
+async function youthAmong(userIds: string[]): Promise<Set<string>> {
+  if (userIds.length === 0) return new Set();
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data, error } = await supabaseAdmin
+    .from("user_roles")
+    .select("user_id")
+    .eq("role", "helper_youth")
+    .in("user_id", [...new Set(userIds)]);
+  if (error) throw error;
+  return new Set((data ?? []).map((r) => r.user_id));
+}
+
+/** Fotos nur aus dem eigenen Ordner im GreenMatch-Speicher, keine fremden Bildadressen. */
+function assertOwnPhotos(photos: string[], userId: string) {
+  const base = (process.env.SUPABASE_URL ?? "").replace(/\/+$/, "");
+  const prefix = `${base}/storage/v1/object/public/listing-photos/${userId}/`;
+  if (photos.some((p) => !p.startsWith(prefix) || /\.\.|[?#\\]/.test(p))) {
+    throw new Error("Bitte lade Fotos direkt bei GreenMatch hoch. Bilder von anderen Seiten sind nicht möglich.");
+  }
+}
+
 type BidRow = {
   id: string;
   listing_id: string;
@@ -355,6 +386,7 @@ export const createServiceListing = createServerFn({ method: "POST" })
       throw new Error(validationError);
     }
     if (data.publish !== false) await assertCanPublish(userId);
+    assertOwnPhotos(data.photos ?? [], userId);
 
     // Jugendschutz: Jugendliche veröffentlichen nicht selbst. Das Angebot wird als Entwurf gespeichert
     // und den Eltern zur Freigabe vorgelegt (siehe youth-offers.server.ts).
@@ -441,7 +473,7 @@ export const getServiceListings = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .validator((filters: unknown) => parseInput(serviceListingFiltersSchema, filters))
   .handler(async ({ context, data: filters }) => {
-    const { supabase } = context;
+    const { supabase, userId } = context;
 
     let query = supabase
       .from("service_listings")
@@ -467,9 +499,10 @@ export const getServiceListings = createServerFn({ method: "GET" })
       (data ?? []).map((listing) => listing.helper_id),
     );
     const business = await fetchBusinessIds(supabase, (data ?? []).map((listing) => (listing as unknown as ListingRow).helper_id));
+    const youthIds = await youthAmong((data as ListingRow[]).map((row) => row.helper_id));
     const listings = (data as ListingRow[]).map((row) => {
       const profile = profiles.get(row.helper_id);
-      return mapListing({
+      return publicListing(mapListing({
         ...row,
         profiles: profile
           ? {
@@ -478,7 +511,7 @@ export const getServiceListings = createServerFn({ method: "GET" })
               is_business: business.has(row.helper_id),
             }
           : null,
-      });
+      }), userId, youthIds);
     });
 
     if (filters.nearPostalCode) {
@@ -536,7 +569,7 @@ export const getServiceListingById = createServerFn({ method: "GET" })
     const profile = profiles.get(data.helper_id);
     const { canChat } = await import("@/lib/server/chat-access.server");
     const canMessage = await canChat(userId, data.helper_id);
-    const listing = mapListing({
+    const listing = publicListing(mapListing({
       ...(data as ListingRow),
       profiles: profile
         ? {
@@ -545,7 +578,7 @@ export const getServiceListingById = createServerFn({ method: "GET" })
             is_business: business.has((data as unknown as ListingRow).helper_id),
           }
         : null,
-    });
+    }), userId, await youthAmong([data.helper_id]));
     return { ...listing, canMessage };
   });
 
@@ -555,6 +588,7 @@ export const updateServiceListing = createServerFn({ method: "POST" })
   .handler(async ({ context, data: input }) => {
     const { supabase } = context;
     const d = input.data;
+    if (d.photos) assertOwnPhotos(d.photos, context.userId);
 
     const patch: {
       title?: string;
@@ -1218,13 +1252,18 @@ export const respondToBooking = createServerFn({ method: "POST" })
 
     const { data: gigBefore } = await supabase
       .from("gigs")
-      .select("customer_id, title, service_type")
+      .select("customer_id, title, service_type, status, scheduled_at")
       .eq("id", input.gigId)
       .maybeSingle();
+
+    if (input.accept && input.expectedScheduledAt === null && gigBefore?.scheduled_at) {
+      throw rpcError({ message: "date_changed" });
+    }
 
     const { data, error } = await supabase.rpc("respond_to_booking", {
       p_gig_id: input.gigId,
       p_accept: input.accept,
+      ...(input.accept && input.expectedScheduledAt ? { p_expected_scheduled_at: input.expectedScheduledAt } : {}),
     });
 
     if (error) throw rpcError(error);
@@ -1235,7 +1274,8 @@ export const respondToBooking = createServerFn({ method: "POST" })
     }
 
     // Bei einer Zusage bekommt der Auftraggeber schon die Auftragsbestätigung, hier nur noch der Eintrag in der Glocke.
-    if (gigBefore) {
+    // War er schon zugesagt, gab es die Nachricht bereits (wiederholtes Tippen erzeugt keine weiteren).
+    if (gigBefore && !(input.accept && gigBefore.status !== "pending_helper")) {
       const { notifyUserByEmail } = await import("@/lib/server/notifications.server");
       const { emailTemplate, escapeHtml } = await import("@/lib/server/email.server");
       await notifyUserByEmail({

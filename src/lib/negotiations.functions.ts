@@ -246,14 +246,39 @@ async function notify(
   ctaLabel: string,
 ) {
   const { notifyUserByEmail } = await import("@/lib/server/notifications.server");
-  const { emailTemplate } = await import("@/lib/server/email.server");
+  const { emailTemplate, escapeHtml } = await import("@/lib/server/email.server");
   await notifyUserByEmail({
     userId,
     category: "bid_updates",
     subject,
-    html: emailTemplate({ heading: subject, bodyLines: [body], ctaLabel, ctaPath }),
+    // body enthält den frei gewählten Auftragstitel und wird im Template als HTML eingefügt
+    html: emailTemplate({ heading: subject, bodyLines: [escapeHtml(body)], ctaLabel, ctaPath }),
     inApp: { title: subject, body, link: ctaPath },
   });
+}
+
+/**
+ * Die Schreibzugriffe hier laufen mit Server-Rechten, die Sperren der Datenbank greifen dabei nicht von selbst.
+ * Deshalb vor jedem Schritt prüfen: Konto gesperrt, Person blockiert, nicht verifiziert, Eltern-Zustimmung fehlt, Betrag zu hoch.
+ */
+async function assertMayNegotiate(
+  ctx: Awaited<ReturnType<typeof loadNegotiation>>,
+  amountCents: number,
+  callerId: string,
+) {
+  const { data: code, error } = await ctx.supabaseAdmin.rpc("booking_block_reason", {
+    p_buyer: ctx.gig.customer_id,
+    p_helper: ctx.n.helper_id,
+  });
+  if (error) throw error;
+  // Die Texte zu den Codes richten sich an die Kundenseite; der Helfer bekommt einen neutralen Hinweis.
+  if (code && callerId === ctx.gig.customer_id) throw rpcError({ message: code });
+  if (code) throw new Error("Diese Verhandlung ist zurzeit nicht möglich. Bei Fragen hilft dir das GreenMatch-Team.");
+  const { data: max, error: maxError } = await ctx.supabaseAdmin.rpc("max_gig_budget");
+  if (maxError) throw maxError;
+  if (typeof max === "number" && amountCents > max) {
+    throw new Error(`Der Betrag darf höchstens ${eur(max)} sein.`);
+  }
 }
 
 /**
@@ -345,8 +370,10 @@ export const counterBid = createServerFn({ method: "POST" })
     await enforceUserRateLimit(context.userId, "counter_bid", 30, 3600);
     const { userId } = context;
 
-    const { supabaseAdmin, n, gig } = await loadNegotiation(data.negotiationId);
+    const ctx = await loadNegotiation(data.negotiationId);
+    const { supabaseAdmin, n, gig } = ctx;
     if (gig.customer_id !== userId) throw new Error("Nicht autorisiert");
+    await assertMayNegotiate(ctx, data.counterBidCents, userId);
     if (!["open", "negotiating"].includes(gig.status)) throw new Error("Dieser Auftrag ist nicht mehr offen.");
     if (n.status === "countered") {
       throw new Error("Du hast bereits ein Gegenangebot gemacht. Jetzt ist der Helfer dran.");
@@ -394,6 +421,7 @@ export const acceptBid = createServerFn({ method: "POST" })
     }
     if (n.status !== "pending") throw new Error(CHANGED_MSG);
 
+    await assertMayNegotiate(ctx, n.bid_cents, context.userId);
     await finalizeAgreement(ctx, n.bid_cents);
 
     await notify(
@@ -423,6 +451,7 @@ export const acceptCounter = createServerFn({ method: "POST" })
     if (n.helper_id !== context.userId) throw new Error("Nicht autorisiert");
     if (n.status !== "countered" || n.counter_bid_cents == null) throw new Error(CHANGED_MSG);
 
+    await assertMayNegotiate(ctx, n.counter_bid_cents, context.userId);
     await finalizeAgreement(ctx, n.counter_bid_cents);
 
     await notify(
@@ -450,9 +479,11 @@ export const rebid = createServerFn({ method: "POST" })
   .handler(async ({ context, data }) => {
     const { enforceUserRateLimit } = await import("@/lib/server/rate-limit.server");
     await enforceUserRateLimit(context.userId, "rebid", 30, 3600);
-    const { n, gig, supabaseAdmin } = await loadNegotiation(data.negotiationId);
+    const ctx = await loadNegotiation(data.negotiationId);
+    const { n, gig, supabaseAdmin } = ctx;
 
     if (n.helper_id !== context.userId) throw new Error("Nicht autorisiert");
+    await assertMayNegotiate(ctx, data.bidCents, context.userId);
     if (n.status !== "countered") throw new Error(CHANGED_MSG);
     if (!["open", "negotiating"].includes(gig.status)) throw new Error("Dieser Auftrag ist nicht mehr offen.");
 

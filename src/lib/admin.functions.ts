@@ -512,6 +512,8 @@ export const deleteAdminUser = createServerFn({ method: "POST" })
 
     const { error: delErr } = await supabaseAdmin.auth.admin.deleteUser(data.userId);
     if (delErr) throw delErr;
+    const { removeUserFiles } = await import("@/lib/server/user-files.server");
+    await removeUserFiles(data.userId);
 
     return { ok: true };
   });

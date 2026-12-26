@@ -3,7 +3,8 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { rpcError } from "@/lib/rpc-errors";
 import { fetchProfilesByIds } from "@/lib/profile-lookup";
-import { attachGigLocations, fetchGigLocations, GIG_PUBLIC_COLUMNS } from "@/lib/gig-location";
+import { containsPrivateContact } from "@/lib/contact-detection";
+import { attachGigLocations, containsStreetAddress, fetchGigLocations, GIG_PUBLIC_COLUMNS } from "@/lib/gig-location";
 import {
   cancelGigSchema,
   directBookingSchema,
@@ -422,6 +423,9 @@ export const proposeGigDate = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((data: unknown) => parseInput(proposeDateSchema, data))
   .handler(async ({ context, data }) => {
+    // Jeder Vorschlag löst Mails an Helfer und ggf. Eltern aus
+    const { enforceUserRateLimit } = await import("@/lib/server/rate-limit.server");
+    await enforceUserRateLimit(context.userId, "propose_date", 10, 3600);
     // Prüft Besitz, Zukunft und Status: Nach der Zusage lässt sich ein Termin nicht mehr einseitig verschieben.
     const { data: gig, error } = await context.supabase.rpc("propose_gig_date", {
       p_gig_id: data.gigId,
@@ -541,6 +545,9 @@ export const cancelGig = createServerFn({ method: "POST" })
 
     if (!data.reason?.trim()) {
       throw new Error("Bitte gib einen Grund für die Stornierung an.");
+    }
+    if (containsPrivateContact(data.reason) || containsStreetAddress(data.reason)) {
+      throw new Error("Bitte keine Kontaktdaten und keine Adresse in den Grund schreiben.");
     }
 
     const { data: gig, error: gigError } = await supabase

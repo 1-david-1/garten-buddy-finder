@@ -19,6 +19,9 @@ const OnboardingSchema = z.object({
   language: z.enum(["de", "en"]).default("de"),
 });
 
+const ALREADY_SET_UP =
+  "Dein Konto ist schon eingerichtet. Wenn du auf der anderen Seite mitmachen möchtest, lege bitte ein zweites Konto mit einer anderen E-Mail-Adresse an.";
+
 export const completeOnboarding = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((input: unknown) => parseInput(OnboardingSchema, input))
@@ -35,9 +38,7 @@ export const completeOnboarding = createServerFn({ method: "POST" })
       .eq("user_id", userId);
     if (existingError) throw existingError;
     if ((existingRoles ?? []).some((r) => r.role !== "admin")) {
-      throw new Error(
-        "Dein Konto ist schon eingerichtet. Wenn du auf der anderen Seite mitmachen möchtest, lege bitte ein zweites Konto mit einer anderen E-Mail-Adresse an.",
-      );
+      throw new Error(ALREADY_SET_UP);
     }
 
     // Altersprüfung für alle Helfer-Rollen. Das Geburtsdatum ist serverseitig Pflicht
@@ -111,7 +112,17 @@ export const completeOnboarding = createServerFn({ method: "POST" })
     const { error: rErr } = await supabaseAdmin
       .from("user_roles")
       .insert({ user_id: userId, role: data.role });
-    if (rErr && !String(rErr.message).includes("duplicate")) throw rErr;
+    if (rErr) {
+      if (!String(rErr.message).includes("duplicate")) throw rErr;
+      // Zwei Anfragen gleichzeitig: in Ordnung, wenn dieselbe Rolle schon da ist. Eine zweite Rolle lehnt die Datenbank ab.
+      const { data: same } = await supabaseAdmin
+        .from("user_roles")
+        .select("role")
+        .eq("user_id", userId)
+        .eq("role", data.role)
+        .maybeSingle();
+      if (!same) throw new Error(ALREADY_SET_UP);
+    }
 
     // Jugendliche werden über Unterlagen verifiziert (Profil → Verifizierung).
     return { ok: true, role: data.role };

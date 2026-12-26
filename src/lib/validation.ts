@@ -10,6 +10,7 @@
  */
 import { z } from "zod";
 import { SERVICE_TYPES } from "@/lib/service-types";
+import { containsPrivateContact } from "@/lib/contact-detection";
 import { ADDRESS_IN_TEXT_MESSAGE, GIG_DISTRICTS, containsStreetAddress } from "@/lib/gig-location";
 
 export const uuidSchema = z.string().uuid();
@@ -48,8 +49,12 @@ export const isoDateTimeSchema = z.string().datetime();
 // Aufträge
 // ---------------------------------------------------------------------------
 
+/** Titel landen in Mails und Benachrichtigungen: keine spitzen Klammern (HTML). */
+const NO_MARKUP = /^[^<>]*$/;
+const NO_MARKUP_MESSAGE = "Der Titel darf keine spitzen Klammern enthalten.";
+
 export const gigInputSchema = z.object({
-  title: z.string().trim().min(1, "Bitte gib einen Titel an.").max(150),
+  title: z.string().trim().min(1, "Bitte gib einen Titel an.").max(150).regex(NO_MARKUP, NO_MARKUP_MESSAGE),
   description: z.string().trim().max(5000),
   serviceType: serviceTypeSchema,
   budgetCents: centsSchema,
@@ -99,7 +104,14 @@ export const cancelGigSchema = z.object({
  * Freitext, den der Gegenüber VOR der Annahme sieht (Gebots-Nachricht, Preisvorschlag, Buchungsnotiz):
  * Die genaue Adresse wird erst nach der Annahme freigegeben und darf hier nicht stehen.
  */
-const preAcceptanceMessage = z.string().trim().max(1000).refine((m) => !containsStreetAddress(m), { message: ADDRESS_IN_TEXT_MESSAGE });
+export const CONTACT_IN_TEXT_MESSAGE =
+  "Bitte keine Telefonnummern, E-Mail-Adressen oder Links angeben. Kontakt läuft über den Chat in GreenMatch.";
+const preAcceptanceMessage = z
+  .string()
+  .trim()
+  .max(1000)
+  .refine((m) => !containsStreetAddress(m), { message: ADDRESS_IN_TEXT_MESSAGE })
+  .refine((m) => !containsPrivateContact(m), { message: CONTACT_IN_TEXT_MESSAGE });
 
 export const negotiationInputSchema = z.object({
   gigId: uuidSchema,
@@ -174,7 +186,7 @@ const nullableCents = z
   .transform((v) => v ?? null);
 
 export const serviceListingInputSchema = z.object({
-  title: z.string().trim().max(150),
+  title: z.string().trim().max(150).regex(NO_MARKUP, NO_MARKUP_MESSAGE),
   description: z.string().trim().max(5000),
   serviceType: z.string().trim().max(60),
   listingType: z.enum(["fixed_price", "auction", "negotiable"]),
@@ -246,7 +258,12 @@ export const purchaseWithScheduleSchema = z.object({
   ...jobAddress,
 });
 
-export const respondToBookingSchema = z.object({ gigId: uuidSchema, accept: z.boolean() });
+export const respondToBookingSchema = z.object({
+  gigId: uuidSchema,
+  accept: z.boolean(),
+  /** Termin, den der Helfer beim Zusagen vor sich sah (null = noch keiner). So sagt niemand einem heimlich geänderten Termin zu. */
+  expectedScheduledAt: z.string().datetime({ offset: true }).nullable().optional(),
+});
 
 // ---------------------------------------------------------------------------
 // Wiederkehrende Sperrzeiten der Helfer (Stundenplan)

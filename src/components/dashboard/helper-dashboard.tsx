@@ -172,8 +172,10 @@ export function HelperDashboard() {
   const startConversationFn = useServerFn(startConversation);
 
   const respondMutation = useMutation({
-    mutationFn: async (input: { gigId: string; accept: boolean; customerId: string }) => {
-      await respondFn({ data: { gigId: input.gigId, accept: input.accept } });
+    mutationFn: async (input: { gigId: string; accept: boolean; customerId: string; expectedScheduledAt?: string | null }) => {
+      await respondFn({
+        data: { gigId: input.gigId, accept: input.accept, expectedScheduledAt: input.expectedScheduledAt },
+      });
       if (input.accept) {
         // Starte Chat direkt nach Annahme
         const result = await startConversationFn({
@@ -398,6 +400,7 @@ export function HelperDashboard() {
                           respondMutation.mutate({
                             gigId: booking.id,
                             accept: true,
+                            expectedScheduledAt: booking.scheduledAt,
                             customerId: booking.customerId,
                           })
                         }
@@ -747,6 +750,7 @@ export function HelperDashboard() {
                         respondMutation.mutate({
                           gigId: selectedGig.id,
                           accept: true,
+                          expectedScheduledAt: selectedGig.scheduledAt,
                           customerId: selectedGig.customerId,
                         })
                       }

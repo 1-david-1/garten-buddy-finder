@@ -29,7 +29,7 @@ const RPC_MESSAGES: Record<string, string> = {
   user_blocked: "Dieser Helfer ist für dich nicht buchbar.",
   helper_not_bookable: "Dieser Helfer ist derzeit nicht buchbar.",
   helper_on_vacation: "Der Helfer ist zu diesem Zeitpunkt im Urlaub.",
-  helper_not_available: "Zu diesem Zeitpunkt hat der Helfer schon einen anderen Termin. Bitte wähle eine andere Zeit.",
+  helper_not_available: "Zu diesem Zeitpunkt gibt es schon einen anderen Termin. Bitte wähle eine andere Zeit.",
   youth_booking_not_possible: "Diese Person unter 18 kannst du derzeit nicht buchen.",
   live_check_required:
     "Bevor du Jugendliche buchen kannst, brauchst du den persönlichen Abgleich deiner Identität (Profil → Verifizierung).",
@@ -44,6 +44,9 @@ const RPC_MESSAGES: Record<string, string> = {
   proposal_outdated: "Dieser Vorschlag gilt nicht mehr. Bitte lade die Seite neu.",
   reason_required: "Bitte gib einen Grund für die Stornierung an.",
   date_in_past: "Der Termin muss in der Zukunft liegen.",
+  date_too_far: "Der Termin darf höchstens ein Jahr in der Zukunft liegen.",
+  date_changed: "Der Termin wurde inzwischen geändert. Bitte lade die Seite neu und prüfe ihn noch einmal.",
+  too_many_requests: "Das waren sehr viele Anfragen in kurzer Zeit. Bitte warte eine Stunde und versuche es dann noch einmal.",
   // Konto
   registration_closed: "Zurzeit sind keine neuen Registrierungen möglich. Bitte versuche es später noch einmal.",
   not_authorized: "Dafür fehlt dir die Berechtigung.",

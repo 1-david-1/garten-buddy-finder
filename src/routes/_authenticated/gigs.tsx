@@ -83,8 +83,11 @@ function GigsPage() {
       gigId: string;
       accept: boolean;
       customerId: string;
+      expectedScheduledAt?: string | null;
     }) => {
-      await respondFn({ data: { gigId: input.gigId, accept: input.accept } });
+      await respondFn({
+        data: { gigId: input.gigId, accept: input.accept, expectedScheduledAt: input.expectedScheduledAt },
+      });
       if (input.accept) {
         const result = await startConversationFn({
           data: { otherUserId: input.customerId, gigId: input.gigId },
@@ -179,6 +182,7 @@ function GigsPage() {
                         respondMutation.mutate({
                           gigId: booking.id,
                           accept: true,
+                          expectedScheduledAt: booking.scheduledAt,
                           customerId: booking.customerId,
                         })
                       }
@@ -280,7 +284,12 @@ function GigsPage() {
                             size="sm"
                             disabled={respondMutation.isPending}
                             onClick={() =>
-                              respondMutation.mutate({ gigId: gig.id, accept: true, customerId: gig.customerId })
+                              respondMutation.mutate({
+                                gigId: gig.id,
+                                accept: true,
+                                expectedScheduledAt: gig.scheduledAt,
+                                customerId: gig.customerId,
+                              })
                             }
                           >
                             {gig.scheduledAt ? t("app.common.confirmAppointment") : t("app.gigs.acceptRequest")}

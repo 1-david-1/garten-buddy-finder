@@ -103,9 +103,9 @@ function InboxPage() {
   const { t, tm, intl } = useI18n();
   const respondFn = useServerFn(respondToBooking);
   const markReadFn = useServerFn(markNotificationsRead);
-  const respond = async (gigId: string, accept: boolean) => {
+  const respond = async (gigId: string, accept: boolean, expectedScheduledAt?: string | null) => {
     try {
-      await respondFn({ data: { gigId, accept } });
+      await respondFn({ data: { gigId, accept, expectedScheduledAt } });
       window.location.reload();
     } catch (e) {
       toast.error(tm((e as Error).message));
@@ -341,7 +341,7 @@ function InboxPage() {
                     <button
                       className="flex-1 py-2 px-4 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 transition-colors font-medium"
                       onClick={async () => {
-                        await respond(booking.id, true);
+                        await respond(booking.id, true, booking.scheduled_at);
                       }}
                     >
                       {t("app.common.accept")}

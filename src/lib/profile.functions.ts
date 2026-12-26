@@ -9,6 +9,8 @@ import {
   parseInput,
   toggleFavoriteSchema,
 } from "@/lib/validation";
+import { containsPrivateContact } from "@/lib/contact-detection";
+import { containsStreetAddress } from "@/lib/gig-location";
 import type { Database } from "@/integrations/supabase/types";
 
 import { z } from "zod";
@@ -25,13 +27,21 @@ export interface ProfileUpdateInput {
   language?: string;
 }
 
+const PROFILE_CONTACT_MESSAGE =
+  "Bitte keine Telefonnummern, E-Mail-Adressen, Links oder Adressen ins Profil schreiben. Kontakt läuft über den Chat in GreenMatch.";
+
 const profileUpdateSchema = z
   .object({
     displayName: displayNameSchema.optional(),
     city: optionalCitySchema.optional(),
     postalCode: z.string().trim().max(10).optional(),
-    bio: z.string().trim().max(2000).optional(),
-    businessName: businessNameSchema.optional(),
+    bio: z
+      .string()
+      .trim()
+      .max(2000)
+      .refine((v) => !containsPrivateContact(v) && !containsStreetAddress(v), PROFILE_CONTACT_MESSAGE)
+      .optional(),
+    businessName: businessNameSchema.refine((v) => !containsPrivateContact(v), PROFILE_CONTACT_MESSAGE).optional(),
     ustId: z
       .string()
       .trim()
@@ -403,6 +413,8 @@ export const deleteMyAccount = createServerFn({ method: "POST" })
 
     const { error: delErr } = await supabaseAdmin.auth.admin.deleteUser(userId);
     if (delErr) throw delErr;
+    const { removeUserFiles } = await import("@/lib/server/user-files.server");
+    await removeUserFiles(userId);
 
     return { ok: true };
   });

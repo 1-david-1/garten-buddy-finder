@@ -46,7 +46,7 @@ export const getAvailableHelpers = createServerFn({ method: "GET" })
 
     const roleByUserId = new Map((roles ?? []).map((r) => [r.user_id, r.role]));
 
-    const { data: profiles, error: profilesErr } = await supabase
+    const { data: visible, error: profilesErr } = await supabase
       .from("profiles")
       .select(
         "id, display_name, city, bio, business_name, available_today, vacation_mode",
@@ -58,13 +58,21 @@ export const getAvailableHelpers = createServerFn({ method: "GET" })
     const { fetchHelperRatings } = await import("@/lib/server/ratings.server");
     const ratingsByHelper = await fetchHelperRatings(helperIds);
 
-    // PLZ für die Umkreissuche: nur von sichtbaren Erwachsenen. Bei Jugendlichen bleibt es bei der Stadt.
-    const adultIds = (profiles ?? []).map((p) => p.id).filter((id) => roleByUserId.get(id) !== "helper_youth");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: postalRows } = adultIds.length
-      ? await supabaseAdmin.from("profiles").select("id, postal_code").in("id", adultIds)
-      : { data: [] as { id: string; postal_code: string | null }[] };
-    const postalById = new Map((postalRows ?? []).map((p) => [p.id, p.postal_code]));
+    const { data: internalRows, error: internalErr } = await supabaseAdmin
+      .from("profiles")
+      .select("id, postal_code, suspended_at")
+      .in("id", (visible ?? []).map((p) => p.id));
+    if (internalErr) throw internalErr;
+    const internalById = new Map((internalRows ?? []).map((p) => [p.id, p]));
+    // Gesperrte Helfer gehören nicht in die Suche.
+    const profiles = (visible ?? []).filter((p) => internalById.get(p.id)?.suspended_at === null);
+    // PLZ für die Umkreissuche: nur von Erwachsenen. Bei Jugendlichen bleibt es bei der Stadt.
+    const postalById = new Map(
+      profiles
+        .filter((p) => roleByUserId.get(p.id) !== "helper_youth")
+        .map((p) => [p.id, internalById.get(p.id)?.postal_code ?? null]),
+    );
 
     // Angebote der Helfer: damit Kunden nach Leistung filtern und einen "ab"-Preis sehen können.
     // Reine Zusatzinfo - schlägt das fehl, bleibt die Helferliste trotzdem nutzbar.
@@ -88,7 +96,7 @@ export const getAvailableHelpers = createServerFn({ method: "GET" })
       }
     }
 
-    const helpers: MarketplaceHelper[] = (profiles ?? []).map((p) => {
+    const helpers: MarketplaceHelper[] = profiles.map((p) => {
       const rating = ratingsByHelper.get(p.id);
       return {
         id: p.id,

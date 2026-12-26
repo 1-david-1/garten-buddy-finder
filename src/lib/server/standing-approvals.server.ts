@@ -82,6 +82,10 @@ export async function findStandingApproval(
   // Eine Auftrags-Freigabe hat Vorrang vor der für den Auftraggeber
   const row = list.find((r) => r.scope === "gig" && r.gig_id === gigId) ?? list.find((r) => r.scope === "customer" && r.customer_id === customerId);
   if (!row) return null;
+  // Haben die Eltern genau diesen Auftrag nach der Dauerfreigabe abgelehnt oder zurückgezogen, gilt ihr Nein.
+  const { lastParentRefusal } = await import("@/lib/server/youth-offers.server");
+  const refusedAt = await lastParentRefusal(childId, gigId);
+  if (refusedAt && new Date(refusedAt) >= new Date(row.created_at)) return null;
   return { scope: row.scope, customerId: row.customer_id, gigId: row.gig_id, acknowledgesRisky: row.acknowledges_risky };
 }
 
@@ -142,7 +146,7 @@ export async function setCustomerStanding(input: {
 }): Promise<void> {
   const link = await activeLink(input.childId);
   if (!link || link.guardian_user_id !== input.guardianUserId) throw new VerificationError("forbidden");
-  if (input.customerId === input.childId) throw new VerificationError("invalid_request");
+  if (input.customerId === input.childId || input.customerId === input.guardianUserId) throw new VerificationError("invalid_request");
 
   const { data: customer } = await supabaseAdmin
     .from("profiles")

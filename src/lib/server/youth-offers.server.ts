@@ -287,8 +287,42 @@ async function childAge(userId: string): Promise<number | null> {
   return ageOn(data?.birthdate, berlinDateKey(new Date()));
 }
 
-/** Das zuletzt von den Eltern freigegebene Gebot des Kindes für diesen Auftrag = der Stand, den sie gesehen haben. */
+/**
+ * Wann haben die Eltern diesen Auftrag zuletzt abgelehnt oder eine Freigabe zurückgezogen? null = nie.
+ * Danach zählt keine ältere Freigabe mehr: Die Eltern müssen wieder gefragt werden.
+ */
+export async function lastParentRefusal(childId: string, gigId: string): Promise<string | null> {
+  const [job, bid] = await Promise.all([
+    supabaseAdmin
+      .from("verification_requests")
+      .select("decided_at")
+      .eq("kind", "job_approval")
+      .eq("user_id", childId)
+      .eq("gig_id", gigId)
+      .eq("status", "declined")
+      .order("decided_at", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+    supabaseAdmin
+      .from("youth_offer_approvals")
+      .select("decided_at")
+      .eq("kind", "bid")
+      .eq("child_id", childId)
+      .eq("gig_id", gigId)
+      .eq("status", "declined")
+      .order("decided_at", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+  ]);
+  if (job.error) throw job.error;
+  if (bid.error) throw bid.error;
+  const times = [job.data?.decided_at, bid.data?.decided_at].filter((v): v is string => !!v);
+  return times.sort((a, b) => new Date(b).getTime() - new Date(a).getTime())[0] ?? null;
+}
+
+/** Das zuerst von den Eltern freigegebene Gebot des Kindes für diesen Auftrag = der Stand, den sie gesehen haben. */
 export async function loadFirstApprovedBid(childId: string, gigId: string): Promise<(FirstApproval & { approvalId: string }) | null> {
+  const refusedAt = await lastParentRefusal(childId, gigId);
   const { data } = await supabaseAdmin
     .from("youth_offer_approvals")
     .select("id, bid_cents, snapshot, decided_by")
@@ -297,6 +331,7 @@ export async function loadFirstApprovedBid(childId: string, gigId: string): Prom
     .eq("gig_id", gigId)
     .eq("status", "approved")
     .not("decided_by", "is", null) // nur Freigaben, die die Eltern selbst erteilt haben, nicht automatische
+    .gt("decided_at", refusedAt ?? "1970-01-01T00:00:00Z") // Freigaben von vor einer Ablehnung zählen nicht mehr
     .order("decided_at", { ascending: true })
     .limit(1)
     .maybeSingle();
@@ -563,16 +598,30 @@ export async function decideOfferAsGuardian(
     throw new VerificationError("expired");
   }
 
-  if (decision === "decline") {
-    await supabaseAdmin
+  // Nur solange die Anfrage noch offen ist: Zwei gleichzeitige Entscheidungen dürfen sich nicht überschreiben.
+  const decide = async (status: "approved" | "declined") => {
+    const { data: updated, error } = await supabaseAdmin
       .from("youth_offer_approvals")
-      .update({ status: "declined", decided_at: nowIso, decided_by: guardianUserId })
-      .eq("id", a.id);
+      .update({ status, decided_at: nowIso, decided_by: guardianUserId })
+      .eq("id", a.id)
+      .eq("status", "pending")
+      .select("id");
+    if (error) throw error;
+    if (!updated?.length) throw new VerificationError("already_decided");
+  };
+
+  if (decision === "decline") {
+    await decide("declined");
     await notifyChild(a.child_id, a.kind, titleOf(a), false, false);
     return { state: "declined" };
   }
 
   // approve
+  if (a.gig_id) {
+    // Wer den Auftrag selbst vergibt, kann das Gebot nicht als Elternteil freigeben.
+    const { data: own } = await supabaseAdmin.from("gigs").select("customer_id").eq("id", a.gig_id).maybeSingle();
+    if (own?.customer_id === guardianUserId) throw new VerificationError("forbidden");
+  }
   if (link.paused_at) throw new VerificationError("account_paused");
   if (requiresParentAcknowledgement((a.snapshot as { serviceType?: string } | null)?.serviceType) && !activityChecked) {
     throw new VerificationError("activity_check_required");
@@ -589,10 +638,7 @@ export async function decideOfferAsGuardian(
       await supabaseAdmin.from("youth_offer_approvals").update({ status: "cancelled", decided_at: nowIso }).eq("id", a.id);
       throw new VerificationError("offer_changed");
     }
-    await supabaseAdmin
-      .from("youth_offer_approvals")
-      .update({ status: "approved", decided_at: nowIso, decided_by: guardianUserId })
-      .eq("id", a.id);
+    await decide("approved");
     // Service-Role: der Datenbank-Trigger lässt die Veröffentlichung jetzt zu (Freigabe liegt vor).
     const { error } = await supabaseAdmin
       .from("service_listings")

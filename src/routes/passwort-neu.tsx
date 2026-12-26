@@ -32,18 +32,31 @@ function NewPasswordPage() {
 
   // Unsere Mail-Vorlage (docs/anmeldung) verlinkt direkt hierher und gibt den Einmal-Code als token_hash mit.
   const [checking, setChecking] = useState(() => new URLSearchParams(window.location.search).has("token_hash"));
+  const [heldCode, setHeldCode] = useState<string | null>(null);
   const started = useRef(false);
-  useEffect(() => {
-    const token_hash = new URLSearchParams(window.location.search).get("token_hash");
-    // Der Code gilt nur einmal, deshalb nie doppelt einlösen und danach aus der Adresse nehmen.
-    if (!token_hash || started.current) return;
-    started.current = true;
-    window.history.replaceState(window.history.state, "", window.location.pathname);
+  const redeem = (token_hash: string) => {
+    setHeldCode(null);
+    setChecking(true);
     supabase.auth
       .verifyOtp({ type: "recovery", token_hash })
       .catch(() => undefined) // Ohne gültige Anmeldung zeigt die Seite „Link abgelaufen“.
       .finally(() => setChecking(false));
-  }, []);
+  };
+  useEffect(() => {
+    const token_hash = new URLSearchParams(window.location.search).get("token_hash");
+    // Der Code gilt nur einmal, deshalb nie doppelt einlösen und danach aus der Adresse nehmen.
+    if (!token_hash || loading || started.current) return;
+    started.current = true;
+    window.history.replaceState(window.history.state, "", window.location.pathname);
+    if (user) {
+      // Der Link wechselt womöglich das Konto. Wer schon angemeldet ist, muss das bestätigen (ein fremder Link
+      // könnte sonst unbemerkt in ein anderes Konto führen).
+      setHeldCode(token_hash);
+      setChecking(false);
+    } else {
+      redeem(token_hash);
+    }
+  }, [loading, user]);
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -67,6 +80,11 @@ function NewPasswordPage() {
         <h1 className="font-brand text-4xl">{t("auth.newPassword.title")}</h1>
         {loading || checking ? (
           <p className="mt-6 text-sm text-muted-foreground">{t("auth.newPassword.loading")}</p>
+        ) : heldCode ? (
+          <div className="mt-6 space-y-4 text-sm">
+            <p>{t("auth.newPassword.switch", { email: user?.email ?? "" })}</p>
+            <Button onClick={() => redeem(heldCode)}>{t("auth.newPassword.switchConfirm")}</Button>
+          </div>
         ) : !user ? (
           <div className="mt-6 space-y-4 text-sm">
             <p>{t("auth.newPassword.expired")}</p>

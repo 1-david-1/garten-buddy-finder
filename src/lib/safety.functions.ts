@@ -164,8 +164,11 @@ export const reportUser = createServerFn({ method: "POST" })
       if ((reporterRoles ?? []).some((r) => r.role === "helper_youth")) {
         const { error: blockError } = await supabaseAdmin
           .from("user_blocks")
-          .insert({ blocker_id: data.onBehalfOfChildId ?? userId, blocked_id: data.reportedUserId });
-        if (blockError && blockError.code !== "23505") console.error("[Meldung] Auto-Blockierung fehlgeschlagen:", blockError);
+          .upsert(
+            { blocker_id: data.onBehalfOfChildId ?? userId, blocked_id: data.reportedUserId, locked: true },
+            { onConflict: "blocker_id,blocked_id" },
+          );
+        if (blockError) console.error("[Meldung] Auto-Blockierung fehlgeschlagen:", blockError);
       }
 
       const label = REPORT_REASONS.find((r) => r.value === data.reason)?.label ?? data.reason;
@@ -225,8 +228,9 @@ export const blockUser = createServerFn({ method: "POST" })
       if (data.block) {
         const { error } = await supabaseAdmin
           .from("user_blocks")
-          .insert({ blocker_id: blockerId, blocked_id: data.userId });
-        if (error && error.code !== "23505") throw error;
+          // locked: Eine Blockierung der Eltern kann das Kind nicht selbst wieder aufheben
+          .upsert({ blocker_id: blockerId, blocked_id: data.userId, locked: true }, { onConflict: "blocker_id,blocked_id" });
+        if (error) throw error;
       } else {
         const { error } = await supabaseAdmin
           .from("user_blocks")
@@ -244,12 +248,22 @@ export const blockUser = createServerFn({ method: "POST" })
       const { error } = await supabase.from("user_blocks").insert({ blocker_id: userId, blocked_id: data.userId });
       if (error && error.code !== "23505") throw error;
     } else {
-      const { error } = await supabase
+      const { data: removed, error } = await supabase
         .from("user_blocks")
         .delete()
         .eq("blocker_id", userId)
-        .eq("blocked_id", data.userId);
+        .eq("blocked_id", data.userId)
+        .select("blocked_id");
       if (error) throw error;
+      if (!removed?.length) {
+        const { data: still } = await supabase
+          .from("user_blocks")
+          .select("blocked_id")
+          .eq("blocker_id", userId)
+          .eq("blocked_id", data.userId)
+          .maybeSingle();
+        if (still) throw new Error("Diese Blockierung dient deinem Schutz. Nur deine Eltern oder das GreenMatch-Team können sie aufheben.");
+      }
     }
     return { ok: true as const };
   });
