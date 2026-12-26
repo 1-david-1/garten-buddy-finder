@@ -51,9 +51,11 @@ const STEPS = [1, 2, 3, 4];
 
 /** Drehbuch: Scrollweg in Bildschirmhöhen (Prozent), Textabschnitt (0 = Begrüßung, 1 bis 4 = Schritte), Ort in der Geschichte am Ende */
 const SCRIPT: [scroll: number, part: number, place: number][] = [
-  [35, 0, 0],
-  [50, 1, 0],
-  [40, 2, STARTS.leave],
+  // Schon der erste Dreh am Mausrad bringt den Helfer ins Bild: So sieht jeder sofort, was das Scrollen bewirkt.
+  [10, 0, 0.9],
+  [15, 0, 1.3],
+  [50, 1, 2.4],
+  [35, 2, STARTS.leave],
   [16, 3, STARTS.leaves],
   [45, 3, STARTS.load],
   [42, 3, STARTS.back],
@@ -70,7 +72,7 @@ const SCRIPT: [scroll: number, part: number, place: number][] = [
 /** Gesamter Scrollweg; .stage in styles.css ist eine Bildschirmhöhe länger. */
 const SCROLL = SCRIPT.reduce((sum, [scroll]) => sum + scroll, 0);
 /** Bis hierhin scrollt ein Tipp auf das Schild am Anfang: Der Helfer kommt gerade. */
-const FIRST_STOP = (35 + 50 + 28) / SCROLL;
+const FIRST_STOP = (10 + 15 + 50 + 24) / SCROLL;
 
 /** Scrollweg (0 bis 1) zu Textabschnitt und Ort in der Geschichte */
 function sceneAt(p: number) {
@@ -82,6 +84,12 @@ function sceneAt(p: number) {
     from = place;
   }
   return { part: 4, place: END };
+}
+
+/** Beginn und Länge des Scrollwegs auf der Seite. Der Garten steht unter der Kopfleiste, darum zählt schon der erste Pixel. */
+function track(el: HTMLElement) {
+  const bar = parseFloat(getComputedStyle(el.firstElementChild!).top) || 0;
+  return { from: el.getBoundingClientRect().top + window.scrollY - bar, way: el.offsetHeight - window.innerHeight + bar };
 }
 
 /** Preisschilder über Laub, Rasen und Beet, Orte in Prozent des Bildes */
@@ -265,11 +273,10 @@ export function GardenStage({
     return onScroll(() => {
       const el = root.current;
       if (!el) return;
-      const box = el.getBoundingClientRect();
-      const way = box.height - window.innerHeight;
-      const next = calm.matches ? { part: 0, place: END } : sceneAt(way > 0 ? Math.max(0, -box.top) / way : 0);
+      const { from, way } = track(el);
+      const next = calm.matches ? { part: 0, place: END } : sceneAt(way > 0 ? Math.max(0, window.scrollY - from) / way : 0);
       goTo(next.place);
-      const wild = next.place === 0;
+      const wild = next.part <= 1 && !calm.matches;
       const thanks = next.place > FILM && !calm.matches;
       setScene((old) =>
         old.part === next.part && old.wild === wild && old.thanks === thanks ? old : { part: next.part, wild, thanks },
@@ -280,8 +287,8 @@ export function GardenStage({
   const start = () => {
     const el = root.current;
     if (!el) return;
-    const top = el.getBoundingClientRect().top + window.scrollY;
-    window.scrollTo({ top: top + FIRST_STOP * (el.offsetHeight - window.innerHeight), behavior: "smooth" });
+    const { from, way } = track(el);
+    window.scrollTo({ top: from + FIRST_STOP * way, behavior: "smooth" });
   };
 
   const caption = (part: number) =>
@@ -320,7 +327,9 @@ export function GardenStage({
           {/* Nur ganz am Anfang: Wer das Scrollen nicht gewohnt ist, sieht hier, wie es weitergeht, oder tippt einfach drauf. */}
           <button type="button" onClick={start} className={`scroll-hint ${scene.part === 0 ? "" : "invisible opacity-0"}`}>
             {t("lp.scroll")}
-            <ChevronDown aria-hidden="true" strokeWidth={3} />
+            <span aria-hidden="true">
+              <ChevronDown strokeWidth={3.5} />
+            </span>
           </button>
         </div>
 

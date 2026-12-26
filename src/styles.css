@@ -646,7 +646,7 @@
 .stage {
   --bar: 3.5rem;
   --type: 17.2vw;
-  height: 710vh;
+  height: 695vh;
 }
 .stage-view {
   display: flex;
@@ -717,29 +717,43 @@
   position: absolute;
   top: 100%;
   left: 50%;
-  translate: -50% -50%;
+  translate: -50% -75%;
   z-index: 1;
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  min-height: 3rem;
-  padding: 0.5rem 1rem 0.5rem 1.25rem;
-  border: 2px solid var(--background);
-  border-radius: 999px;
-  background: #16241b;
-  color: #fff;
-  font-size: 1.125rem;
-  font-weight: 700;
-  box-shadow: 0 6px 18px rgb(22 36 27 / 0.3);
+  gap: 0.625rem;
+  min-height: 3.5rem;
+  padding: 0.5rem 0.5rem 0.5rem 0.875rem;
+  border: 3px solid #16241b;
+  border-radius: 1rem;
+  background: #ffcd3d;
+  color: #16241b;
+  font-family: var(--font-brand);
+  font-size: clamp(1rem, 4.8vw, 1.375rem);
+  font-weight: 800;
+  line-height: 1.15;
+  white-space: nowrap;
+  box-shadow: 4px 4px 0 #16241b;
   transition: opacity 250ms, visibility 250ms;
 }
+.scroll-hint > span {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 0.625rem;
+  background: #16241b;
+  color: #ffcd3d;
+  animation: scroll-hint 1.4s ease-in-out 20;
+}
 .scroll-hint svg {
-  width: 1.5rem;
-  height: 1.5rem;
-  animation: scroll-hint 1.3s ease-in-out 8;
+  width: 1.625rem;
+  height: 1.625rem;
 }
 @keyframes scroll-hint {
-  50% { transform: translateY(0.35rem); }
+  0%, 60%, 100% { transform: translateY(-0.3rem); }
+  30% { transform: translateY(0.35rem); }
 }
 /* Hohe Handys: übriger Platz verteilt sich über und unter dem Garten */
 @media (width < 40rem) {
@@ -792,7 +806,7 @@
   .scroll-hint {
     top: auto;
     bottom: 1.5rem;
-    left: 46%;
+    left: 56%;
     translate: -50% 0;
   }
   .stage-text {
@@ -817,6 +831,11 @@
   }
   .stage-tag {
     scale: 0.75;
+  }
+  .scroll-hint {
+    left: 50%;
+    bottom: 1rem;
+    font-size: 1.125rem;
   }
 }
 @media (prefers-reduced-motion: reduce) {
