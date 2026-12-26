@@ -2,18 +2,18 @@ import { toast } from "sonner";
 import type { CompleteGigPayout } from "@/lib/gigs.functions";
 
 /** Rückmeldung nach „Auftrag abschließen & Zahlung bestätigen“ - sagt klar, was passiert ist. */
-export function toastForPayout(payout: CompleteGigPayout, newlyCompleted: boolean) {
+export function toastForPayout(payout: CompleteGigPayout, newlyCompleted: boolean, t: (key: string) => string) {
   switch (payout) {
     case "released":
-      toast.success(newlyCompleted ? "Auftrag abgeschlossen und als bezahlt markiert." : "Als bezahlt markiert.");
+      toast.success(newlyCompleted ? t("app.payoutToast.completedAndPaid") : t("app.payoutToast.paid"));
       break;
     case "already_released":
-      toast.success("Der Auftrag ist abgeschlossen. Er war schon als bezahlt markiert.");
+      toast.success(t("app.payoutToast.alreadyPaid"));
       break;
     case "disputed":
-      toast.info("Auftrag abgeschlossen. Die Zahlung ist noch in Klärung.");
+      toast.info(t("app.payoutToast.disputed"));
       break;
     default:
-      toast.success("Auftrag als abgeschlossen markiert.");
+      toast.success(t("app.payoutToast.completed"));
   }
 }

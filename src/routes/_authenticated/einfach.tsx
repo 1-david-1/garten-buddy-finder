@@ -3,6 +3,7 @@ import { SimpleView } from "@/components/simple/simple-view";
 import { QueryErrorCard } from "@/components/query-error-card";
 import { useIsEmployer } from "@/hooks/use-is-employer";
 import type { SimpleTarget } from "@/lib/simple-view";
+import { useI18n } from "@/lib/i18n";
 
 const PAGES = ["buchen", "ausschreiben", "termine", "helfer"] as const;
 
@@ -20,12 +21,13 @@ export const Route = createFileRoute("/_authenticated/einfach")({
 });
 
 function SimplePage() {
+  const { t } = useI18n();
   const target = Route.useSearch();
   const navigate = useNavigate();
   const { isEmployer, isLoading, error } = useIsEmployer();
 
   if (error) return <QueryErrorCard error={error} />;
-  if (isLoading) return <p className="p-8 text-xl">Einen Moment bitte …</p>;
+  if (isLoading) return <p className="p-8 text-xl">{t("app.simple.oneMomentPlease")}</p>;
   // Vorerst nur für Auftraggeber. Das Dashboard schickt alle anderen an die richtige Stelle.
   if (!isEmployer) return <Navigate to="/dashboard" replace />;
 

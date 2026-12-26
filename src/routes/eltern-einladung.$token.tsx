@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { BadgeCheck, Clock, Loader2, Printer, ShieldCheck, XCircle } from "lucide-react";
+import { BadgeCheck, Clock, Loader2, Printer, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { YouthProtectionRules } from "@/components/youth-protection-rules";
@@ -64,7 +64,7 @@ function GuardianInvitePage() {
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <header className="border-b border-glass-border">
+      <header className="border-b border-border">
         <div className="mx-auto flex h-16 max-w-2xl items-center px-4">
           <Link to="/" className="font-brand text-2xl text-primary">
             GreenMatch<span className="text-foreground">.</span>
@@ -85,7 +85,7 @@ function GuardianInvitePage() {
 
         {data?.state === "expired" && (
           <Notice
-            icon={<Clock className="size-6 text-amber-400" />}
+            icon={<Clock className="size-6 text-warning" />}
             title="Die Einladung ist abgelaufen"
             body={`${data.childName} kann in der App eine neue Einladung erstellen.`}
           />
@@ -94,10 +94,6 @@ function GuardianInvitePage() {
         {open && data && (
           <>
             <div>
-              <span className="mb-3 inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-3 py-1 font-mono text-[11px] uppercase tracking-widest text-primary">
-                <ShieldCheck className="size-3.5" />
-                Eltern-Konto
-              </span>
               <h1 className="font-brand text-3xl leading-tight">
                 {data.childName} möchte bei GreenMatch Gartenhilfe anbieten
               </h1>
@@ -107,7 +103,7 @@ function GuardianInvitePage() {
               </p>
             </div>
 
-            <ul className="space-y-2 rounded-2xl border border-glass-border bg-glass p-5 text-sm backdrop-blur">
+            <ul className="space-y-2 rounded-xl border border-border bg-card p-5 text-sm">
               <li>
                 <strong>Alle Auftragsdaten im Blick:</strong> Ort, Zeit, Auftraggeber und Art der
                 Tätigkeit.
@@ -129,7 +125,7 @@ function GuardianInvitePage() {
             <YouthProtectionRules />
 
             {!user ? (
-              <div className="space-y-3 rounded-2xl border border-glass-border bg-glass p-5 backdrop-blur">
+              <div className="space-y-3 rounded-xl border border-border bg-card p-5">
                 <Button asChild size="lg" className="w-full">
                   <Link to="/auth" search={{ mode: "signup", role: "guardian", invite: token }}>
                     Eltern-Konto anlegen
@@ -140,7 +136,7 @@ function GuardianInvitePage() {
                     Ich habe schon ein Konto – anmelden
                   </Link>
                 </Button>
-                <Button asChild variant="ghost" size="sm" className="w-full gap-2">
+                <Button asChild variant="ghost" size="sm" className="h-auto min-h-11 w-full gap-2 whitespace-normal">
                   <a href="/einverstaendniserklaerung" target="_blank" rel="noreferrer">
                     <Printer className="size-4" />
                     Einverständniserklärung ansehen und drucken
@@ -148,7 +144,7 @@ function GuardianInvitePage() {
                 </Button>
               </div>
             ) : (
-              <div className="space-y-3 rounded-2xl border border-glass-border bg-glass p-5 backdrop-blur">
+              <div className="space-y-3 rounded-xl border border-border bg-card p-5">
                 {!accept.isSuccess && (
                   <>
                     <label className="flex items-start gap-3 text-sm">
@@ -210,8 +206,8 @@ function GuardianInvitePage() {
 
 function Notice({ icon, title, body }: { icon: React.ReactNode; title: string; body: string }) {
   return (
-    <div className="flex items-start gap-4 rounded-2xl border border-glass-border bg-glass p-6 backdrop-blur">
-      <span className="mt-0.5">{icon}</span>
+    <div className="flex items-start gap-4 rounded-xl border border-border bg-card p-6">
+      <span className="mt-0.5 shrink-0">{icon}</span>
       <div>
         <h1 className="font-brand text-2xl">{title}</h1>
         <p className="mt-2 text-sm text-muted-foreground">{body}</p>

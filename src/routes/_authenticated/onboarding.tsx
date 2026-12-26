@@ -1,11 +1,13 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { checkName } from "@/lib/sanitize";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { ChevronRight } from "lucide-react";
 import { completeOnboarding, getMyRoles } from "@/lib/roles.functions";
 import { FREIBURG_AREA_ERROR, isWithinFreiburgArea } from "@/lib/freiburg-area";
 import { useAuth } from "@/lib/auth";
+import { writeTourState } from "@/lib/app-tour";
 import { useI18n } from "@/lib/i18n";
 import { SiteNav } from "@/components/site-nav";
 import { Button } from "@/components/ui/button";
@@ -18,6 +20,12 @@ type SignupRole = "helper" | "customer" | "guardian" | undefined;
 export const Route = createFileRoute("/_authenticated/onboarding")({
   component: Onboarding,
 });
+
+/** „Mia Keller“ -> „Mia K.“ */
+function shortName(name: string): string {
+  const parts = name.trim().split(/\s+/);
+  return parts.length < 2 ? name.trim() : `${parts[0]} ${parts[parts.length - 1].charAt(0).toUpperCase()}.`;
+}
 
 function Onboarding() {
   const { t, locale } = useI18n();
@@ -43,13 +51,29 @@ function Onboarding() {
   }, [rolesQuery.data, navigate, signupRole]);
 
   const [role, setRole] = useState<Role | null>(null);
+  // "Zurück" zeigt alle Möglichkeiten: Wer sich bei der Registrierung vertan hat, kann es hier noch richtigstellen.
+  const [chooseAgain, setChooseAgain] = useState(false);
 
   // Kunden brauchen keine weitere Auswahl - direkt weiter zum Profil-Formular.
   useEffect(() => {
-    if (signupRole === "customer" && !role) {
+    if (signupRole === "customer" && !role && !chooseAgain) {
       setRole("customer");
     }
-  }, [signupRole, role]);
+  }, [signupRole, role, chooseAgain]);
+
+  // Der Name aus der Registrierung (oder von Google) ist schon bekannt und muss nicht noch einmal getippt werden.
+  const knownName = String(user?.user_metadata?.full_name ?? user?.user_metadata?.name ?? "");
+  // Bei Jugendlichen schlagen wir den Nachnamen abgekürzt vor, denn das Profil ist für andere sichtbar.
+  useEffect(() => {
+    if (!role || !knownName) return;
+    const short = shortName(knownName);
+    const suggestion = role === "helper_youth" ? short : knownName;
+    setForm((f) =>
+      f.displayName === "" || f.displayName === knownName || f.displayName === short
+        ? { ...f, displayName: suggestion }
+        : f,
+    );
+  }, [knownName, role]);
 
   const [form, setForm] = useState({
     displayName: "",
@@ -64,7 +88,11 @@ function Onboarding() {
 
   const mut = useMutation({
     mutationFn: (payload: Parameters<typeof submit>[0]) => submit(payload),
-    onSuccess: () => navigate({ to: "/dashboard" }),
+    onSuccess: () => {
+      // Auf der Übersicht fragen wir einmal, ob jemand durch die App geführt werden möchte.
+      if (user) writeTourState(user.id, "offer");
+      navigate({ to: "/dashboard" });
+    },
     onError: (e) => setError((e as Error).message),
   });
 
@@ -72,9 +100,9 @@ function Onboarding() {
   // Wer sich als "Kunde" registriert hat, überspringt diese Auswahl (s.o.).
   // Ohne bekannten signup_role (Altfall/Fallback) zeigen wir weiterhin alle 4.
   const roles: { key: Role }[] =
-    signupRole === "helper"
+    signupRole === "helper" && !chooseAgain
       ? [{ key: "helper_youth" }, { key: "helper_adult" }, { key: "helper_pro" }]
-      : signupRole === "customer"
+      : signupRole === "customer" && !chooseAgain
         ? [{ key: "customer" }]
         : [
             { key: "customer" },
@@ -86,27 +114,37 @@ function Onboarding() {
   return (
     <div className="min-h-screen bg-background text-foreground">
       <SiteNav />
-      <div className="mx-auto max-w-2xl px-4 py-12">
-        <h1 className="font-brand text-3xl">{t("onboarding.title")}</h1>
+      <main className="mx-auto max-w-xl px-4 py-10 sm:py-12">
+        <h1 className="font-brand text-3xl">{role ? t("onboarding.titleForm") : t("onboarding.title")}</h1>
+        {!rolesQuery.isLoading && (
+          <p className="mt-2 text-muted-foreground">
+            {role ? t(`onboarding.role.${role}`) : t("onboarding.once")}
+          </p>
+        )}
 
-        {!role ? (
-          <div className="mt-8 space-y-3">
+        {rolesQuery.isLoading ? (
+          <p className="mt-6 text-muted-foreground">{t("common.loading")}</p>
+        ) : !role ? (
+          <div className="mt-6 space-y-3">
             {roles.map((r) => (
               <button
                 key={r.key}
                 onClick={() => setRole(r.key)}
-                className="w-full rounded-2xl border border-glass-border bg-glass p-5 text-left backdrop-blur transition hover:border-primary/60 hover:bg-primary/5"
+                className="flex w-full items-center gap-4 rounded-xl border border-border bg-card p-4 text-left transition-colors hover:border-primary sm:p-5"
               >
-                <div className="font-semibold">{t(`onboarding.role.${r.key}`)}</div>
-                <div className="mt-1 text-sm text-muted-foreground">
-                  {t(`onboarding.role.${r.key}.desc`)}
-                </div>
+                <span className="min-w-0 flex-1">
+                  <span className="block font-semibold">{t(`onboarding.role.${r.key}`)}</span>
+                  <span className="mt-1 block text-sm text-muted-foreground">
+                    {t(`onboarding.role.${r.key}.desc`)}
+                  </span>
+                </span>
+                <ChevronRight className="size-5 shrink-0 text-muted-foreground" />
               </button>
             ))}
           </div>
         ) : (
           <form
-            className="mt-8 space-y-4 rounded-2xl border border-glass-border bg-glass p-6 backdrop-blur"
+            className="mt-6 space-y-5 rounded-xl border border-border bg-card p-5 sm:p-6"
             onSubmit={(e) => {
               e.preventDefault();
               setError(null);
@@ -144,6 +182,8 @@ function Onboarding() {
               label={t("onboarding.displayName")}
               value={form.displayName}
               onChange={(v) => setForm({ ...form, displayName: v })}
+              hint={t("onboarding.displayName.hint")}
+              autoComplete="name"
               required
             />
             <div className="grid grid-cols-2 gap-3">
@@ -151,6 +191,7 @@ function Onboarding() {
                 label={t("onboarding.city")}
                 value={form.city}
                 onChange={(v) => setForm({ ...form, city: v })}
+                autoComplete="address-level2"
                 required={role === "customer"}
                 placeholder={role === "customer" ? "Freiburg" : undefined}
               />
@@ -158,15 +199,14 @@ function Onboarding() {
                 label={t("onboarding.postal")}
                 value={form.postalCode}
                 onChange={(v) => setForm({ ...form, postalCode: v })}
+                autoComplete="postal-code"
+                inputMode="numeric"
                 required={role === "customer"}
                 placeholder={role === "customer" ? "79100" : undefined}
               />
             </div>
             {role === "customer" && (
-              <p className="text-xs text-muted-foreground">
-                Als Auftraggeber vermitteln wir aktuell nur in Freiburg und Umgebung
-                (max. 10&nbsp;km). Bitte Stadt und PLZ entsprechend angeben.
-              </p>
+              <p className="text-sm text-muted-foreground">{t("onboarding.area.hint")}</p>
             )}
             {(role === "helper_youth" || role === "helper_adult" || role === "helper_pro") && (
               <Field
@@ -174,22 +214,18 @@ function Onboarding() {
                 type="date"
                 value={form.birthdate}
                 onChange={(v) => setForm({ ...form, birthdate: v })}
+                autoComplete="bday"
                 required
               />
             )}
             {role === "helper_youth" && (
-              <div>
-                <Field
-                  label={t("onboarding.guardianEmail")}
-                  type="email"
-                  value={form.guardianEmail}
-                  onChange={(v) => setForm({ ...form, guardianEmail: v })}
-                />
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Optional. Bei der Verifizierung (Profil) lädst du deine Eltern zum Pflicht-Eltern-Konto
-                  ein – mit dieser E-Mail oder ohne, mit einem Link zum Weitergeben.
-                </p>
-              </div>
+              <Field
+                label={t("onboarding.guardianEmail")}
+                type="email"
+                value={form.guardianEmail}
+                onChange={(v) => setForm({ ...form, guardianEmail: v })}
+                hint={t("onboarding.guardianEmail.hint")}
+              />
             )}
             {role === "helper_pro" && (
               <>
@@ -207,9 +243,21 @@ function Onboarding() {
                 />
               </>
             )}
-            {error && <p className="text-sm text-destructive">{error}</p>}
-            <div className="flex justify-between pt-2">
-              <Button type="button" variant="ghost" onClick={() => setRole(null)}>
+            {error && (
+              <p role="alert" className="text-sm text-destructive">
+                {error}
+              </p>
+            )}
+            <div className="flex justify-between gap-3">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setChooseAgain(true);
+                  setError(null);
+                  setRole(null);
+                }}
+              >
                 {t("onboarding.back")}
               </Button>
               <Button type="submit" disabled={mut.isPending}>
@@ -218,7 +266,7 @@ function Onboarding() {
             </div>
           </form>
         )}
-      </div>
+      </main>
     </div>
   );
 }
@@ -230,6 +278,9 @@ function Field({
   type = "text",
   required,
   placeholder,
+  hint,
+  autoComplete,
+  inputMode,
 }: {
   label: string;
   value: string;
@@ -237,11 +288,19 @@ function Field({
   type?: string;
   required?: boolean;
   placeholder?: string;
+  hint?: string;
+  autoComplete?: string;
+  inputMode?: "numeric";
 }) {
+  const id = useId();
   return (
     <div>
-      <Label>{label}</Label>
+      <Label htmlFor={id}>{label}</Label>
       <Input
+        id={id}
+        autoComplete={autoComplete}
+        inputMode={inputMode}
+        aria-describedby={hint ? `${id}-hint` : undefined}
         type={type}
         required={required}
         placeholder={placeholder}
@@ -249,6 +308,11 @@ function Field({
         onChange={(e) => onChange(e.target.value)}
         className="mt-1"
       />
+      {hint && (
+        <p id={`${id}-hint`} className="mt-1 text-sm text-muted-foreground">
+          {hint}
+        </p>
+      )}
     </div>
   );
 }

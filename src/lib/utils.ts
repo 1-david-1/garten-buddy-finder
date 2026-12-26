@@ -9,7 +9,7 @@ export function formatEuros(
   cents: number | null,
   locale: string = "de-DE",
 ): string {
-  if (cents === null) return "Preis auf Anfrage";
+  if (cents === null) return locale.startsWith("en") ? "Price on request" : "Preis auf Anfrage";
   return (cents / 100).toLocaleString(locale, {
     style: "currency",
     currency: "EUR",

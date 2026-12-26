@@ -22,6 +22,7 @@ import { startConversation } from "@/lib/messaging.functions";
 import { formatEuros } from "@/lib/utils";
 import { SERVICE_TYPES } from "@/lib/service-types";
 import { toast } from "sonner";
+import { useI18n } from "@/lib/i18n";
 
 export const Route = createFileRoute("/_authenticated/helpers/$helperId")({
   component: HelperProfilePage,
@@ -32,9 +33,9 @@ function serviceTypeLabel(value: string) {
 }
 
 const ROLE_LABELS: Record<string, string> = {
-  helper_youth: "Jugendlicher Helfer",
-  helper_adult: "Nachbarschaftshilfe",
-  helper_pro: "Profi-Gärtner",
+  helper_youth: "app.helperProfile.teenHelper",
+  helper_adult: "app.helperProfile.neighborhoodHelper",
+  helper_pro: "app.helperProfile.professionalGardener",
 };
 
 function StarRating({ value }: { value: number }) {
@@ -51,6 +52,7 @@ function StarRating({ value }: { value: number }) {
 }
 
 function HelperProfilePage() {
+  const { t, tm, intl } = useI18n();
   const { navItems } = useAppNavItems();
   const { helperId } = Route.useParams();
   const { user } = useAuth();
@@ -72,17 +74,17 @@ function HelperProfilePage() {
         params: { conversationId: result.conversationId },
       });
     },
-    onError: (err) => toast.error((err as Error).message),
+    onError: (err) => toast.error(tm((err as Error).message)),
   });
 
   if (profileQuery.isLoading) {
     return (
       <DashboardShell
-        title="Helferprofil"
+        title={t("app.helperProfile.helperProfile")}
         navItems={navItems}
-        activeKey="service-listings"
+        activeKey="find-helpers"
       >
-        <p className="text-sm text-muted-foreground">Lädt…</p>
+        <p className="text-sm text-muted-foreground">{t("app.common.loading2")}</p>
       </DashboardShell>
     );
   }
@@ -90,9 +92,9 @@ function HelperProfilePage() {
   if (profileQuery.isError) {
     return (
       <DashboardShell
-        title="Helferprofil"
+        title={t("app.helperProfile.helperProfile")}
         navItems={navItems}
-        activeKey="service-listings"
+        activeKey="find-helpers"
       >
         <QueryErrorCard error={profileQuery.error} />
       </DashboardShell>
@@ -103,12 +105,12 @@ function HelperProfilePage() {
   if (!data?.profile) {
     return (
       <DashboardShell
-        title="Helferprofil"
+        title={t("app.helperProfile.helperProfile")}
         navItems={navItems}
-        activeKey="service-listings"
+        activeKey="find-helpers"
       >
         <p className="text-sm text-muted-foreground">
-          Dieses Profil existiert nicht.
+          {t("app.helperProfile.thisProfileDoesntExist")}
         </p>
       </DashboardShell>
     );
@@ -121,18 +123,18 @@ function HelperProfilePage() {
 
   return (
     <DashboardShell
-      title={profile.display_name || "Helferprofil"}
+      title={profile.display_name || t("app.helperProfile.helperProfile")}
       navItems={navItems}
-      activeKey="service-listings"
+      activeKey="find-helpers"
     >
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="lg:col-span-2 space-y-4">
-          <Card className="border-glass-border bg-glass backdrop-blur">
-            <CardContent className="pt-5 pb-5 space-y-3">
+          <Card className="border-border bg-card">
+            <CardContent className="pt-[var(--card-pad)] space-y-3">
               <div className="flex items-start justify-between gap-3 flex-wrap">
                 <div>
                   <div className="flex items-center gap-2">
-                    <h1 className="font-brand text-2xl">
+                    <h1 className="font-brand text-3xl">
                       {profile.display_name}
                     </h1>
                     {profile.verified_at && (
@@ -141,13 +143,13 @@ function HelperProfilePage() {
                         className="border-primary/40 text-primary flex items-center gap-1"
                       >
                         <BadgeCheck className="size-3.5" />
-                        Verifiziert
+                        {t("app.common.verified")}
                       </Badge>
                     )}
                   </div>
                   <div className="flex flex-wrap gap-x-4 gap-y-1 mt-1 text-sm text-muted-foreground">
                     {roles.map((r) => (
-                      <span key={r}>{ROLE_LABELS[r] ?? r}</span>
+                      <span key={r}>{t(ROLE_LABELS[r] ?? r)}</span>
                     ))}
                     {profile.city && (
                       <span className="flex items-center gap-1">
@@ -166,7 +168,7 @@ function HelperProfilePage() {
                       </span>
                     </div>
                     <p className="text-xs text-muted-foreground">
-                      {reviewCount} Bewertungen
+                      {t("app.helperProfile.reviews", { reviewCount })}
                     </p>
                   </div>
                 )}
@@ -178,7 +180,7 @@ function HelperProfilePage() {
                 </p>
               )}
               {profile.bio && (
-                <p className="text-sm text-muted-foreground whitespace-pre-line pt-2 border-t border-glass-border">
+                <p className="text-sm text-muted-foreground whitespace-pre-line pt-2 border-t border-border">
                   {profile.bio}
                 </p>
               )}
@@ -186,16 +188,16 @@ function HelperProfilePage() {
           </Card>
 
           {activeListings.length > 0 && (
-            <Card className="border-glass-border bg-glass backdrop-blur">
-              <CardContent className="pt-5 pb-5">
-                <h3 className="font-semibold mb-3">Aktive Angebote</h3>
+            <Card className="border-border bg-card">
+              <CardContent className="pt-[var(--card-pad)]">
+                <h3 className="font-semibold mb-3">{t("app.helperProfile.activeListings")}</h3>
                 <div className="grid gap-3 sm:grid-cols-2">
                   {activeListings.map((listing) => (
                     <Link
                       key={listing.id}
                       to="/service-listings/$id"
                       params={{ id: listing.id }}
-                      className="flex gap-3 rounded-xl border border-glass-border bg-glass/50 p-3 transition hover:border-primary/40"
+                      className="flex gap-3 rounded-xl border border-border bg-muted/50 p-3 transition hover:border-primary/40"
                     >
                       <div className="size-14 shrink-0 overflow-hidden rounded-lg bg-muted/30">
                         {listing.photos?.[0] ? (
@@ -215,13 +217,13 @@ function HelperProfilePage() {
                           {listing.title}
                         </p>
                         <p className="text-xs text-muted-foreground">
-                          {serviceTypeLabel(listing.service_type)}
+                          {tm(serviceTypeLabel(listing.service_type))}
                         </p>
                         <p className="text-sm font-semibold text-primary mt-0.5">
                           {formatEuros(
                             listing.price_cents ??
                               listing.current_price_cents ??
-                              listing.start_price_cents,
+                              listing.start_price_cents, intl,
                           )}
                         </p>
                       </div>
@@ -232,23 +234,23 @@ function HelperProfilePage() {
             </Card>
           )}
 
-          <Card className="border-glass-border bg-glass backdrop-blur">
-            <CardContent className="pt-5 pb-5">
-              <h3 className="font-semibold mb-3">Bewertungen</h3>
+          <Card className="border-border bg-card">
+            <CardContent className="pt-[var(--card-pad)]">
+              <h3 className="font-semibold mb-3">{t("app.common.reviews")}</h3>
               {reviews.length === 0 ? (
                 <p className="text-sm text-muted-foreground">
-                  Noch keine Bewertungen.
+                  {t("app.helperProfile.noReviewsYet")}
                 </p>
               ) : (
                 <div className="space-y-3">
                   {visibleReviews.map((review, i) => (
                     <div
                       key={i}
-                      className="border-b border-glass-border pb-3 last:border-0 last:pb-0"
+                      className="border-b border-border pb-3 last:border-0 last:pb-0"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-sm font-medium">
-                          {review.profiles?.display_name ?? "Kunde"}
+                          {review.profiles?.display_name ?? t("app.common.customer")}
                         </span>
                         <StarRating value={review.rating} />
                       </div>
@@ -265,7 +267,7 @@ function HelperProfilePage() {
                       size="sm"
                       onClick={() => setShowAllReviews(true)}
                     >
-                      Alle {reviews.length} Bewertungen anzeigen
+                      {t("app.helperProfile.showAllReviews", { count: reviews.length })}
                     </Button>
                   )}
                 </div>
@@ -275,11 +277,11 @@ function HelperProfilePage() {
         </div>
 
         <div>
-          <Card className="border-glass-border bg-glass backdrop-blur sticky top-4">
-            <CardContent className="pt-5 pb-5 space-y-4">
+          <Card className="border-border bg-card sticky top-4">
+            <CardContent className="pt-[var(--card-pad)] space-y-4">
               <div>
                 <p className="text-xs text-muted-foreground">
-                  Vertrauens-Score
+                  {t("app.helperProfile.trustScore")}
                 </p>
                 <p className="text-2xl font-bold text-primary">
                   {profile.trust_score}
@@ -287,7 +289,7 @@ function HelperProfilePage() {
               </div>
               {!isOwnProfile && !canMessage && (
                 <p className="text-xs text-muted-foreground">
-                  Zum Schutz von Jugendlichen öffnet sich der Chat erst, wenn ihr einen gemeinsamen Auftrag habt.
+                  {t("app.helperProfile.toProtectTeensTheChat")}
                 </p>
               )}
               {!isOwnProfile && canMessage && (
@@ -297,13 +299,13 @@ function HelperProfilePage() {
                   disabled={messageMutation.isPending}
                 >
                   <MessageSquare className="size-4 mr-2" />
-                  Nachricht schreiben
+                  {t("app.common.writeAMessage")}
                 </Button>
               )}
               {!isOwnProfile && (
-                <div className="border-t border-glass-border pt-3">
-                  <p className="mb-2 text-xs text-muted-foreground">Sicherheit</p>
-                  <SafetyActions userId={helperId} userName={profile.display_name || "Helfer"} />
+                <div className="border-t border-border pt-3">
+                  <p className="mb-2 text-xs text-muted-foreground">{t("app.common.safety")}</p>
+                  <SafetyActions userId={helperId} userName={profile.display_name || t("app.common.helper")} />
                 </div>
               )}
             </CardContent>

@@ -1,12 +1,13 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { SiteNav } from "@/components/site-nav";
+import { AuthLayout } from "@/components/auth/auth-layout";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/password-input";
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
+import { useI18n } from "@/lib/i18n";
 import { authErrorText, MIN_PASSWORD_LENGTH } from "@/lib/auth-errors";
 
 export const Route = createFileRoute("/passwort-neu")({
@@ -17,12 +18,32 @@ export const Route = createFileRoute("/passwort-neu")({
 
 /** Ziel des Links aus der E-Mail „Passwort vergessen“. Der Link meldet an, hier wird das neue Passwort gesetzt. */
 function NewPasswordPage() {
+  const { t, tm } = useI18n();
   const { user, loading } = useAuth();
   const navigate = useNavigate();
   const [password, setPassword] = useState("");
   const [repeat, setRepeat] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    document.title = `${t("auth.newPassword.title")} · GreenMatch`;
+  }, [t]);
+
+  // Unsere Mail-Vorlage (docs/anmeldung) verlinkt direkt hierher und gibt den Einmal-Code als token_hash mit.
+  const [checking, setChecking] = useState(() => new URLSearchParams(window.location.search).has("token_hash"));
+  const started = useRef(false);
+  useEffect(() => {
+    const token_hash = new URLSearchParams(window.location.search).get("token_hash");
+    // Der Code gilt nur einmal, deshalb nie doppelt einlösen und danach aus der Adresse nehmen.
+    if (!token_hash || started.current) return;
+    started.current = true;
+    window.history.replaceState(window.history.state, "", window.location.pathname);
+    supabase.auth
+      .verifyOtp({ type: "recovery", token_hash })
+      .catch(() => undefined) // Ohne gültige Anmeldung zeigt die Seite „Link abgelaufen“.
+      .finally(() => setChecking(false));
+  }, []);
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -32,7 +53,7 @@ function NewPasswordPage() {
     try {
       const { error: updateError } = await supabase.auth.updateUser({ password });
       if (updateError) throw updateError;
-      toast.success("Dein neues Passwort ist gespeichert.");
+      toast.success(t("auth.newPassword.saved"));
       navigate({ to: "/dashboard", replace: true });
     } catch (err) {
       setError(authErrorText(err));
@@ -42,64 +63,59 @@ function NewPasswordPage() {
   };
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      <SiteNav />
-      <main className="mx-auto flex max-w-md flex-col px-4 py-16">
-        <h1 className="font-brand text-3xl">Neues Passwort</h1>
-        {loading ? (
-          <p className="mt-6 text-sm text-muted-foreground">Lädt…</p>
+    <AuthLayout progress={[password, repeat].filter(Boolean).length / 2}>
+        <h1 className="font-brand text-4xl">{t("auth.newPassword.title")}</h1>
+        {loading || checking ? (
+          <p className="mt-6 text-sm text-muted-foreground">{t("auth.newPassword.loading")}</p>
         ) : !user ? (
           <div className="mt-6 space-y-4 text-sm">
-            <p>Der Link ist abgelaufen oder wurde schon benutzt.</p>
+            <p>{t("auth.newPassword.expired")}</p>
             <Button asChild>
               <Link to="/auth" search={{ mode: "reset" }}>
-                Neuen Link anfordern
+                {t("auth.newPassword.newLink")}
               </Link>
             </Button>
           </div>
         ) : (
           <form
             onSubmit={onSubmit}
-            className="mt-8 space-y-4 rounded-2xl border border-glass-border bg-glass p-6 backdrop-blur"
+            className="mt-6 space-y-5"
           >
-            <p className="text-sm text-muted-foreground">Für das Konto {user.email}</p>
+            <p className="text-sm text-muted-foreground">{t("auth.newPassword.account", { email: user.email ?? "" })}</p>
             <div>
-              <Label htmlFor="new-password">Neues Passwort</Label>
-              <Input
+              <Label htmlFor="new-password">{t("auth.newPassword.title")}</Label>
+              <PasswordInput
                 id="new-password"
-                type="password"
                 required
                 minLength={MIN_PASSWORD_LENGTH}
                 autoComplete="new-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="mt-1"
+                className="mt-1.5 [&_input]:h-12"
               />
-              <p className="mt-1 text-xs text-muted-foreground">Mindestens {MIN_PASSWORD_LENGTH} Zeichen.</p>
+              <p className="mt-1 text-sm text-muted-foreground">{t("auth.newPassword.min", { count: MIN_PASSWORD_LENGTH })}</p>
             </div>
             <div>
-              <Label htmlFor="repeat-password">Passwort wiederholen</Label>
-              <Input
+              <Label htmlFor="repeat-password">{t("auth.newPassword.repeat")}</Label>
+              <PasswordInput
                 id="repeat-password"
-                type="password"
                 required
                 autoComplete="new-password"
                 value={repeat}
                 onChange={(e) => setRepeat(e.target.value)}
-                className="mt-1"
+                className="mt-1.5 [&_input]:h-12"
               />
             </div>
             {error && (
               <p role="alert" className="text-sm text-destructive">
-                {error}
+                {tm(error)}
               </p>
             )}
-            <Button type="submit" className="w-full" disabled={saving}>
-              Passwort speichern
+            <Button type="submit" size="lg" className="w-full" disabled={saving}>
+              {t("auth.newPassword.save")}
             </Button>
           </form>
         )}
-      </main>
-    </div>
+    </AuthLayout>
   );
 }

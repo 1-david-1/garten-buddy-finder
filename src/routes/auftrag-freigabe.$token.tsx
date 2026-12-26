@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
-import { BadgeCheck, Clock, ShieldAlert, ShieldCheck, XCircle } from "lucide-react";
+import { BadgeCheck, Clock, ShieldAlert, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { getJobApprovalRequest } from "@/lib/verification.functions";
 
@@ -36,7 +36,7 @@ function JobApprovalPage() {
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <header className="border-b border-glass-border">
+      <header className="border-b border-border">
         <div className="mx-auto flex h-16 max-w-2xl items-center px-4">
           <Link to="/" className="font-brand text-2xl text-primary">
             GreenMatch<span className="text-foreground">.</span>
@@ -57,7 +57,7 @@ function JobApprovalPage() {
 
         {data && data.state === "expired" && (
           <Notice
-            icon={<Clock className="size-6 text-amber-400" />}
+            icon={<Clock className="size-6 text-warning" />}
             title="Die Anfrage ist abgelaufen"
             body={`${data.childName} kann den Auftrag in der App erneut anfragen. Bis dahin passiert nichts.`}
           />
@@ -65,7 +65,7 @@ function JobApprovalPage() {
 
         {data && data.state === "declined" && (
           <Notice
-            icon={<ShieldAlert className="size-6 text-amber-400" />}
+            icon={<ShieldAlert className="size-6 text-warning" />}
             title="Auftrag nicht freigegeben"
             body={`${data.childName} kann diesen Auftrag nicht annehmen.`}
           />
@@ -82,10 +82,6 @@ function JobApprovalPage() {
         {data && data.state === "pending" && job && (
           <div className="space-y-6">
             <div>
-              <span className="mb-3 inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-3 py-1 font-mono text-[11px] uppercase tracking-widest text-primary">
-                <ShieldCheck className="size-3.5" />
-                Freigabe für einen Auftrag
-              </span>
               <h1 className="font-brand text-3xl leading-tight">
                 {data.childName} möchte diesen Auftrag annehmen
               </h1>
@@ -116,14 +112,14 @@ function JobRows({
   job: { activity: string; title: string; when: string; location: string; customerName: string; customerVerified: boolean; priceCents: number; description: string | null };
 }) {
   return (
-    <dl className="divide-y divide-glass-border rounded-2xl border border-glass-border bg-glass px-6 backdrop-blur">
+    <dl className="divide-y divide-border rounded-xl border border-border bg-card px-6">
       <Row label="Art der Tätigkeit" value={`${job.activity} – ${job.title}`} />
       {job.description && <Row label="Beschreibung" value={job.description} />}
       <Row label="Zeit" value={job.when} />
       <Row label="Ort" value={job.location} />
       <Row
         label="Auftraggeber"
-        value={`${job.customerName} · ${job.customerVerified ? "verifiziert" : "noch nicht verifiziert"}`}
+        value={`${job.customerName}, ${job.customerVerified ? "verifiziert" : "noch nicht verifiziert"}`}
       />
       <Row
         label="Vereinbarter Preis"
@@ -144,8 +140,8 @@ function Row({ label, value }: { label: string; value: string }) {
 
 function Notice({ icon, title, body }: { icon: React.ReactNode; title: string; body: string }) {
   return (
-    <div className="flex items-start gap-4 rounded-2xl border border-glass-border bg-glass p-6 backdrop-blur">
-      <span className="mt-0.5">{icon}</span>
+    <div className="flex items-start gap-4 rounded-xl border border-border bg-card p-6">
+      <span className="mt-0.5 shrink-0">{icon}</span>
       <div>
         <h1 className="font-brand text-2xl">{title}</h1>
         <p className="mt-2 text-sm text-muted-foreground">{body}</p>

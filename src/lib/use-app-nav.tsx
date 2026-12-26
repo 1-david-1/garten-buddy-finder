@@ -1,20 +1,22 @@
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import {
-  BarChart3,
+  Bell,
+  CalendarCheck,
   ClipboardList,
-  Mail,
+  Home,
   MessageSquare,
   Package,
   Plus,
   Search,
-  Users,
   ShieldCheck,
-  ShoppingBag,
-  User,
+  Tags,
+  UserRound,
+  Users,
   Wallet,
 } from "lucide-react";
 import type { DashboardNavItem } from "@/components/dashboard/dashboard-shell";
+import { useI18n } from "@/lib/i18n";
 import { getMyRoles } from "@/lib/roles.functions";
 import { getMyPartners } from "@/lib/partners.functions";
 
@@ -36,6 +38,7 @@ export function useAppNavItems(): {
   navItems: DashboardNavItem[];
   isLoading: boolean;
 } {
+  const { t } = useI18n();
   const getRolesFn = useServerFn(getMyRoles);
   const rolesQuery = useQuery({
     queryKey: ["my-roles"],
@@ -60,9 +63,9 @@ export function useAppNavItems(): {
     ? [
         {
           key: "partners",
-          label: isHelper ? "Kunden" : "Meine Helfer",
+          label: isHelper ? t("app.nav.customers") : t("app.nav.myHelpers"),
           href: "/partner",
-          icon: <Users className="size-4" />,
+          icon: <Users />,
           badge: partners.reduce((sum, p) => sum + p.needsActionCount, 0) || undefined,
           children: [
             ...partners.slice(0, SIDEBAR_PARTNER_LIMIT).map((p) => ({
@@ -72,7 +75,7 @@ export function useAppNavItems(): {
               badge: p.needsActionCount || undefined,
             })),
             ...(partners.length > SIDEBAR_PARTNER_LIMIT
-              ? [{ key: "all-partners", label: `Alle anzeigen (${partners.length})`, href: "/partner" }]
+              ? [{ key: "all-partners", label: t("app.nav.showAll", { count: partners.length }), href: "/partner" }]
               : []),
           ],
         },
@@ -81,102 +84,82 @@ export function useAppNavItems(): {
   // Reine Admin-Konten haben weder Kunden- noch Helfer-Menüs.
   const hasMarketRole = isHelper || roles.includes("customer");
 
-  const base: DashboardNavItem[] = [
-    {
-      key: "dashboard",
-      label: "Dashboard",
-      href: "/dashboard",
-      icon: <BarChart3 className="size-4" />,
-    },
-    {
-      key: "inbox",
-      label: "Postfach",
-      href: "/inbox",
-      icon: <Mail className="size-4" />,
-    },
-  ];
+  // Reihenfolge nach Häufigkeit. Punkte mit "tab" stehen am Handy in der festen Leiste unten.
+  const overview: DashboardNavItem = {
+    key: "dashboard",
+    label: t("app.nav.overview"),
+    tab: t("app.nav.overview"),
+    href: "/dashboard",
+    icon: <Home />,
+  };
+  const messages: DashboardNavItem = {
+    key: "messages",
+    label: t("app.nav.messages"),
+    tab: t("app.nav.messages"),
+    href: "/messages",
+    icon: <MessageSquare />,
+  };
 
   const adminItems: DashboardNavItem[] = isAdmin
-    ? [
-        {
-          key: "admin",
-          label: "Admin-Zentrale",
-          href: "/admin",
-          icon: <ShieldCheck className="size-4" />,
-        },
-      ]
+    ? [{ key: "admin", label: t("app.nav.admin"), tab: t("app.nav.adminShort"), href: "/admin", icon: <ShieldCheck /> }]
     : [];
 
-  const roleItems: DashboardNavItem[] = isAdmin && !hasMarketRole
-    ? []
+  // Erst wenn die Rolle bekannt ist, erscheinen die passenden Punkte - sonst blitzen kurz die falschen auf.
+  const showRoleItems = !rolesQuery.isLoading && !(isAdmin && !hasMarketRole);
+  const roleItems: DashboardNavItem[] = !showRoleItems
+    ? [messages]
     : isHelper
-    ? [
-        {
-          key: "marketplace",
-          label: "Aufträge finden",
-          href: "/marketplace",
-          icon: <Search className="size-4" />,
-        },
-        {
-          key: "orders",
-          label: "Aufträge",
-          href: "/gigs",
-          icon: <ClipboardList className="size-4" />,
-        },
-        {
-          key: "earnings",
-          label: "Verdienst",
-          href: "/earnings",
-          icon: <Wallet className="size-4" />,
-        },
-        {
-          key: "sell",
-          label: "Meine Angebote",
-          href: "/sell",
-          icon: <Package className="size-4" />,
-        },
-      ]
-    : [
-        {
-          key: "my-gigs",
-          label: "Meine Aufträge",
-          href: "/my-gigs",
-          icon: <Search className="size-4" />,
-        },
-        {
-          key: "create-gig",
-          label: "Auftrag erstellen",
-          href: "/create-gig",
-          icon: <Plus className="size-4" />,
-        },
-      ];
+      ? [
+          { key: "marketplace", label: t("app.nav.findJobs"), tab: t("app.nav.findJobsShort"), href: "/marketplace", icon: <Search /> },
+          { key: "orders", label: t("app.nav.myBookings"), tab: t("app.nav.myBookingsShort"), href: "/gigs", icon: <CalendarCheck /> },
+          messages,
+          ...partnersItem,
+          { key: "earnings", label: t("app.nav.earnings"), href: "/earnings", icon: <Wallet /> },
+          { key: "sell", label: t("app.nav.myListings"), href: "/sell", icon: <Package /> },
+        ]
+      : [
+          // Zwei gleichwertige Wege zum Helfer: selbst suchen und buchen oder einen Auftrag einstellen.
+          {
+            key: "find-helpers",
+            label: t("app.nav.findHelpers"),
+            tab: t("app.nav.findHelpersShort"),
+            tabPrimary: true,
+            href: "/helpers",
+            icon: <Search />,
+          },
+          {
+            key: "create-gig",
+            label: t("app.nav.postJob"),
+            tab: t("app.nav.postJobShort"),
+            tabPrimary: true,
+            href: "/create-gig",
+            icon: <Plus />,
+          },
+          { key: "my-gigs", label: t("app.nav.myJobs"), tab: t("app.nav.myJobsShort"), href: "/my-gigs", icon: <ClipboardList /> },
+          // Kein Platz in der Leiste am Handy, dort unter "Mehr"
+          { ...messages, tab: undefined },
+          ...partnersItem,
+          { key: "service-listings", label: t("app.nav.helperListings"), href: "/service-listings", icon: <Tags /> },
+        ];
 
-  const shared: DashboardNavItem[] = [
-    {
-      key: "messages",
-      label: "Nachrichten",
-      href: "/messages",
-      icon: <MessageSquare className="size-4" />,
-    },
-    {
-      key: "service-listings",
-      label: "Service-Angebote",
-      href: "/service-listings",
-      icon: <ShoppingBag className="size-4" />,
-    },
-    {
-      key: "profile",
-      label: "Mein Profil",
-      href: "/profile",
-      icon: <User className="size-4" />,
-    },
+  const secondary: DashboardNavItem[] = [
+    { key: "inbox", label: t("app.nav.notifications"), href: "/inbox", icon: <Bell />, secondary: true },
+    ...(isHelper || !showRoleItems
+      ? [
+          {
+            key: "service-listings",
+            label: t("app.nav.helperListings"),
+            href: "/service-listings",
+            icon: <Tags />,
+            secondary: true,
+          },
+        ]
+      : []),
+    { key: "profile", label: t("app.nav.profile"), href: "/profile", icon: <UserRound />, secondary: true },
   ];
 
-  // Das Partner-Unterfenster steht direkt unter den Auftrags-Punkten, vor Nachrichten und Profil.
-  const roleItemsWithPartners: DashboardNavItem[] = roleItems.length > 0 ? [...roleItems, ...partnersItem] : roleItems;
-
   return {
-    navItems: [...adminItems, ...base, ...roleItemsWithPartners, ...shared],
+    navItems: [...adminItems, overview, ...roleItems, ...secondary],
     isLoading: rolesQuery.isLoading,
   };
 }

@@ -13,6 +13,7 @@ import { respondToBooking } from "@/lib/service-listings.functions";
 import { SERVICE_TYPES } from "@/lib/service-types";
 import { cn } from "@/lib/utils";
 import { ADDRESS_AFTER_ACCEPTANCE_NOTE, fetchGigLocations, publicLocationLabel } from "@/lib/gig-location";
+import { useI18n } from "@/lib/i18n";
 
 interface BookingRequest {
   id: string;
@@ -99,6 +100,7 @@ export const Route = createFileRoute("/_authenticated/inbox")({
 });
 
 function InboxPage() {
+  const { t, tm, intl } = useI18n();
   const respondFn = useServerFn(respondToBooking);
   const markReadFn = useServerFn(markNotificationsRead);
   const respond = async (gigId: string, accept: boolean) => {
@@ -106,7 +108,7 @@ function InboxPage() {
       await respondFn({ data: { gigId, accept } });
       window.location.reload();
     } catch (e) {
-      toast.error((e as Error).message);
+      toast.error(tm((e as Error).message));
     }
   };
   // Typ von Hand festgelegt: Die Seitenleiste ist in fast jeder Seite eingebunden und hängt so am gesamten Routenbaum.
@@ -116,21 +118,21 @@ function InboxPage() {
 
   const formatDate = (dateStr: string) => {
     const date = new Date(dateStr);
-    return date.toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" });
+    return date.toLocaleDateString(intl, { day: "2-digit", month: "2-digit", year: "numeric" });
   };
   const formatTime = (dateStr: string) => {
     const date = new Date(dateStr);
-    return date.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
+    return date.toLocaleTimeString(intl, { hour: "2-digit", minute: "2-digit" });
   };
   const formatPrice = (cents: number) => {
-    return (cents / 100).toLocaleString("de-DE", { style: "currency", currency: "EUR" });
+    return (cents / 100).toLocaleString(intl, { style: "currency", currency: "EUR" });
   };
 
   const getIconForType = (type: string) => {
     switch (type) {
-      case "messages": return <MessageSquare className="w-5 h-5 text-blue-500" />;
-      case "gig_updates": return <Calendar className="w-5 h-5 text-orange-500" />;
-      case "bid_updates": return <Tag className="w-5 h-5 text-emerald-500" />;
+      case "messages": return <MessageSquare className="w-5 h-5 text-info" />;
+      case "gig_updates": return <Calendar className="w-5 h-5 text-warning" />;
+      case "bid_updates": return <Tag className="w-5 h-5 text-success" />;
       case "new_bid": return <Bell className="w-5 h-5 text-primary" />;
       default: return <Info className="w-5 h-5 text-muted-foreground" />;
     }
@@ -139,12 +141,12 @@ function InboxPage() {
   const unreadCount = loaderData.notifications.filter(n => !n.readAt).length;
 
   return (
-    <DashboardShell title="Postfach" navItems={navItems} activeKey="inbox">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+    <DashboardShell title={t("app.common.notifications")} navItems={navItems} activeKey="inbox">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
         <div>
-          <h1 className="font-brand text-2xl">Postfach</h1>
+          <h1 className="font-brand text-3xl">{t("app.common.notifications")}</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Deine Buchungsanfragen und Benachrichtigungen
+            {t("app.inbox.requestsToYouAndEverything")}
           </p>
         </div>
       </div>
@@ -155,9 +157,9 @@ function InboxPage() {
             value="notifications" 
             className="rounded-none border-b-2 border-transparent px-4 py-3 data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none"
           >
-            Alle Benachrichtigungen
+            {t("app.common.all")}
             {unreadCount > 0 && (
-              <span className="ml-2 flex h-5 w-5 items-center justify-center rounded-full bg-primary text-[10px] text-primary-foreground">
+              <span className="ml-2 flex h-5 w-5 items-center justify-center rounded-full bg-primary text-xs text-primary-foreground">
                 {unreadCount}
               </span>
             )}
@@ -166,9 +168,9 @@ function InboxPage() {
             value="requests" 
             className="rounded-none border-b-2 border-transparent px-4 py-3 data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none"
           >
-            Buchungsanfragen
+            {t("app.inbox.requests")}
             {loaderData.bookingRequests.length > 0 && (
-              <span className="ml-2 flex h-5 w-5 items-center justify-center rounded-full bg-destructive text-[10px] text-destructive-foreground">
+              <span className="ml-2 flex h-5 w-5 items-center justify-center rounded-full bg-destructive text-xs text-destructive-foreground">
                 {loaderData.bookingRequests.length}
               </span>
             )}
@@ -184,11 +186,11 @@ function InboxPage() {
                   await markReadFn({ data: { all: true } });
                   window.location.reload();
                 } catch (e) {
-                  toast.error((e as Error).message);
+                  toast.error(tm((e as Error).message));
                 }
               }}
             >
-              <Check className="w-4 h-4" /> Alle als gelesen markieren
+              <Check className="w-4 h-4" />{" "}{t("app.inbox.markAllAsRead")}
             </button>
           </div>
 
@@ -196,7 +198,7 @@ function InboxPage() {
             <div className="text-center py-12 bg-muted/30 rounded-lg border border-dashed border-border/50">
               <Bell className="w-8 h-8 text-muted-foreground/50 mx-auto mb-3" />
               <p className="text-muted-foreground">
-                Keine Benachrichtigungen vorhanden
+                {t("app.inbox.noNotifications")}
               </p>
             </div>
           ) : (
@@ -215,8 +217,8 @@ function InboxPage() {
                       }
                     }}
                     className={cn(
-                      "block p-4 rounded-xl border transition-all duration-200 hover:shadow-md",
-                      isUnread ? "bg-card border-primary/20 shadow-sm" : "bg-muted/10 border-border/50 opacity-80"
+                      "block p-4 rounded-xl border transition-colors hover:border-primary/50",
+                      isUnread ? "bg-card border-primary/40" : "bg-card border-border"
                     )}
                   >
                     <div className="flex gap-4">
@@ -225,16 +227,16 @@ function InboxPage() {
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="flex items-start justify-between gap-2">
-                          <h3 className={cn("text-base font-semibold truncate", isUnread ? "text-foreground" : "text-foreground/80")}>
-                            {notification.title}
+                          <h3 className={cn("text-base font-semibold", isUnread ? "text-foreground" : "text-foreground")}>
+                            {tm(notification.title)}
                           </h3>
                           <span className="text-xs text-muted-foreground whitespace-nowrap pt-1">
                             {formatDate(notification.createdAt)}
                           </span>
                         </div>
                         {notification.body && (
-                          <p className={cn("text-sm mt-1 line-clamp-2", isUnread ? "text-muted-foreground" : "text-muted-foreground/70")}>
-                            {notification.body}
+                          <p className={cn("text-sm mt-1 line-clamp-2", isUnread ? "text-muted-foreground" : "text-muted-foreground")}>
+                            {tm(notification.body)}
                           </p>
                         )}
                       </div>
@@ -256,13 +258,13 @@ function InboxPage() {
             <div className="text-center py-12 bg-muted/30 rounded-lg border border-dashed border-border/50">
               <Calendar className="w-8 h-8 text-muted-foreground/50 mx-auto mb-3" />
               <p className="text-muted-foreground">
-                Keine offenen Buchungsanfragen
+                {t("app.inbox.noOpenBookingRequests")}
               </p>
             </div>
           ) : (
             <div className="space-y-4">
               {loaderData.bookingRequests.map((booking) => (
-                <div key={booking.id} className="bg-card border border-border/50 rounded-lg p-4 space-y-4 shadow-sm">
+                <div key={booking.id} className="bg-card border border-border/50 rounded-lg p-4 space-y-4">
                   <div className="flex items-center gap-3">
                     <div className="w-10 h-10 rounded-full bg-primary/20 flex items-center justify-center">
                       <span className="text-primary font-semibold">
@@ -271,7 +273,7 @@ function InboxPage() {
                     </div>
                     <div>
                       <p className="font-medium">
-                        {booking.customer?.display_name || "Anonym"}
+                        {booking.customer?.display_name || t("app.inbox.anonymous")}
                       </p>
                       <p className="text-sm text-muted-foreground">
                         {formatDate(booking.created_at)} &bull; {formatTime(booking.created_at)}
@@ -281,46 +283,46 @@ function InboxPage() {
 
                   <div className="bg-muted/30 rounded-lg p-4 space-y-2 text-sm">
                     <div className="flex justify-between">
-                      <span className="text-muted-foreground">Leistung:</span>
+                      <span className="text-muted-foreground">{t("app.common.service")}</span>
                       <span className="font-medium">
-                        {SERVICE_TYPES.find((t) => t.value === booking.service_type)?.label ?? booking.service_type}
+                        {tm(SERVICE_TYPES.find((s) => s.value === booking.service_type)?.label) ?? booking.service_type}
                       </span>
                     </div>
                     {booking.description && (
                       <div className="flex justify-between">
-                        <span className="text-muted-foreground">Beschreibung:</span>
-                        <span className="font-medium">{booking.description}</span>
+                        <span className="text-muted-foreground">{t("app.inbox.description")}</span>
+                        <span className="font-medium">{tm(booking.description)}</span>
                       </div>
                     )}
                     {booking.scheduled_at && (
                       <>
                         <div className="flex justify-between">
-                          <span className="text-muted-foreground">Datum:</span>
+                          <span className="text-muted-foreground">{t("app.inbox.date")}</span>
                           <span className="font-medium">{formatDate(booking.scheduled_at)}</span>
                         </div>
                         <div className="flex justify-between">
-                          <span className="text-muted-foreground">Uhrzeit:</span>
+                          <span className="text-muted-foreground">{t("app.inbox.time")}</span>
                           <span className="font-medium">{formatTime(booking.scheduled_at)}</span>
                         </div>
                       </>
                     )}
                     {booking.address ? (
                       <div className="flex justify-between">
-                        <span className="text-muted-foreground">Adresse:</span>
+                        <span className="text-muted-foreground">{t("app.common.address")}</span>
                         <span className="font-medium">{booking.address}</span>
                       </div>
                     ) : (
                       <div>
                         <div className="flex justify-between">
-                          <span className="text-muted-foreground">Ort:</span>
+                          <span className="text-muted-foreground">{t("app.inbox.location")}</span>
                           <span className="font-medium">{publicLocationLabel(booking.district)}</span>
                         </div>
-                        <p className="mt-1 text-xs text-muted-foreground">{ADDRESS_AFTER_ACCEPTANCE_NOTE}</p>
+                        <p className="mt-1 text-xs text-muted-foreground">{tm(ADDRESS_AFTER_ACCEPTANCE_NOTE)}</p>
                       </div>
                     )}
                     <div className="flex justify-between pt-2 mt-2 border-t border-border/50">
-                      <span className="text-muted-foreground">Budget:</span>
-                      <span className="font-bold text-emerald-500 text-base">
+                      <span className="text-muted-foreground">{t("app.inbox.budget")}</span>
+                      <span className="font-bold text-success text-base">
                         {formatPrice(booking.budget_cents)}
                       </span>
                     </div>
@@ -329,20 +331,20 @@ function InboxPage() {
                   <ContractNotice partner="customer" />
                   <div className="flex gap-3 pt-2">
                     <button
-                      className="flex-1 py-2 px-4 rounded-lg bg-secondary text-secondary-foreground hover:bg-secondary/80 transition-colors font-medium border border-border/50 shadow-sm"
+                      className="flex-1 py-2 px-4 rounded-lg bg-secondary text-secondary-foreground hover:bg-secondary/80 transition-colors font-medium border border-border/50"
                       onClick={async () => {
                         await respond(booking.id, false);
                       }}
                     >
-                      Ablehnen
+                      {t("app.common.decline")}
                     </button>
                     <button
-                      className="flex-1 py-2 px-4 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 transition-colors font-medium shadow-sm"
+                      className="flex-1 py-2 px-4 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 transition-colors font-medium"
                       onClick={async () => {
                         await respond(booking.id, true);
                       }}
                     >
-                      Annehmen
+                      {t("app.common.accept")}
                     </button>
                   </div>
                 </div>

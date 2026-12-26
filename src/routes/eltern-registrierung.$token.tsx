@@ -3,11 +3,12 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Clock, Loader2, Lock, ShieldCheck, XCircle } from "lucide-react";
+import { Clock, Loader2, Lock, XCircle } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/password-input";
 import { Label } from "@/components/ui/label";
 import { YouthProtectionRules } from "@/components/youth-protection-rules";
 import { useAuth } from "@/lib/auth";
@@ -142,7 +143,7 @@ function GuardianRegistrationPage() {
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <header className="border-b border-glass-border">
+      <header className="border-b border-border">
         <div className="mx-auto flex h-16 max-w-2xl items-center px-4">
           <Link to="/" className="font-brand text-2xl text-primary">
             GreenMatch<span className="text-foreground">.</span>
@@ -163,7 +164,7 @@ function GuardianRegistrationPage() {
 
         {data?.state === "expired" && (
           <Notice
-            icon={<Clock className="size-6 text-amber-400" />}
+            icon={<Clock className="size-6 text-warning" />}
             title="Der Link ist abgelaufen"
             body={`${data.childName} kann in der App eine neue Einladung senden.`}
           />
@@ -172,10 +173,6 @@ function GuardianRegistrationPage() {
         {open && (
           <>
             <div>
-              <span className="mb-3 inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-3 py-1 font-mono text-[11px] uppercase tracking-widest text-primary">
-                <ShieldCheck className="size-3.5" />
-                Eltern-Konto
-              </span>
               <h1 className="font-brand text-3xl leading-tight">
                 {open.childName} möchte bei GreenMatch Gartenhilfe anbieten
               </h1>
@@ -186,7 +183,7 @@ function GuardianRegistrationPage() {
               </p>
             </div>
 
-            <div className="space-y-4 rounded-2xl border border-glass-border bg-glass p-6 backdrop-blur">
+            <div className="space-y-4 rounded-xl border border-border bg-card p-5 sm:p-6">
               {/* E-Mail: aus der Einladung übernommen, nicht änderbar */}
               <div>
                 <Label htmlFor="guardian-email">E-Mail-Adresse</Label>
@@ -202,7 +199,7 @@ function GuardianRegistrationPage() {
                   />
                   <Lock className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                 </div>
-                <p className="mt-1 text-xs text-muted-foreground">
+                <p className="mt-1 text-sm text-muted-foreground">
                   Diese Adresse hat Ihr Kind angegeben. Sie ist bestätigt, weil Sie diese E-Mail erhalten haben.
                 </p>
               </div>
@@ -234,15 +231,14 @@ function GuardianRegistrationPage() {
                       onChange={(e) => setFullName(e.target.value)}
                       className="mt-1"
                     />
-                    <p className="mt-1 text-xs text-muted-foreground">
+                    <p className="mt-1 text-sm text-muted-foreground">
                       Bitte so, wie er auf Ihrem Ausweis steht – das Team gleicht ihn bei der Prüfung ab.
                     </p>
                   </div>
                   <div>
                     <Label htmlFor="guardian-password">Passwort festlegen</Label>
-                    <Input
+                    <PasswordInput
                       id="guardian-password"
-                      type="password"
                       required
                       minLength={8}
                       maxLength={72}
@@ -251,13 +247,12 @@ function GuardianRegistrationPage() {
                       onChange={(e) => setPassword(e.target.value)}
                       className="mt-1"
                     />
-                    <p className="mt-1 text-xs text-muted-foreground">Mindestens 8 Zeichen.</p>
+                    <p className="mt-1 text-sm text-muted-foreground">Mindestens 8 Zeichen.</p>
                   </div>
                   <div>
                     <Label htmlFor="guardian-password2">Passwort wiederholen</Label>
-                    <Input
+                    <PasswordInput
                       id="guardian-password2"
-                      type="password"
                       required
                       maxLength={72}
                       autoComplete="new-password"
@@ -266,7 +261,7 @@ function GuardianRegistrationPage() {
                       className="mt-1"
                     />
                     {password2.length > 0 && password !== password2 && (
-                      <p className="mt-1 text-xs text-destructive">Die Passwörter stimmen nicht überein.</p>
+                      <p className="mt-1 text-sm text-destructive">Die Passwörter stimmen nicht überein.</p>
                     )}
                   </div>
 
@@ -301,7 +296,7 @@ function GuardianRegistrationPage() {
                       setError(null);
                       setInfo(null);
                     }}
-                    className="w-full text-center text-xs text-muted-foreground hover:text-foreground"
+                    className="min-h-11 w-full text-center text-sm font-medium text-primary underline underline-offset-4 hover:no-underline"
                   >
                     Ich habe mit dieser Adresse schon ein GreenMatch-Konto – anmelden
                   </button>
@@ -321,9 +316,8 @@ function GuardianRegistrationPage() {
                 >
                   <div>
                     <Label htmlFor="guardian-login-password">Ihr Passwort</Label>
-                    <Input
+                    <PasswordInput
                       id="guardian-login-password"
-                      type="password"
                       required
                       autoComplete="current-password"
                       value={password}
@@ -364,7 +358,7 @@ function GuardianRegistrationPage() {
                       setError(null);
                       setInfo(null);
                     }}
-                    className="w-full text-center text-xs text-muted-foreground hover:text-foreground"
+                    className="min-h-11 w-full text-center text-sm font-medium text-primary underline underline-offset-4 hover:no-underline"
                   >
                     Noch kein Konto? Neu anlegen
                   </button>
@@ -420,7 +414,7 @@ function GuardianRegistrationPage() {
               )}
             </div>
 
-            <div className="space-y-2 rounded-2xl border border-glass-border bg-glass p-5 text-sm backdrop-blur">
+            <div className="space-y-2 rounded-xl border border-border bg-card p-5 text-sm">
               <p>
                 <strong>Alle Auftragsdaten im Blick:</strong> Ort, Zeit, Auftraggeber und Art der Tätigkeit.
               </p>
@@ -450,8 +444,8 @@ function GuardianRegistrationPage() {
 
 function Notice({ icon, title, body }: { icon: React.ReactNode; title: string; body: string }) {
   return (
-    <div className="flex items-start gap-4 rounded-2xl border border-glass-border bg-glass p-6 backdrop-blur">
-      <span className="mt-0.5">{icon}</span>
+    <div className="flex items-start gap-4 rounded-xl border border-border bg-card p-5 sm:p-6">
+      <span className="mt-0.5 shrink-0">{icon}</span>
       <div>
         <h1 className="font-brand text-2xl">{title}</h1>
         <p className="mt-2 text-sm text-muted-foreground">{body}</p>

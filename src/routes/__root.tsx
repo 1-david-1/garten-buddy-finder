@@ -10,25 +10,28 @@ import {
 import type { ReactNode } from "react";
 
 import appCss from "../styles.css?url";
-import { I18nProvider } from "@/lib/i18n";
+import { I18nProvider, useI18n } from "@/lib/i18n";
 import { AuthProvider } from "@/lib/auth";
+import { THEME_SCRIPT } from "@/lib/theme";
 import { Toaster } from "@/components/ui/sonner";
 
-function NotFoundComponent() {
+/** Diese beiden Seiten ersetzen die ganze Oberfläche und brauchen deshalb ihren eigenen Sprach-Rahmen. */
+function NotFoundPage() {
+  const { t } = useI18n();
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
         <h1 className="text-7xl font-bold text-foreground">404</h1>
-        <h2 className="mt-4 text-xl font-semibold text-foreground">Diese Seite gibt es nicht</h2>
+        <h2 className="mt-4 text-xl font-semibold text-foreground">{t("app.errorPage.notFound")}</h2>
         <p className="mt-2 text-sm text-muted-foreground">
-          Vielleicht wurde sie verschoben, oder der Link ist nicht mehr aktuell.
+          {t("app.errorPage.notFoundHint")}
         </p>
         <div className="mt-6">
           <Link
             to="/"
             className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
           >
-            Zur Startseite
+            {t("app.errorPage.home")}
           </Link>
         </div>
       </div>
@@ -36,7 +39,14 @@ function NotFoundComponent() {
   );
 }
 
-function ErrorComponent({ error, reset }: { error: unknown; reset: () => void }) {
+const NotFoundComponent = () => (
+  <I18nProvider>
+    <NotFoundPage />
+  </I18nProvider>
+);
+
+function ErrorPage({ error, reset }: { error: unknown; reset: () => void }) {
+  const { t } = useI18n();
   console.error(error);
   const router = useRouter();
 
@@ -44,10 +54,10 @@ function ErrorComponent({ error, reset }: { error: unknown; reset: () => void })
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
         <h1 className="text-xl font-semibold tracking-tight text-foreground">
-          Das hat leider nicht geklappt
+          {t("app.errorPage.failed")}
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          Die Seite konnte nicht geladen werden. Bitte versuche es noch einmal.
+          {t("app.errorPage.failedHint")}
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-2">
           <button
@@ -57,19 +67,25 @@ function ErrorComponent({ error, reset }: { error: unknown; reset: () => void })
             }}
             className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
           >
-            Noch einmal versuchen
+            {t("app.errorPage.retry")}
           </button>
           <a
             href="/"
             className="inline-flex items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent"
           >
-            Zur Startseite
+            {t("app.errorPage.home")}
           </a>
         </div>
       </div>
     </div>
   );
 }
+
+const ErrorComponent = (props: { error: unknown; reset: () => void }) => (
+  <I18nProvider>
+    <ErrorPage {...props} />
+  </I18nProvider>
+);
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   head: () => ({
@@ -100,8 +116,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootShell({ children }: { children: ReactNode }) {
   return (
-    <html lang="de">
+    <html lang="de" suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         <HeadContent />
       </head>
       <body>

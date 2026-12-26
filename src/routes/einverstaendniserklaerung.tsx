@@ -33,7 +33,7 @@ function Line({ label }: { label: string }) {
 function ConsentTemplatePage() {
   return (
     <div className="min-h-screen bg-background text-foreground print:bg-white print:text-black">
-      <header className="border-b border-glass-border print:hidden">
+      <header className="border-b border-border print:hidden">
         <div className="mx-auto flex h-16 max-w-3xl items-center justify-between px-4">
           <Link to="/" className="font-brand text-2xl text-primary">
             GreenMatch<span className="text-foreground">.</span>

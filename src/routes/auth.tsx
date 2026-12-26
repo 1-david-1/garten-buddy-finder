@@ -1,6 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { checkName } from "@/lib/sanitize";
 import { useEffect, useState } from "react";
+import { ArrowLeft, MailCheck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -8,10 +9,11 @@ import { getAppStatus } from "@/lib/app-status.functions";
 import { authErrorText, MIN_PASSWORD_LENGTH } from "@/lib/auth-errors";
 import { useAuth } from "@/lib/auth";
 import { useI18n } from "@/lib/i18n";
-import { SiteNav } from "@/components/site-nav";
+import { AuthLayout } from "@/components/auth/auth-layout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PasswordInput } from "@/components/password-input";
 
 export const Route = createFileRoute("/auth")({
   head: () => ({ meta: [{ title: "Anmelden · GreenMatch" }] }),
@@ -37,7 +39,7 @@ export const Route = createFileRoute("/auth")({
 });
 
 function AuthPage() {
-  const { t } = useI18n();
+  const { t, tm } = useI18n();
   const { user } = useAuth();
   const navigate = useNavigate();
   const { mode: initialMode, role: initialRole, invite } = Route.useSearch();
@@ -57,7 +59,9 @@ function AuthPage() {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  // Nach dem Absenden zählt nur noch das Postfach: Das Formular weicht einer Seite mit dem nächsten Schritt.
+  const [sent, setSent] = useState(false);
+  const [sentAgain, setSentAgain] = useState(false);
 
   useEffect(() => {
     if (!user) return;
@@ -75,22 +79,49 @@ function AuthPage() {
   const switchMode = (next: "signin" | "signup" | "reset") => {
     setMode(next);
     setError(null);
-    setSuccessMessage(null);
+    setSent(false);
+    setSentAgain(false);
+  };
+
+  const sendReset = async () => {
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: `${window.location.origin}/passwort-neu`,
+    });
+    if (error) throw error;
+  };
+
+  const sendAgain = async () => {
+    setLoading(true);
+    setError(null);
+    setSentAgain(false);
+    try {
+      if (mode === "reset") {
+        await sendReset();
+      } else {
+        const { error } = await supabase.auth.resend({
+          type: "signup",
+          email,
+          options: { emailRedirectTo: window.location.origin + afterAuthUrl },
+        });
+        if (error) throw error;
+      }
+      setSentAgain(true);
+    } catch (err) {
+      setError(authErrorText(err));
+    } finally {
+      setLoading(false);
+    }
   };
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     setError(null);
-    setSuccessMessage(null);
     try {
       if (mode === "reset") {
-        const { error } = await supabase.auth.resetPasswordForEmail(email, {
-          redirectTo: `${window.location.origin}/passwort-neu`,
-        });
-        if (error) throw error;
+        await sendReset();
         // Bewusst gleich, egal ob es das Konto gibt: Sonst ließe sich abfragen, wer angemeldet ist.
-        setSuccessMessage(t("auth.reset.sent"));
+        setSent(true);
       } else if (mode === "signup") {
         if (!fullName.trim()) throw new Error("Bitte gib deinen Namen an.");
         // Nur ein echter Name: keine Sonderzeichen, kein HTML/Code, keine Web-Adressen (XSS-Schutz)
@@ -118,9 +149,7 @@ function AuthPage() {
         }
 
         if (data.user && !data.session) {
-          setSuccessMessage(
-            "Fast geschafft! Wir haben dir eine E-Mail geschickt. Bitte klicke auf den Link darin, um dein Konto zu bestätigen. Schau auch im Spam-Ordner nach.",
-          );
+          setSent(true);
         }
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
@@ -146,25 +175,91 @@ function AuthPage() {
     }
   };
 
-  return (
-    <div className="min-h-screen bg-background text-foreground">
-      <SiteNav />
-      <div className="mx-auto flex max-w-md flex-col px-4 py-16">
-        <h1 className="font-brand text-3xl">
-          {t(`auth.title.${mode}`)}
-        </h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          {t(`auth.subtitle.${mode}`)}
-        </p>
+  if (sent) {
+    return (
+      <AuthLayout progress={1}>
+          <MailCheck className="size-10 text-primary" strokeWidth={1.5} />
+          <h1 className="mt-4 font-brand text-4xl">{t("auth.sent.title")}</h1>
+          <p className="mt-3" role="status">
+            {mode === "reset" ? t("auth.reset.sent") : t("auth.sent.signup")}
+          </p>
+          <p className="mt-4 text-sm text-muted-foreground">
+            {t("auth.sent.to")} <strong className="break-all text-foreground">{email}</strong>
+          </p>
+          {mode === "signup" && <p className="mt-2 text-sm text-muted-foreground">{t("auth.sent.spam")}</p>}
+          {sentAgain && <p className="mt-4 text-sm font-medium text-success">{t("auth.sent.againDone")}</p>}
+          {error && (
+            <p role="alert" className="mt-4 text-sm text-destructive">
+              {tm(error)}
+            </p>
+          )}
+          <div className="mt-6 flex flex-col gap-2">
+            <Button onClick={() => switchMode("signin")}>{t("auth.back")}</Button>
+            <Button variant="outline" disabled={loading} onClick={sendAgain}>
+              {loading ? t("common.loading") : t("auth.sent.again")}
+            </Button>
+            <Button variant="ghost" onClick={() => switchMode(mode)}>
+              {t("auth.sent.other")}
+            </Button>
+          </div>
+      </AuthLayout>
+    );
+  }
 
-        <form
-          onSubmit={onSubmit}
-          className="mt-8 space-y-4 rounded-2xl border border-glass-border bg-glass p-6 backdrop-blur"
-        >
+  // Mit jedem ausgefüllten Feld blüht im Garten eine Blume auf, am Ende öffnet sich die Haustür.
+  const steps =
+    mode === "reset"
+      ? [email]
+      : mode === "signin"
+        ? [email, password]
+        : [...(isGuardianSignup ? [] : [role]), fullName, email, password];
+  const progress = steps.filter(Boolean).length / steps.length;
+
+  return (
+    <AuthLayout progress={progress}>
+        {mode === "reset" ? (
+          <button
+            type="button"
+            onClick={() => switchMode("signin")}
+            className="-ml-1 mb-3 inline-flex min-h-10 items-center gap-1.5 rounded-md px-1 text-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <ArrowLeft className="size-4" />
+            {t("auth.back")}
+          </button>
+        ) : (
+          <ModeTabs mode={mode} onChange={switchMode} />
+        )}
+        <h1 className="font-brand text-4xl">{t(`auth.title.${mode}`)}</h1>
+        <p className="mt-2 text-muted-foreground">{t(`auth.subtitle.${mode}`)}</p>
+
+        <form onSubmit={onSubmit} className="mt-6 space-y-4">
           {mode === "signup" && signupClosed && (
-            <p role="status" className="rounded-lg border border-amber-400/40 bg-amber-400/10 p-3 text-sm">
+            <p role="status" className="rounded-lg border border-warning-line bg-warning-soft p-3 text-sm">
               {t("auth.closed")}
             </p>
+          )}
+          {mode === "signup" && isGuardianSignup && (
+            <p className="rounded-lg border border-primary/30 bg-card/70 p-3 text-sm">{t("auth.guardianHint")}</p>
+          )}
+          {mode === "signup" && !isGuardianSignup && (
+            <fieldset>
+              <legend className="text-sm font-medium">{t("auth.role")}</legend>
+              <div className="mt-1.5 grid grid-cols-2 gap-2">
+                <RoleOption
+                  active={role === "customer"}
+                  onClick={() => setRole("customer")}
+                  label={t("auth.role.customer")}
+                />
+                <RoleOption
+                  active={role === "helper"}
+                  onClick={() => setRole("helper")}
+                  label={t("auth.role.helper")}
+                />
+              </div>
+              {role === "helper" && (
+                <p className="mt-2 text-sm text-muted-foreground">{t("auth.hint.helper")}</p>
+              )}
+            </fieldset>
           )}
           {mode === "signup" && (
             <div>
@@ -177,34 +272,8 @@ function AuthPage() {
                 autoComplete="name"
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
-                className="mt-1"
+                className="mt-1.5 h-12"
               />
-            </div>
-          )}
-          {mode === "signup" && isGuardianSignup && (
-            <p className="rounded-lg border border-primary/30 bg-primary/10 p-3 text-xs">
-              Du legst ein <strong>Eltern-Konto</strong> an. Damit gibst du Aufträge deines Kindes frei
-              und siehst alle Auftragsdaten. Bitte bestätige danach deine E-Mail-Adresse.
-            </p>
-          )}
-          {mode === "signup" && !isGuardianSignup && (
-            <div>
-              <Label>{t("auth.role")}</Label>
-              <div className="mt-1 grid grid-cols-2 gap-2">
-                <RoleOption
-                  active={role === "helper"}
-                  onClick={() => setRole("helper")}
-                  label={t("auth.role.helper")}
-                />
-                <RoleOption
-                  active={role === "customer"}
-                  onClick={() => setRole("customer")}
-                  label={t("auth.role.customer")}
-                />
-              </div>
-              {role === "helper" && (
-                <p className="mt-2 text-xs text-muted-foreground">{t("auth.hint.helper")}</p>
-              )}
             </div>
           )}
           <div>
@@ -216,47 +285,41 @@ function AuthPage() {
               autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="mt-1"
+              className="mt-1.5 h-12"
             />
           </div>
           {mode !== "reset" && (
             <div>
               <Label htmlFor="password">{t("auth.password")}</Label>
-              <Input
+              <PasswordInput
                 id="password"
-                type="password"
                 required
                 // Nur bei neuen Konten: Wer noch ein kürzeres Passwort hat, muss sich weiter anmelden können.
                 minLength={mode === "signup" ? MIN_PASSWORD_LENGTH : undefined}
                 autoComplete={mode === "signup" ? "new-password" : "current-password"}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="mt-1"
+                className="mt-1.5 [&_input]:h-12"
               />
               {mode === "signup" ? (
-                <p className="mt-1 text-xs text-muted-foreground">{t("auth.passwordHint")}</p>
+                <p className="mt-1 text-sm text-muted-foreground">{t("auth.passwordHint")}</p>
               ) : (
                 <button
                   type="button"
                   onClick={() => switchMode("reset")}
-                  className="mt-1 text-xs text-primary underline-offset-2 hover:underline"
+                  className="-mb-2 inline-flex min-h-10 items-center text-sm text-primary underline underline-offset-4 hover:no-underline"
                 >
                   {t("auth.forgot")}
                 </button>
               )}
             </div>
           )}
-          {successMessage && (
-            <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-400">
-              {successMessage}
-            </div>
-          )}
           {error && (
-            <p role="alert" className="text-sm text-destructive">
-              {error}
+            <p role="alert" className="text-sm text-destructive max-lg:-mx-2 max-lg:rounded-lg max-lg:bg-(--s-sky) max-lg:px-2 max-lg:py-1">
+              {tm(error)}
             </p>
           )}
-          <Button type="submit" className="w-full" disabled={loading || (mode === "signup" && signupClosed)}>
+          <Button type="submit" size="lg" className="w-full" disabled={loading || (mode === "signup" && signupClosed)}>
             {loading
               ? t("common.loading")
               : mode === "reset"
@@ -267,25 +330,56 @@ function AuthPage() {
           </Button>
           {mode !== "reset" && !(mode === "signup" && signupClosed) && (
             <>
-              <div className="relative py-2 text-center text-xs text-muted-foreground">
-                <span className="bg-glass px-2 relative z-10">{t("auth.or")}</span>
-                <div className="absolute left-0 right-0 top-1/2 -z-0 h-px bg-glass-border" />
+              {/* Am Handy kann hier schon der Baum dahinter stehen: statt Linien ein kleiner Fleck Himmel hinter dem Wort. */}
+              <div className="flex items-center justify-center gap-3 text-sm text-muted-foreground lg:before:h-px lg:before:flex-1 lg:before:bg-current lg:before:opacity-40 lg:after:h-px lg:after:flex-1 lg:after:bg-current lg:after:opacity-40">
+                <span className="max-lg:rounded-full max-lg:bg-(--s-sky) max-lg:px-3">{t("auth.or")}</span>
               </div>
-              <Button type="button" variant="outline" className="w-full" onClick={onGoogle}>
+              <Button type="button" size="lg" variant="outline" className="w-full" onClick={onGoogle}>
+                <GoogleMark />
                 {t("auth.google")}
               </Button>
             </>
           )}
-          <button
-            type="button"
-            onClick={() => switchMode(mode === "signin" ? "signup" : "signin")}
-            className="w-full pt-2 text-center text-xs text-muted-foreground hover:text-foreground"
-          >
-            {mode === "signin" ? t("auth.toggleToSignup") : t("auth.toggleToSignin")}
-          </button>
         </form>
-      </div>
+    </AuthLayout>
+  );
+}
+
+function ModeTabs({ mode, onChange }: { mode: "signin" | "signup"; onChange: (mode: "signin" | "signup") => void }) {
+  const { t } = useI18n();
+  return (
+    <div className="relative mb-6 grid grid-cols-2 rounded-xl bg-card/55 p-1">
+      <span
+        aria-hidden="true"
+        className={`absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-lg bg-card shadow-sm transition-transform dark:bg-primary/25 duration-200 motion-reduce:transition-none ${
+          mode === "signup" ? "translate-x-full" : ""
+        }`}
+      />
+      {(["signin", "signup"] as const).map((m) => (
+        <button
+          key={m}
+          type="button"
+          aria-pressed={mode === m}
+          onClick={() => onChange(m)}
+          className={`relative min-h-11 rounded-lg px-2 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+            mode === m ? "text-foreground" : "text-muted-foreground hover:text-foreground"
+          }`}
+        >
+          {t(`auth.${m}`)}
+        </button>
+      ))}
     </div>
+  );
+}
+
+function GoogleMark() {
+  return (
+    <svg viewBox="0 0 48 48" aria-hidden="true">
+      <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
+      <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
+      <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
+      <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
+    </svg>
   );
 }
 
@@ -301,11 +395,12 @@ function RoleOption({
   return (
     <button
       type="button"
+      aria-pressed={active}
       onClick={onClick}
-      className={`rounded-md border px-3 py-2 text-sm font-medium transition-colors ${
+      className={`min-h-12 rounded-md border px-3 py-2 text-sm font-medium transition-colors ${
         active
-          ? "border-primary bg-primary/15 text-primary"
-          : "border-input bg-background text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+          ? "border-primary bg-primary text-primary-foreground"
+          : "border-input bg-card text-foreground hover:border-primary"
       }`}
     >
       {label}

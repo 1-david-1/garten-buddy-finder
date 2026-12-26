@@ -39,12 +39,14 @@ import { ADDRESS_AFTER_ACCEPTANCE_NOTE, publicLocationLabel } from "@/lib/gig-lo
 import { describeGigStatus, describePayment, isActiveStatus, TONE_CLASSES, type PaymentState } from "@/lib/gig-status";
 import { isPaymentReleasable } from "@/lib/partners";
 import { cn, formatEuros } from "@/lib/utils";
+import { useI18n } from "@/lib/i18n";
 
 export const Route = createFileRoute("/_authenticated/partner/$partnerId")({
   component: PartnerDetailPage,
 });
 
 function PartnerDetailPage() {
+  const { t, tm, intl } = useI18n();
   const { partnerId } = Route.useParams();
   const { navItems } = useAppNavItems();
   const navigate = useNavigate();
@@ -62,14 +64,14 @@ function PartnerDetailPage() {
   const completeMutation = useMutation({
     mutationFn: (gigId: string) => completeFn({ data: { gigId } }),
     onSuccess: (res) => {
-      toastForPayout(res.payout, res.newlyCompleted);
+      toastForPayout(res.payout, res.newlyCompleted, t);
       setConfirmGig(null);
       queryClient.invalidateQueries({ queryKey: ["partner", partnerId] });
       queryClient.invalidateQueries({ queryKey: ["my-partners"] });
       queryClient.invalidateQueries({ queryKey: ["my-gigs"] });
     },
     onError: (err) => {
-      toast.error((err as Error).message);
+      toast.error(tm((err as Error).message));
       // Nach einem Fehler den tatsächlichen Stand neu laden, damit nichts veraltet angezeigt wird
       queryClient.invalidateQueries({ queryKey: ["partner", partnerId] });
     },
@@ -85,12 +87,12 @@ function PartnerDetailPage() {
     onSuccess: (conversationId) => {
       navigate({ to: "/messages/$conversationId", params: { conversationId } });
     },
-    onError: (err) => toast.error((err as Error).message),
+    onError: (err) => toast.error(tm((err as Error).message)),
   });
 
   const data = query.data;
   const isHelperView = data?.relation === "customers";
-  const title = data?.partner.name ?? (isHelperView ? "Kunde" : "Helfer");
+  const title = data?.partner.name ?? (isHelperView ? t("app.common.customer") : t("app.common.helper"));
   const active = (data?.gigs ?? []).filter((g) => isActiveStatus(g.status));
   const history = (data?.gigs ?? []).filter((g) => !isActiveStatus(g.status));
 
@@ -100,7 +102,7 @@ function PartnerDetailPage() {
         <Button asChild variant="ghost" size="sm" className="-ml-2 gap-1.5 text-muted-foreground">
           <Link to="/partner">
             <ArrowLeft className="size-4" />
-            {isHelperView ? "Alle Kunden" : "Alle Helfer"}
+            {isHelperView ? t("app.partnerDetail.allCustomers") : t("app.partnerDetail.allHelpers")}
           </Link>
         </Button>
 
@@ -112,9 +114,9 @@ function PartnerDetailPage() {
         )}
 
         {query.isError && (
-          <Card className="border-glass-border bg-glass">
+          <Card className="border-border bg-card">
             <CardContent className="py-6 text-sm text-destructive">
-              {(query.error as Error)?.message ?? "Die Ansicht konnte nicht geladen werden."}
+              {tm((query.error as Error)?.message) ?? t("app.partnerDetail.thisViewCouldntBeLoaded")}
             </CardContent>
           </Card>
         )}
@@ -125,34 +127,34 @@ function PartnerDetailPage() {
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
                   <h1 className="truncate font-brand text-2xl">{data.partner.name}</h1>
-                  {data.partner.verified && <BadgeCheck className="size-5 text-primary" aria-label="Verifiziert" />}
+                  {data.partner.verified && <BadgeCheck className="size-5 text-primary" aria-label={t("app.common.verified")} />}
                 </div>
                 <p className="text-sm text-muted-foreground">
-                  {isHelperView ? "Kunde" : "Helfer"}
-                  {data.partner.city ? ` · ${data.partner.city}` : ""}
+                  {isHelperView ? t("app.common.customer") : t("app.common.helper")}
+                  {data.partner.city ? t("app.partnerDetail.in", { city: data.partner.city }) : ""}
                 </p>
               </div>
               <Button onClick={() => chatMutation.mutate()} disabled={chatMutation.isPending} className="gap-2">
                 {chatMutation.isPending ? <Loader2 className="size-4 animate-spin" /> : <MessageSquare className="size-4" />}
-                Nachricht schreiben
+                {t("app.common.writeAMessage")}
               </Button>
             </div>
 
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <Stat label="Aktiv" value={String(data.totals.activeCount)} />
-              <Stat label="Abgeschlossen" value={String(data.totals.completedCount)} />
-              <Stat label={isHelperView ? "Bezahlt" : "Bezahlt (von dir)"} value={formatEuros(data.totals.paidCents)} />
+              <Stat label={t("app.common.active")} value={String(data.totals.activeCount)} />
+              <Stat label={t("app.common.completed")} value={String(data.totals.completedCount)} />
+              <Stat label={isHelperView ? t("app.common.paid") : t("app.partnerDetail.paidByYou")} value={formatEuros(data.totals.paidCents, intl)} />
               <Stat
-                label="Zahlung offen"
-                value={formatEuros(data.totals.awaitingPaymentCents)}
+                label={t("app.partnerDetail.paymentOpen")}
+                value={formatEuros(data.totals.awaitingPaymentCents, intl)}
                 highlight={data.totals.awaitingPaymentCents > 0}
               />
             </div>
 
             <section className="space-y-3">
-              <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Aktuell</h2>
+              <h2 className="font-brand text-lg">{t("app.partnerDetail.current")}</h2>
               {active.length === 0 && (
-                <p className="text-sm text-muted-foreground">Gerade ist nichts offen oder geplant.</p>
+                <p className="text-sm text-muted-foreground">{t("app.partnerDetail.nothingIsOpenOrPlanned")}</p>
               )}
               {active.map((g) => (
                 <GigRow key={g.id} gig={g} onRelease={() => setConfirmGig(g)} releasing={completeMutation.isPending} />
@@ -160,8 +162,8 @@ function PartnerDetailPage() {
             </section>
 
             <section className="space-y-3">
-              <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Verlauf</h2>
-              {history.length === 0 && <p className="text-sm text-muted-foreground">Noch keine abgeschlossenen Aufträge.</p>}
+              <h2 className="font-brand text-lg">{t("app.partnerDetail.history")}</h2>
+              {history.length === 0 && <p className="text-sm text-muted-foreground">{t("app.common.noCompletedJobsYet")}</p>}
               {history.map((g) => (
                 <GigRow key={g.id} gig={g} onRelease={() => setConfirmGig(g)} releasing={completeMutation.isPending} />
               ))}
@@ -174,16 +176,16 @@ function PartnerDetailPage() {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {confirmGig?.status === "completed" ? "Zahlung bestätigen?" : "Auftrag abschließen und Zahlung bestätigen?"}
+              {confirmGig?.status === "completed" ? t("app.common.confirmPayment2") : t("app.common.completeJobAndConfirmPayment")}
             </AlertDialogTitle>
             <AlertDialogDescription>
               {confirmGig?.status === "completed"
-                ? `Du bestätigst, dass du den Helfer für „${confirmGig?.title}“ bezahlt hast. GreenMatch überweist kein Geld.`
-                : `Bestätige nur, wenn „${confirmGig?.title}“ erledigt ist und du den Helfer (${formatEuros(confirmGig?.budgetCents ?? 0)}) bezahlt hast. GreenMatch überweist kein Geld.`}
+                ? t("app.partnerDetail.youConfirmThatYouHave", { title: confirmGig?.title })
+                : t("app.partnerDetail.onlyConfirmOnceIsDone", { title: confirmGig?.title, formatEuros: formatEuros(confirmGig?.budgetCents ?? 0, intl) })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={completeMutation.isPending}>Abbrechen</AlertDialogCancel>
+            <AlertDialogCancel disabled={completeMutation.isPending}>{t("app.common.cancel")}</AlertDialogCancel>
             <AlertDialogAction
               disabled={completeMutation.isPending}
               onClick={(e) => {
@@ -191,7 +193,7 @@ function PartnerDetailPage() {
                 if (confirmGig) completeMutation.mutate(confirmGig.id);
               }}
             >
-              {completeMutation.isPending ? "Wird freigegeben …" : "Ja, freigeben"}
+              {completeMutation.isPending ? t("app.partnerDetail.confirming") : t("app.partnerDetail.yesConfirm")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -202,7 +204,7 @@ function PartnerDetailPage() {
 
 function Stat({ label, value, highlight }: { label: string; value: string; highlight?: boolean }) {
   return (
-    <Card className={cn("border-glass-border bg-glass backdrop-blur", highlight && "border-amber-400/40")}>
+    <Card className={cn("border-border bg-card", highlight && "border-warning-line")}>
       <CardContent className="py-3">
         <p className="text-xs text-muted-foreground">{label}</p>
         <p className="mt-0.5 text-lg font-semibold">{value}</p>
@@ -212,6 +214,7 @@ function Stat({ label, value, highlight }: { label: string; value: string; highl
 }
 
 function GigRow({ gig, onRelease, releasing }: { gig: PartnerGig; onRelease: () => void; releasing: boolean }) {
+  const { t, tm, intl } = useI18n();
   const paymentState = gig.paymentState as PaymentState;
   const info = describeGigStatus(gig.status, gig.myRole, { paymentState, hasScheduledDate: !!gig.scheduledAt });
   const payment = describePayment(paymentState, gig.myRole);
@@ -220,17 +223,17 @@ function GigRow({ gig, onRelease, releasing }: { gig: PartnerGig; onRelease: () 
     ((["assigned", "in_progress"].includes(gig.status)) || (gig.status === "completed" && isPaymentReleasable(paymentState)));
 
   return (
-    <Card className={cn("border-glass-border bg-glass backdrop-blur", info.needsAction && "border-amber-400/40")}>
+    <Card className={cn("border-border bg-card", info.needsAction && "border-warning-line")}>
       <CardContent className="space-y-3 py-4">
         <div className="flex flex-wrap items-start justify-between gap-2">
-          <h3 className="min-w-0 flex-1 truncate font-semibold">{gig.title}</h3>
+          <h3 className="min-w-0 flex-1 truncate font-semibold">{tm(gig.title)}</h3>
           <div className="flex flex-wrap items-center gap-1.5">
-            <Badge variant="outline" className={cn("text-[11px]", TONE_CLASSES[info.tone])}>
-              {info.label}
+            <Badge variant="outline" className={cn("text-xs", TONE_CLASSES[info.tone])}>
+              {tm(info.label)}
             </Badge>
             {payment && gig.status !== "cancelled" && (
-              <Badge variant="outline" className={cn("text-[11px]", TONE_CLASSES[payment.tone])}>
-                {payment.label}
+              <Badge variant="outline" className={cn("text-xs", TONE_CLASSES[payment.tone])}>
+                {tm(payment.label)}
               </Badge>
             )}
           </div>
@@ -239,15 +242,15 @@ function GigRow({ gig, onRelease, releasing }: { gig: PartnerGig; onRelease: () 
         <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
           <span className="flex items-center gap-1">
             <CalendarClock className="size-3" />
-            {gig.scheduledAt ? formatBerlinDateTime(gig.scheduledAt) : "Termin wird noch abgestimmt"}
+            {gig.scheduledAt ? formatBerlinDateTime(gig.scheduledAt, intl) : t("app.partnerDetail.appointmentStillBeingArranged")}
           </span>
           <span className="flex items-center gap-1">
             <Clock className="size-3" />
-            {gig.durationMinutes / 60} Std.
+            {t("app.common.hrs", { x: gig.durationMinutes / 60 })}
           </span>
           <span className="flex items-center gap-1">
             <Euro className="size-3" />
-            {formatEuros(gig.budgetCents)}
+            {formatEuros(gig.budgetCents, intl)}
           </span>
           <span className="flex items-center gap-1">
             <MapPin className="size-3" />
@@ -256,25 +259,25 @@ function GigRow({ gig, onRelease, releasing }: { gig: PartnerGig; onRelease: () 
         </div>
 
         {!gig.address && isActiveStatus(gig.status) && gig.myRole === "helper" && (
-          <p className="text-xs text-muted-foreground">{ADDRESS_AFTER_ACCEPTANCE_NOTE}</p>
+          <p className="text-xs text-muted-foreground">{tm(ADDRESS_AFTER_ACCEPTANCE_NOTE)}</p>
         )}
 
         {info.next && (
-          <p className={cn("rounded-md px-3 py-2 text-sm", info.needsAction ? "bg-amber-400/10 text-amber-300" : "bg-muted/40 text-muted-foreground")}>
-            {info.next}
+          <p className={cn("rounded-md px-3 py-2 text-sm", info.needsAction ? "bg-warning-soft text-warning" : "bg-muted/40 text-muted-foreground")}>
+            {tm(info.next)}
           </p>
         )}
 
         <div className="flex flex-wrap gap-2">
           {canRelease && (
-            <Button size="sm" className="gap-1.5 bg-emerald-600 hover:bg-emerald-700" onClick={onRelease} disabled={releasing}>
+            <Button size="sm" className="gap-1.5 " onClick={onRelease} disabled={releasing}>
               <CheckCircle2 className="size-4" />
-              {gig.status === "completed" ? "Zahlung bestätigen" : "Abschließen & Zahlung bestätigen"}
+              {gig.status === "completed" ? t("app.common.confirmPayment") : t("app.common.completeConfirmPayment")}
             </Button>
           )}
           {gig.myRole === "helper" && gig.status === "pending_helper" && (
             <Button asChild size="sm" variant="outline">
-              <Link to="/gigs">Anfrage beantworten</Link>
+              <Link to="/gigs">{t("app.partnerDetail.answerRequest")}</Link>
             </Button>
           )}
         </div>

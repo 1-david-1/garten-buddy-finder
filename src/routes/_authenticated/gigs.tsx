@@ -1,27 +1,13 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  CalendarClock,
-  ClipboardList,
-  Euro,
-  MessageSquare,
-  X,
-  CheckCircle2,
-} from "lucide-react";
+import { ClipboardList, MessageSquare } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { RescheduleBox } from "@/components/booking/reschedule-box";
 import { ContractNotice } from "@/components/contract-notice";
+import { ServiceTile } from "@/components/service-icon";
 import { Button } from "@/components/ui/button";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
 import { HelperRequests } from "@/components/dashboard/helper-requests";
 import { useAppNavItems } from "@/lib/use-app-nav";
@@ -56,7 +42,7 @@ interface PendingBooking {
 }
 
 function GigsPage() {
-  const { t, locale } = useI18n();
+  const { t, tm, locale } = useI18n();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const getDashboardFn = useServerFn(getHelperDashboard);
@@ -72,7 +58,7 @@ function GigsPage() {
   });
 
   const { navItems } = useAppNavItems();
-  const intlLocale = locale === "de" ? "de-DE" : "en-US";
+  const intlLocale = locale === "de" ? "de-DE" : "en-GB";
 
   // Chat starten (für zugewiesene Aufträge)
   const startConversationFn = useServerFn(startConversation);
@@ -87,7 +73,7 @@ function GigsPage() {
         params: { conversationId: result.conversationId },
       });
     },
-    onError: (err) => toast.error((err as Error).message),
+    onError: (err) => toast.error(tm((err as Error).message)),
   });
 
   // Buchungsanfragen annehmen / ablehnen (pending_helper)
@@ -130,20 +116,21 @@ function GigsPage() {
       await queryClient.invalidateQueries({ queryKey: ["helper-gigs"] });
 
       if (variables.accept && result.conversationId) {
-        toast.success("Buchungsanfrage angenommen! Chat wird geöffnet...");
+        toast.success(t("app.common.bookingRequestAcceptedOpeningChat"));
         navigate({
           to: "/messages/$conversationId",
           params: { conversationId: result.conversationId },
         });
       } else {
-        toast.success("Buchungsanfrage abgelehnt.");
+        toast.success(t("app.common.bookingRequestDeclined"));
       }
     },
-    onError: (err) => toast.error((err as Error).message),
+    onError: (err) => toast.error(tm((err as Error).message)),
   });
 
   const pendingBookings: PendingBooking[] = qDashboard.data?.pendingBookings ?? [];
-  const recentGigs = qGigs.data ?? [];
+  // Was oben schon als Anfrage steht, erscheint unten nicht noch einmal
+  const recentGigs = (qGigs.data ?? []).filter((g) => !pendingBookings.some((b) => b.id === g.id));
 
   return (
     <DashboardShell
@@ -151,72 +138,42 @@ function GigsPage() {
       navItems={navItems}
       activeKey="orders"
     >
-      <h1 className="font-brand text-2xl">
-        {t("dashboard.helper.orders.title")}
-      </h1>
-      <p className="mt-1 text-sm text-muted-foreground">
-        {t("dashboard.helper.orders.sub")}
-      </p>
+      <h1 className="font-brand text-3xl">{t("app.gigs.myJobs")}</h1>
 
       {/* Offene Buchungsanfragen */}
       {pendingBookings.length > 0 && (
-        <div className="mt-6">
-          <div className="flex items-center gap-2 mb-3">
-            <h2 className="font-semibold text-base">Offene Buchungsanfragen</h2>
-            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary text-[11px] font-bold text-primary-foreground">
+        <Card className="mt-6 border-border bg-card">
+          <CardHeader className="flex-row items-center justify-between space-y-0">
+            <CardTitle className="font-brand text-xl">{t("app.common.customersAreWaitingForYour")}</CardTitle>
+            <span className="flex h-7 min-w-7 items-center justify-center rounded-full bg-sun px-2 text-sm font-semibold tabular-nums">
               {pendingBookings.length}
             </span>
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {pendingBookings.map((booking) => (
-              <Card
-                key={booking.id}
-                className="relative border-primary/50 bg-glass backdrop-blur overflow-hidden"
-              >
-                <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-primary/8 via-transparent to-transparent" />
-                <CardContent className="relative p-4 space-y-3">
-                  <div className="space-y-1.5">
-                    <div className="flex items-start justify-between gap-2">
-                      <p className="font-semibold leading-tight text-sm">
-                        {booking.title}
+          </CardHeader>
+          <CardContent>
+            <ul className="divide-y divide-border">
+              {pendingBookings.map((booking) => (
+                <li key={booking.id} className="space-y-4 py-5 first:pt-0 last:pb-0">
+                  <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
+                    <div className="min-w-0">
+                      <p className="font-medium leading-snug">{tm(booking.title)}</p>
+                      <p className="mt-0.5 text-sm text-muted-foreground">
+                        {t("app.common.wouldLikeToBookYou", { customerName: booking.customerName })}
+                        {booking.scheduledAt &&
+                          `: ${new Date(booking.scheduledAt).toLocaleString(intlLocale, {
+                            weekday: "short",
+                            day: "2-digit",
+                            month: "2-digit",
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })}`}
                       </p>
-                      <Badge
-                        variant="outline"
-                        className="shrink-0 text-[10px] text-amber-400 border-amber-400/30 bg-amber-400/10"
-                      >
-                        Wartet
-                      </Badge>
                     </div>
-                    <p className="text-xs text-muted-foreground">
-                      <span className="font-medium text-foreground">
-                        {booking.customerName}
-                      </span>{" "}
-                      möchte buchen
-                    </p>
-                    {booking.scheduledAt && (
-                      <p className="text-xs text-muted-foreground flex items-center gap-1">
-                        <CalendarClock className="size-3 shrink-0" />
-                        {new Date(booking.scheduledAt).toLocaleString(
-                          intlLocale,
-                          { weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" },
-                        )}
-                      </p>
-                    )}
-                    <p className="text-xs font-semibold text-primary flex items-center gap-1">
-                      <Euro className="size-3 shrink-0" />
-                      {formatEuros(booking.budgetCents, intlLocale)}
-                    </p>
+                    <p className="font-brand text-xl tabular-nums">{formatEuros(booking.budgetCents, intlLocale)}</p>
                   </div>
                   <ContractNotice partner="customer" />
-                  <RescheduleBox
-                    gigId={booking.id}
-                    status="pending_helper"
-                    scheduledAt={booking.scheduledAt}
-                  />
-                  <div className="flex gap-2">
+                  <RescheduleBox gigId={booking.id} status="pending_helper" scheduledAt={booking.scheduledAt} />
+                  <div className="flex flex-wrap gap-2">
                     <Button
-                      size="sm"
-                      className="flex-1 gap-1.5 text-xs h-8"
                       disabled={respondMutation.isPending}
                       onClick={() =>
                         respondMutation.mutate({
@@ -226,13 +183,10 @@ function GigsPage() {
                         })
                       }
                     >
-                      <CheckCircle2 className="size-3.5" />
-                      Annehmen & Chatten
+                      {t("app.common.acceptAndWrite")}
                     </Button>
                     <Button
                       variant="outline"
-                      size="sm"
-                      className="gap-1.5 text-xs h-8 text-destructive border-destructive/30 hover:bg-destructive/10"
                       disabled={respondMutation.isPending}
                       onClick={() =>
                         respondMutation.mutate({
@@ -242,25 +196,24 @@ function GigsPage() {
                         })
                       }
                     >
-                      <X className="size-3.5" />
-                      Ablehnen
+                      {t("app.common.decline")}
                     </Button>
                   </div>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-        </div>
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
       )}
 
       {/* Eigene Anfragen (Gebote) mit Status */}
       <HelperRequests intlLocale={intlLocale} />
 
       {/* Zugewiesene & laufende Aufträge */}
-      <Card className="mt-6 border-glass-border bg-glass backdrop-blur">
+      <Card className="mt-6 border-border bg-card">
         <CardHeader>
-          <CardTitle className="font-brand text-lg">
-            {t("dashboard.helper.orders.title")}
+          <CardTitle className="font-brand text-xl">
+            {t("app.common.allJobs")}
           </CardTitle>
         </CardHeader>
         <CardContent>
@@ -270,7 +223,7 @@ function GigsPage() {
             </p>
           ) : qGigs.isError ? (
             <p className="text-sm text-destructive">
-              {(qGigs.error as Error)?.message ?? t("dashboard.helper.error.body")}
+              {tm((qGigs.error as Error)?.message) ?? t("dashboard.helper.error.body")}
             </p>
           ) : !recentGigs.length ? (
             <div className="flex flex-col items-center gap-2 py-10 text-center">
@@ -280,153 +233,89 @@ function GigsPage() {
               </p>
             </div>
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>
-                    {t("dashboard.helper.orders.col.title")}
-                  </TableHead>
-                  <TableHead className="hidden sm:table-cell">
-                    {t("dashboard.helper.orders.col.customer")}
-                  </TableHead>
-                  <TableHead className="hidden md:table-cell">
-                    {t("dashboard.helper.orders.col.date")}
-                  </TableHead>
-                  <TableHead>
-                    {t("dashboard.helper.orders.col.amount")}
-                  </TableHead>
-                  <TableHead>
-                    {t("dashboard.helper.orders.col.status")}
-                  </TableHead>
-                  <TableHead className="text-right">Nachricht</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {recentGigs.map((gig) => {
-                  const info = describeGigStatus(gig.status, "helper", {
-                    paymentState: gig.paymentState as PaymentState,
-                    hasScheduledDate: !!gig.scheduledAt,
-                  });
-                  const payment = describePayment(gig.paymentState as PaymentState, "helper");
-                  return (
-                  <TableRow key={gig.id} className={info.needsAction ? "bg-amber-400/5" : undefined}>
-                    <TableCell className="font-medium">
-                      <div>{gig.title}</div>
-                      {info.next && <p className="mt-0.5 max-w-xs text-xs font-normal text-muted-foreground">{info.next}</p>}
-                      {/* Offene Anfragen haben das Kästchen schon in der Karte darüber */}
-                      {gig.status === "assigned" && (
-                        <div className="mt-2 max-w-sm">
-                          <RescheduleBox
-                            gigId={gig.id}
-                            status={gig.status}
-                            scheduledAt={gig.scheduledAt}
-                          />
+            <ul className="divide-y divide-border">
+              {recentGigs.map((gig) => {
+                const info = describeGigStatus(gig.status, "helper", {
+                  paymentState: gig.paymentState as PaymentState,
+                  hasScheduledDate: !!gig.scheduledAt,
+                });
+                const payment = describePayment(gig.paymentState as PaymentState, "helper");
+                const isRequest = gig.status === "pending_helper";
+                const canCancel = isRequest || gig.status === "assigned";
+                return (
+                  <li key={gig.id} className="flex gap-3 py-5 first:pt-0 last:pb-0">
+                    <ServiceTile type={gig.serviceType} className="size-11" />
+                    <div className="min-w-0 flex-1 space-y-2">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="font-medium leading-snug">{tm(gig.title)}</p>
+                          <p className="mt-0.5 text-sm text-muted-foreground">
+                            {gig.customerName}
+                            {gig.scheduledAt &&
+                              `, ${new Date(gig.scheduledAt).toLocaleDateString(intlLocale, { timeZone: "Europe/Berlin" })}`}
+                          </p>
                         </div>
-                      )}
-                    </TableCell>
-                    <TableCell className="hidden text-muted-foreground sm:table-cell">
-                      {gig.customerName}
-                    </TableCell>
-                    <TableCell className="hidden text-muted-foreground md:table-cell">
-                      {gig.scheduledAt
-                        ? new Date(gig.scheduledAt).toLocaleDateString(intlLocale, { timeZone: "Europe/Berlin" })
-                        : "—"}
-                    </TableCell>
-                    <TableCell>
-                      {formatEuros(gig.budgetCents, intlLocale)}
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex flex-col items-start gap-1">
+                        <p className="shrink-0 font-medium tabular-nums">{formatEuros(gig.budgetCents, intlLocale)}</p>
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
                         <Badge variant="outline" className={TONE_CLASSES[info.tone]}>
-                          {info.label}
+                          {tm(info.label)}
                         </Badge>
                         {payment && gig.status !== "cancelled" && (
-                          <Badge variant="outline" className={`text-[10px] ${TONE_CLASSES[payment.tone]}`}>
-                            {payment.label}
+                          <Badge variant="outline" className={TONE_CLASSES[payment.tone]}>
+                            {tm(payment.label)}
                           </Badge>
                         )}
                       </div>
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <div className="flex justify-end gap-2">
-                        {gig.status === "pending_helper" || gig.status === "assigned" ? (
-                          <>
-                            {/* Annehmen gibt es nur bei einer offenen Anfrage - bei einem bestätigten Auftrag wäre der Knopf wirkungslos */}
-                            {gig.status === "pending_helper" && (
-                            // Vermittlerhinweis steht in der Karte „Anfragen“ darüber und in der Auftragsbestätigung
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className="h-8 text-xs gap-1"
-                              disabled={respondMutation.isPending}
-                              onClick={() =>
-                                respondMutation.mutate({
-                                  gigId: gig.id,
-                                  accept: true,
-                                  customerId: gig.customerId,
-                                })
-                              }
-                            >
-                              <CheckCircle2 className="size-3" />
-                              {gig.scheduledAt ? "Termin bestätigen" : "Anfrage annehmen"}
-                            </Button>
-                            )}
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className="h-8 text-xs gap-1 text-destructive border-destructive/30 hover:bg-destructive/10"
-                              disabled={respondMutation.isPending}
-                              onClick={() =>
-                                respondMutation.mutate({
-                                  gigId: gig.id,
-                                  accept: false,
-                                  customerId: gig.customerId,
-                                })
-                              }
-                            >
-                              <X className="size-3" />
-                              {gig.status === "assigned" ? "Absagen" : "Ablehnen"}
-                            </Button>
-                            {gig.status === "assigned" && (
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                onClick={() =>
-                                  messageMutation.mutate({
-                                    otherUserId: gig.customerId,
-                                    gigId: gig.id,
-                                  })
-                                }
-                                disabled={messageMutation.isPending}
-                                title="Chat starten"
-                              >
-                                <MessageSquare className="size-4" />
-                              </Button>
-                            )}
-                          </>
-                        ) : (
+                      {info.next && <p className="max-w-2xl text-sm text-muted-foreground">{tm(info.next)}</p>}
+                      {/* Offene Anfragen haben das Kästchen schon in der Karte darüber */}
+                      {gig.status === "assigned" && (
+                        <RescheduleBox gigId={gig.id} status={gig.status} scheduledAt={gig.scheduledAt} />
+                      )}
+                      <div className="flex flex-wrap gap-2 pt-1">
+                        {/* Annehmen gibt es nur bei einer offenen Anfrage - bei einem bestätigten Auftrag wäre der Knopf wirkungslos.
+                            Der Vermittlerhinweis steht in der Karte darüber und in der Auftragsbestätigung. */}
+                        {isRequest && (
+                          <Button
+                            size="sm"
+                            disabled={respondMutation.isPending}
+                            onClick={() =>
+                              respondMutation.mutate({ gigId: gig.id, accept: true, customerId: gig.customerId })
+                            }
+                          >
+                            {gig.scheduledAt ? t("app.common.confirmAppointment") : t("app.gigs.acceptRequest")}
+                          </Button>
+                        )}
+                        {!isRequest && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={messageMutation.isPending}
+                            onClick={() => messageMutation.mutate({ otherUserId: gig.customerId, gigId: gig.id })}
+                          >
+                            <MessageSquare />
+                            {t("app.gigs.message")}
+                          </Button>
+                        )}
+                        {canCancel && (
                           <Button
                             size="sm"
                             variant="ghost"
+                            className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                            disabled={respondMutation.isPending}
                             onClick={() =>
-                              messageMutation.mutate({
-                                otherUserId: gig.customerId,
-                                gigId: gig.id,
-                              })
+                              respondMutation.mutate({ gigId: gig.id, accept: false, customerId: gig.customerId })
                             }
-                            disabled={messageMutation.isPending}
-                            title="Chat starten"
                           >
-                            <MessageSquare className="size-4" />
+                            {gig.status === "assigned" ? t("app.common.cancel2") : t("app.common.decline")}
                           </Button>
                         )}
                       </div>
-                    </TableCell>
-                  </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
           )}
         </CardContent>
       </Card>

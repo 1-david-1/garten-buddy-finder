@@ -25,6 +25,7 @@ import {
 import { respondToBooking } from "@/lib/service-listings.functions";
 import { useAppNavItems } from "@/lib/use-app-nav";
 import { supabase } from "@/integrations/supabase/client";
+import { useI18n } from "@/lib/i18n";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -40,6 +41,7 @@ export const Route = createFileRoute(
 });
 
 function ConversationDetail() {
+  const { t, tm, intl } = useI18n();
   const { conversationId } = Route.useParams();
   const { conversation } = Route.useLoaderData();
   const { navItems } = useAppNavItems();
@@ -75,12 +77,12 @@ function ConversationDetail() {
     mutationFn: (input: { gigId: string; scheduledAt: string }) =>
       proposeDateFn({ data: input }),
     onSuccess: (res) => {
-      toast.success("Terminvorschlag gesendet!");
-      if (res?.guardian) toast.info(res.guardian.message);
+      toast.success(t("app.common.suggestedAppointmentSent"));
+      if (res?.guardian) toast.info(tm(res.guardian.message));
       queryClient.invalidateQueries({ queryKey: ["gig", conversation.gigId] });
       setDateProposal("");
     },
-    onError: (err) => toast.error((err as Error).message),
+    onError: (err) => toast.error(tm((err as Error).message)),
   });
 
   const respondMutation = useMutation({
@@ -89,10 +91,10 @@ function ConversationDetail() {
       return input;
     },
     onSuccess: (input) => {
-      toast.success(input.accept ? "Termin bestätigt!" : "Anfrage abgelehnt.");
+      toast.success(input.accept ? t("app.chat.appointmentConfirmed") : t("app.chat.requestDeclined"));
       queryClient.invalidateQueries({ queryKey: ["gig", conversation.gigId] });
     },
-    onError: (err) => toast.error((err as Error).message),
+    onError: (err) => toast.error(tm((err as Error).message)),
   });
 
   useEffect(() => {
@@ -105,14 +107,14 @@ function ConversationDetail() {
       })
       .catch(
         () =>
-          active && toast.error("Nachrichten konnten nicht geladen werden."),
+          active && toast.error(t("app.chat.messagesCouldntBeLoaded")),
       )
       .finally(() => active && setIsLoading(false));
     void markRead({ data: { conversationId } });
     return () => {
       active = false;
     };
-  }, [conversationId, getMessages, markRead]);
+  }, [conversationId, getMessages, markRead, t]);
 
   useEffect(() => {
     const channel = supabase
@@ -155,7 +157,7 @@ function ConversationDetail() {
   }, [conversationId, markRead]);
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }, [messages]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -173,8 +175,8 @@ function ConversationDetail() {
     } catch (error) {
       toast.error(
         error instanceof Error
-          ? error.message
-          : "Nachricht konnte nicht gesendet werden.",
+          ? tm(error.message)
+          : t("app.chat.theMessageCouldntBeSent"),
       );
     } finally {
       setIsSending(false);
@@ -183,23 +185,23 @@ function ConversationDetail() {
 
   return (
     <DashboardShell
-      title="Nachrichten"
+      title={t("app.common.messages")}
       navItems={navItems}
       activeKey="messages"
     >
-      <section className="flex min-h-[calc(100vh-13rem)] flex-col overflow-hidden rounded-xl border border-border/50 bg-card">
-        <header className="flex flex-col gap-3 border-b border-border/50 bg-muted/30 px-4 py-3">
-          <div className="flex items-center gap-3">
+      <section className="flex min-h-[calc(100dvh-13rem)] max-w-4xl flex-col overflow-hidden rounded-xl border border-border bg-card">
+        <header className="flex flex-col gap-3 border-b border-border bg-muted/30 px-4 py-3">
+          <div className="flex flex-wrap items-center gap-3">
             <div className="flex size-10 items-center justify-center rounded-full bg-primary/15 font-medium text-primary">
               {conversation.otherUser.displayName.slice(0, 2).toUpperCase()}
             </div>
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0 flex-1 basis-[60%] sm:basis-0">
               <h1 className="truncate font-medium">
                 {conversation.otherUser.displayName}
               </h1>
               {conversation.contextLabel && (
                 <p className="truncate text-xs text-muted-foreground">
-                  {conversation.contextLabel}
+                  {tm(conversation.contextLabel)}
                 </p>
               )}
             </div>
@@ -210,17 +212,17 @@ function ConversationDetail() {
             />
           </div>
           {gigQuery.data?.gig && (
-            <div className="flex items-center justify-between gap-2 rounded-xl border border-primary/20 bg-primary/5 p-2">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
               <div className="flex flex-col">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-primary">
+                <span className="text-sm font-medium">
                   {gigQuery.data.gig.status === "pending_helper"
-                    ? "Termin-Abstimmung"
-                    : "Auftrags-Status"}
+                    ? t("app.chat.arrangeAnAppointment")
+                    : t("app.common.appointment")}
                 </span>
-                <span className="text-xs font-medium">
+                <span className="text-sm text-muted-foreground">
                   {gigQuery.data.gig.scheduled_at
-                    ? new Date(gigQuery.data.gig.scheduled_at).toLocaleString("de-DE")
-                    : "Noch kein Termin festgelegt"}
+                    ? new Date(gigQuery.data.gig.scheduled_at).toLocaleString(intl, { dateStyle: "medium", timeStyle: "short" })
+                    : t("app.chat.noAppointmentSetYet")}
                 </span>
               </div>
               <div className="flex items-center gap-2">
@@ -233,11 +235,10 @@ function ConversationDetail() {
                       type="datetime-local"
                       value={dateProposal}
                       onChange={(e) => setDateProposal(e.target.value)}
-                      className="h-7 w-36 text-xs"
+                      className="w-52"
                     />
                     <Button
                       size="sm"
-                      className="h-7 text-xs"
                       disabled={!dateProposal || proposeDateMutation.isPending}
                       onClick={() =>
                         proposeDateMutation.mutate({
@@ -246,7 +247,7 @@ function ConversationDetail() {
                         })
                       }
                     >
-                      Senden
+                      {t("app.common.send")}
                     </Button>
                   </div>
                 )}
@@ -258,7 +259,6 @@ function ConversationDetail() {
                     <ContractNotice partner="customer" />
                     <Button
                       size="sm"
-                      className="h-7 text-xs"
                       disabled={respondMutation.isPending}
                       onClick={() =>
                         respondMutation.mutate({
@@ -268,12 +268,12 @@ function ConversationDetail() {
                         })
                       }
                     >
-                      Bestätigen
+                      {t("app.common.confirm")}
                     </Button>
                     <Button
                       size="sm"
                       variant="outline"
-                      className="h-7 text-xs text-destructive"
+                      className="text-destructive"
                       disabled={respondMutation.isPending}
                       onClick={() =>
                         respondMutation.mutate({
@@ -283,7 +283,7 @@ function ConversationDetail() {
                         })
                       }
                     >
-                      Ablehnen
+                      {t("app.common.decline")}
                     </Button>
                   </div>
                 )}
@@ -294,7 +294,7 @@ function ConversationDetail() {
         <main className="flex-1 space-y-3 overflow-y-auto p-4">
           {isLoading ? (
             <p className="py-8 text-center text-sm text-muted-foreground">
-              Lade Nachrichten…
+              {t("app.chat.loadingMessages")}
             </p>
           ) : messages.length ? (
             messages.map((message) => {
@@ -306,15 +306,15 @@ function ConversationDetail() {
                   className={`flex ${fromOtherUser ? "justify-start" : "justify-end"}`}
                 >
                   <div
-                    className={`max-w-[80%] rounded-lg px-3 py-2 ${fromOtherUser ? "bg-muted" : "bg-primary text-primary-foreground"}`}
+                    className={`max-w-[80%] rounded-2xl px-4 py-2.5 ${fromOtherUser ? "rounded-bl-md bg-secondary" : "rounded-br-md bg-primary text-primary-foreground"}`}
                   >
-                    <p className="whitespace-pre-wrap break-words text-sm">
+                    <p className="whitespace-pre-wrap break-words">
                       {message.body}
                     </p>
                     <p
-                      className={`mt-1 text-right text-xs ${fromOtherUser ? "text-muted-foreground" : "text-primary-foreground/70"}`}
+                      className={`mt-1 text-right text-xs ${fromOtherUser ? "text-muted-foreground" : "text-primary-foreground/90"}`}
                     >
-                      {new Date(message.createdAt).toLocaleTimeString("de-DE", {
+                      {new Date(message.createdAt).toLocaleTimeString(intl, {
                         hour: "2-digit",
                         minute: "2-digit",
                       })}
@@ -325,28 +325,28 @@ function ConversationDetail() {
             })
           ) : (
             <p className="py-8 text-center text-sm text-muted-foreground">
-              Noch keine Nachrichten. Schreibe die erste Nachricht.
+              {t("app.chat.noMessagesYetWriteThe")}
             </p>
           )}
           <div ref={messagesEndRef} />
         </main>
         {containsPrivateContact(input) ? (
           <p className="border-t border-destructive/40 bg-destructive/10 px-4 py-2 text-xs text-destructive">
-            {CONTACT_WARNING}
+            {tm(CONTACT_WARNING)}
           </p>
         ) : (
-          <p className="border-t border-border/50 bg-muted/20 px-4 py-1.5 text-[11px] text-muted-foreground">
-            Tausche keine privaten Kontaktdaten aus. Bei akuter Gefahr: Notruf 112.
+          <p className="border-t border-border bg-muted/20 px-4 py-1.5 text-xs text-muted-foreground">
+            {t("app.chat.dontSharePrivateContactDetails")}
           </p>
         )}
         <form
-          className="flex items-end gap-3 border-t border-border/50 bg-muted/30 p-3"
+          className="flex items-end gap-3 border-t border-border bg-muted/30 p-3"
           onSubmit={handleSubmit}
         >
           <Textarea
             value={input}
             onChange={(event) => setInput(event.target.value)}
-            placeholder="Nachricht schreiben…"
+            placeholder={t("app.chat.writeAMessage")}
             className="min-h-11 max-h-32 resize-none"
             disabled={isSending}
             maxLength={4000}
@@ -355,7 +355,7 @@ function ConversationDetail() {
             type="submit"
             size="icon"
             disabled={isSending || !input.trim()}
-            aria-label="Nachricht senden"
+            aria-label={t("app.chat.sendMessage")}
           >
             <Send />
           </Button>

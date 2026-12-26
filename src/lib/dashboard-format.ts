@@ -8,8 +8,8 @@ import { BERLIN_TIME_ZONE } from "@/lib/berlin-time";
 import { OTHER_SERVICE } from "@/lib/customer-dashboard-data";
 import { SERVICE_TYPES } from "@/lib/service-types";
 
-export const euros = (cents: number) =>
-  (cents / 100).toLocaleString("de-DE", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
+export const euros = (cents: number, locale: string = "de-DE") =>
+  (cents / 100).toLocaleString(locale, { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
 
 /** Farbe eines Auftragsstatus-Bereichs - dieselbe in Ring, Legende und Fortschritt. */
 export const GROUP_COLORS = {
@@ -18,13 +18,11 @@ export const GROUP_COLORS = {
   done: "var(--chart-1)",
 } as const;
 
-/** Trennt das Emoji vom Namen: "🌿 Rasenmähen" -> { emoji: "🌿", name: "Rasenmähen" }. */
-export function serviceParts(value: string): { emoji: string; name: string } {
-  if (value === OTHER_SERVICE) return { emoji: "➕", name: "Weitere" };
+/** Name einer Leistung zum Anzeigen. Das passende Symbol liefert <ServiceIcon>. */
+export function serviceParts(value: string): { name: string } {
+  if (value === OTHER_SERVICE) return { name: "Weitere" };
   const label = SERVICE_TYPES.find((s) => s.value === value)?.label;
-  if (!label) return { emoji: "🌱", name: value.charAt(0).toUpperCase() + value.slice(1) };
-  const [emoji, ...rest] = label.split(" ");
-  return { emoji, name: rest.join(" ") || emoji };
+  return { name: label ?? value.charAt(0).toUpperCase() + value.slice(1) };
 }
 
 /** Eine feste, stimmige Farbe je Name (Grün bis Blau), damit Avatare ohne Foto unterscheidbar sind. */
@@ -32,12 +30,12 @@ export function tintFor(name: string): CSSProperties {
   let hash = 0;
   for (let i = 0; i < name.length; i++) hash = (hash * 31 + name.charCodeAt(i)) >>> 0;
   const hue = 110 + (hash % 120);
-  return { backgroundColor: `oklch(0.34 0.07 ${hue})`, color: `oklch(0.9 0.08 ${hue})` };
+  return { backgroundColor: `oklch(0.92 0.05 ${hue})`, color: `oklch(0.36 0.08 ${hue})` };
 }
 
 /** "Mi., 19.11." - Wochentag und Tag in deutscher Ortszeit. */
-export const formatDayShort = (iso: string) =>
-  new Date(iso).toLocaleDateString("de-DE", {
+export const formatDayShort = (iso: string, locale: string = "de-DE") =>
+  new Date(iso).toLocaleDateString(locale, {
     timeZone: BERLIN_TIME_ZONE,
     weekday: "short",
     day: "2-digit",

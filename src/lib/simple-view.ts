@@ -229,28 +229,41 @@ export interface SimpleHelperEntry {
   needsYou: boolean;
 }
 
-const longDay = (iso: string) =>
-  new Date(iso).toLocaleDateString("de-DE", {
+const longDay = (iso: string, locale: string) =>
+  new Date(iso).toLocaleDateString(locale, {
     timeZone: BERLIN_TIME_ZONE,
     weekday: "long",
     day: "numeric",
     month: "long",
   });
-const clock = (iso: string) =>
-  new Date(iso).toLocaleTimeString("de-DE", {
+const clock = (iso: string, locale: string) =>
+  new Date(iso).toLocaleTimeString(locale, {
     timeZone: BERLIN_TIME_ZONE,
     hour: "numeric",
     minute: "2-digit",
   });
 
 /** "heute um 10:00 Uhr", "morgen um 9:00 Uhr" oder "am Dienstag, 29. Dezember um 10:00 Uhr" */
-export function whenInWords(iso: string, now: Date = new Date()): string {
+export function whenInWords(
+  iso: string,
+  now: Date = new Date(),
+  locale: string = "de-DE",
+): string {
   const rel = relativeDay(iso, now);
+  if (locale !== "de-DE") {
+    const day =
+      rel === "Heute"
+        ? "today"
+        : rel === "Morgen"
+          ? "tomorrow"
+          : `on ${longDay(iso, locale)}`;
+    return `${day} at ${clock(iso, locale)}`;
+  }
   const day =
     rel === "Heute" || rel === "Morgen"
       ? rel.toLowerCase()
-      : `am ${longDay(iso)}`;
-  return `${day} um ${clock(iso)} Uhr`;
+      : `am ${longDay(iso, locale)}`;
+  return `${day} um ${clock(iso, locale)} Uhr`;
 }
 
 /** Technische Titel aus der Direktbuchung in normale Worte: "Buchungsanfrage: rasenmähen" -> "Rasenmähen" */

@@ -17,12 +17,14 @@ import {
 } from "@/lib/service-listings.functions";
 import { QueryErrorCard } from "@/components/query-error-card";
 import { toast } from "sonner";
+import { useI18n } from "@/lib/i18n";
 
 export const Route = createFileRoute("/_authenticated/sell/edit/$id")({
   component: EditListingPage,
 });
 
 function EditListingPage() {
+  const { t, tm } = useI18n();
   const { navItems } = useAppNavItems();
   const { id } = Route.useParams();
   const navigate = useNavigate();
@@ -62,20 +64,20 @@ function EditListingPage() {
   const updateMutation = useMutation({
     mutationFn: () => updateFn({ data: { id, data: value } }),
     onSuccess: () => {
-      toast.success("Angebot aktualisiert");
+      toast.success(t("app.sellEdit.listingUpdated"));
       navigate({ to: "/sell" });
     },
-    onError: (err) => toast.error((err as Error).message),
+    onError: (err) => toast.error(tm((err as Error).message)),
   });
 
   if (listingQuery.isLoading || (listingQuery.data && !loaded)) {
     return (
       <DashboardShell
-        title="Angebot bearbeiten"
+        title={t("app.sellEdit.editListing")}
         navItems={navItems}
         activeKey="sell"
       >
-        <p className="text-sm text-muted-foreground">Lädt…</p>
+        <p className="text-sm text-muted-foreground">{t("app.common.loading2")}</p>
       </DashboardShell>
     );
   }
@@ -83,7 +85,7 @@ function EditListingPage() {
   if (listingQuery.isError) {
     return (
       <DashboardShell
-        title="Angebot bearbeiten"
+        title={t("app.sellEdit.editListing")}
         navItems={navItems}
         activeKey="sell"
       >
@@ -95,11 +97,11 @@ function EditListingPage() {
   if (!listingQuery.data) {
     return (
       <DashboardShell
-        title="Angebot bearbeiten"
+        title={t("app.sellEdit.editListing")}
         navItems={navItems}
         activeKey="sell"
       >
-        <p className="text-sm text-muted-foreground">Angebot nicht gefunden.</p>
+        <p className="text-sm text-muted-foreground">{t("app.sellEdit.listingNotFound")}</p>
       </DashboardShell>
     );
   }
@@ -108,7 +110,7 @@ function EditListingPage() {
 
   return (
     <DashboardShell
-      title="Angebot bearbeiten"
+      title={t("app.sellEdit.editListing")}
       navItems={navItems}
       activeKey="sell"
     >
@@ -116,16 +118,15 @@ function EditListingPage() {
         <Button asChild variant="ghost" size="sm" className="mb-2 -ml-2">
           <Link to="/sell">
             <ChevronLeft className="size-4 mr-1" />
-            Zurück zu meinen Angeboten
+            {t("app.common.backToMyListings")}
           </Link>
         </Button>
-        <h1 className="font-brand text-2xl">Angebot bearbeiten</h1>
+        <h1 className="font-brand text-3xl">{t("app.sellEdit.editListing")}</h1>
       </div>
 
       {isSold ? (
         <p className="text-sm text-muted-foreground">
-          Dieses Angebot wurde bereits verkauft und kann nicht mehr bearbeitet
-          werden.
+          {t("app.sellEdit.thisListingHasAlreadyBeen")}
         </p>
       ) : (
         <>
@@ -141,8 +142,8 @@ function EditListingPage() {
               disabled={updateMutation.isPending}
             >
               {updateMutation.isPending
-                ? "Wird gespeichert…"
-                : "Änderungen speichern"}
+                ? t("app.common.saving2")
+                : t("app.sellEdit.saveChanges")}
             </Button>
           </div>
         </>

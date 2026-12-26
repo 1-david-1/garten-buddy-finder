@@ -5,12 +5,14 @@ import { getMyRoles } from "@/lib/roles.functions";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { QueryErrorCard } from "@/components/query-error-card";
+import { useI18n } from "@/lib/i18n";
 
 export const Route = createFileRoute("/_authenticated/sell")({
   component: SellLayout,
 });
 
 function SellLayout() {
+  const { t } = useI18n();
   const getRoles = useServerFn(getMyRoles);
   const { data, isLoading, isError, error } = useQuery({
     queryKey: ["my-roles"],
@@ -20,7 +22,7 @@ function SellLayout() {
   if (isLoading) {
     return (
       <div className="mx-auto max-w-6xl px-4 py-10">
-        <p className="text-sm text-muted-foreground">Lädt…</p>
+        <p className="text-sm text-muted-foreground">{t("app.common.loading2")}</p>
       </div>
     );
   }
@@ -38,15 +40,14 @@ function SellLayout() {
   if (!isHelper) {
     return (
       <div className="mx-auto max-w-lg px-4 py-16">
-        <Card className="border-glass-border bg-glass backdrop-blur">
+        <Card className="border-border bg-card">
           <CardContent className="flex flex-col items-center gap-3 py-10 text-center">
-            <h3 className="font-semibold">Nur für Helfer</h3>
+            <h3 className="font-semibold">{t("app.sellRoute.forHelpersOnly")}</h3>
             <p className="text-sm text-muted-foreground">
-              Eigene Angebote gibt es nur im Helfer-Konto. Möchtest du auch helfen,
-              lege dafür bitte ein zweites Konto mit einer anderen E-Mail-Adresse an.
+              {t("app.sellRoute.onlyHelperAccountsCanHave")}
             </p>
             <Button asChild className="mt-2">
-              <Link to="/dashboard">Zur Übersicht</Link>
+              <Link to="/dashboard">{t("app.sellRoute.toTheOverview")}</Link>
             </Button>
           </CardContent>
         </Card>

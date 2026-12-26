@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { useNavigate } from "@tanstack/react-router";
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -19,10 +20,22 @@ const Ctx = createContext<AuthCtx>({
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
+  const navigate = useNavigate();
+
+  // Ist ein Link aus einer E-Mail abgelaufen, landet man auf der Startseite und der Grund steht nur hinter dem #.
+  // Die Anmeldeseite kann ihn erklären.
+  useEffect(() => {
+    const { pathname, hash } = window.location;
+    if (pathname === "/" && hash.includes("error_code=")) {
+      navigate({ to: "/auth", hash: hash.slice(1), replace: true });
+    }
+  }, [navigate]);
 
   useEffect(() => {
     try {
-      const { data: sub } = supabase.auth.onAuthStateChange((_event, s) => {
+      const { data: sub } = supabase.auth.onAuthStateChange((event, s) => {
+        // Der Link aus „Passwort vergessen“ führt immer zum neuen Passwort, egal auf welcher Seite er ankommt.
+        if (event === "PASSWORD_RECOVERY") navigate({ to: "/passwort-neu", replace: true });
         setSession(s);
         setLoading(false);
       });
@@ -43,7 +56,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       console.warn("[Auth] Supabase auth initialization failed:", err);
       setLoading(false);
     }
-  }, []);
+  }, [navigate]);
 
   const signOut = async () => {
     try {

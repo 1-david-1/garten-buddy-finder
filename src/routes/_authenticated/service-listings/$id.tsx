@@ -8,6 +8,7 @@ import { useAppNavItems } from "@/lib/use-app-nav";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { ContractNotice } from "@/components/contract-notice";
+import { ServiceTile } from "@/components/service-icon";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -41,6 +42,7 @@ import {
 } from "@/lib/service-listings.functions";
 import { startConversation } from "@/lib/messaging.functions";
 import { toast } from "sonner";
+import { useI18n } from "@/lib/i18n";
 
 export const Route = createFileRoute("/_authenticated/service-listings/$id")({
   component: ServiceListingDetailPage,
@@ -50,18 +52,19 @@ function serviceTypeLabel(value: string) {
   return SERVICE_TYPES.find((s) => s.value === value)?.label ?? value;
 }
 
-function formatTimeRemaining(endTime: string | null): string {
+function formatTimeRemaining(endTime: string | null, t: ReturnType<typeof useI18n>["t"]): string {
   if (!endTime) return "";
   const diffMs = new Date(endTime).getTime() - Date.now();
-  if (diffMs <= 0) return "Auktion beendet";
+  if (diffMs <= 0) return t("app.listingDetail.auctionEnded");
   const hours = Math.floor(diffMs / (1000 * 60 * 60));
   if (hours < 1)
-    return `${Math.max(1, Math.floor(diffMs / (1000 * 60)))} Minuten verbleibend`;
-  if (hours < 24) return `${hours} Stunden verbleibend`;
-  return `${Math.floor(hours / 24)} Tage verbleibend`;
+    return t("app.listingDetail.minutesLeft", { x: Math.max(1, Math.floor(diffMs / (1000 * 60))) });
+  if (hours < 24) return t("app.listingDetail.hoursLeft", { hours });
+  return t("app.listingDetail.daysLeft", { x: Math.floor(hours / 24) });
 }
 
 function ServiceListingDetailPage() {
+  const { t, tm, intl } = useI18n();
   const { navItems } = useAppNavItems();
   const { id } = Route.useParams();
   const { user } = useAuth();
@@ -116,7 +119,7 @@ function ServiceListingDetailPage() {
       queryClient.invalidateQueries({ queryKey: ["service-listing", id] });
       queryClient.invalidateQueries({ queryKey: ["auction-bids", id] });
     },
-    onError: (err) => toast.error((err as Error).message),
+    onError: (err) => toast.error(tm((err as Error).message)),
   });
 
   // Auto-close ended auctions once, when viewed (idempotent server-side).
@@ -130,7 +133,7 @@ function ServiceListingDetailPage() {
 
   /** Adresse für den Server; die Knöpfe sind erst aktiv, wenn sie vollständig ist. */
   const requireAddress = () => {
-    if (!isJobAddressComplete(jobAddress)) throw new Error("Bitte gib die vollständige Adresse in Freiburg an.");
+    if (!isJobAddressComplete(jobAddress)) throw new Error(t("app.listingDetail.pleaseEnterTheFullAddress"));
     return jobAddress;
   };
   const addressOk = isJobAddressComplete(jobAddress);
@@ -138,18 +141,18 @@ function ServiceListingDetailPage() {
   const purchaseMutation = useMutation({
     mutationFn: async () => purchaseFn({ data: { listingId: id, buyNow: true, ...requireAddress() } }),
     onSuccess: (gig) => {
-      toast.success("Gebucht! Schlage jetzt einen Termin vor. Der Helfer muss den Auftrag noch bestätigen.");
-      if (gig.guardian) toast.info(gig.guardian.message);
+      toast.success(t("app.listingDetail.bookedNowSuggestAnAppointment"));
+      if (gig.guardian) toast.info(tm(gig.guardian.message));
       navigate({ to: "/my-gigs" });
     },
-    onError: (err) => toast.error((err as Error).message),
+    onError: (err) => toast.error(tm((err as Error).message)),
   });
 
   const bookingMutation = useMutation({
     mutationFn: async () => {
       const start = new Date(bookingStart);
       const end = bookingEnd ? new Date(bookingEnd) : null;
-      if (end && end <= start) throw new Error("Das Ende muss nach dem Beginn liegen.");
+      if (end && end <= start) throw new Error(t("app.listingDetail.theEndHasToBe"));
       return purchaseWithScheduleFn({
         data: {
           listingId: id,
@@ -161,12 +164,12 @@ function ServiceListingDetailPage() {
       });
     },
     onSuccess: (gig) => {
-      if (gig.guardian) toast.info(gig.guardian.message);
-      toast.success("Anfrage gesendet – der Helfer wird benachrichtigt");
+      if (gig.guardian) toast.info(tm(gig.guardian.message));
+      toast.success(t("app.listingDetail.requestSentTheHelperWill"));
       setBookingDialogOpen(false);
       navigate({ to: "/my-gigs" });
     },
-    onError: (err) => toast.error((err as Error).message),
+    onError: (err) => toast.error(tm((err as Error).message)),
   });
 
   const startConversationFn = useServerFn(startConversation);
@@ -181,20 +184,20 @@ function ServiceListingDetailPage() {
         params: { conversationId: result.conversationId },
       });
     },
-    onError: (err) => toast.error((err as Error).message),
+    onError: (err) => toast.error(tm((err as Error).message)),
   });
 
   const bidMutation = useMutation({
     mutationFn: async (cents: number) =>
       placeBidFn({ data: { listingId: id, amountCents: cents, ...requireAddress() } }),
     onSuccess: () => {
-      toast.success("Gebot abgegeben!");
+      toast.success(t("app.listingDetail.bidPlaced"));
       setBidDialogOpen(false);
       setBidAmount("");
       queryClient.invalidateQueries({ queryKey: ["service-listing", id] });
       queryClient.invalidateQueries({ queryKey: ["auction-bids", id] });
     },
-    onError: (err) => toast.error((err as Error).message),
+    onError: (err) => toast.error(tm((err as Error).message)),
   });
 
   const offerMutation = useMutation({
@@ -208,23 +211,23 @@ function ServiceListingDetailPage() {
         },
       }),
     onSuccess: () => {
-      toast.success("Preisvorschlag gesendet! Die Antwort findest du unter „Angebote“ → „Meine Preisvorschläge“.");
+      toast.success(t("app.listingDetail.priceOfferSentYoullFind"));
       queryClient.invalidateQueries({ queryKey: ["my-offers"] });
       setOfferDialogOpen(false);
       setOfferAmount("");
       setOfferMessage("");
     },
-    onError: (err) => toast.error((err as Error).message),
+    onError: (err) => toast.error(tm((err as Error).message)),
   });
 
   if (listingQuery.isLoading) {
     return (
       <DashboardShell
-        title="Angebot"
+        title={t("app.common.listing")}
         navItems={navItems}
         activeKey="service-listings"
       >
-        <p className="text-sm text-muted-foreground">Lädt…</p>
+        <p className="text-sm text-muted-foreground">{t("app.common.loading2")}</p>
       </DashboardShell>
     );
   }
@@ -232,7 +235,7 @@ function ServiceListingDetailPage() {
   if (listingQuery.isError) {
     return (
       <DashboardShell
-        title="Angebot"
+        title={t("app.common.listing")}
         navItems={navItems}
         activeKey="service-listings"
       >
@@ -244,12 +247,12 @@ function ServiceListingDetailPage() {
   if (!listing) {
     return (
       <DashboardShell
-        title="Angebot"
+        title={t("app.common.listing")}
         navItems={navItems}
         activeKey="service-listings"
       >
         <p className="text-sm text-muted-foreground">
-          Dieses Angebot existiert nicht (mehr).
+          {t("app.listingDetail.thisListingDoesntExistAnymore")}
         </p>
       </DashboardShell>
     );
@@ -271,7 +274,7 @@ function ServiceListingDetailPage() {
       <Button asChild variant="ghost" size="sm" className="mb-4 -ml-2">
         <Link to="/service-listings">
           <ChevronLeft className="size-4 mr-1" />
-          Zurück zum Marktplatz
+          {t("app.listingDetail.backToTheListings")}
         </Link>
       </Button>
 
@@ -279,7 +282,7 @@ function ServiceListingDetailPage() {
         <div className="lg:col-span-2 space-y-4">
           {listing.photos.length > 0 && (
             <div className="space-y-2">
-              <div className="aspect-video overflow-hidden rounded-2xl border border-glass-border">
+              <div className="aspect-video overflow-hidden rounded-2xl border border-border">
                 <img
                   src={listing.photos[activePhoto] ?? listing.photos[0]}
                   alt={listing.title}
@@ -296,7 +299,7 @@ function ServiceListingDetailPage() {
                       className={`h-16 w-16 shrink-0 overflow-hidden rounded-lg border transition ${
                         i === activePhoto
                           ? "border-primary"
-                          : "border-glass-border opacity-70 hover:opacity-100"
+                          : "border-border opacity-70 hover:opacity-100"
                       }`}
                     >
                       <img
@@ -310,18 +313,21 @@ function ServiceListingDetailPage() {
               )}
             </div>
           )}
-          <Card className="border-glass-border bg-glass backdrop-blur">
-            <CardContent className="pt-5 pb-5 space-y-3">
-              <div className="flex items-start justify-between gap-3 flex-wrap">
-                <h1 className="font-brand text-2xl">{listing.title}</h1>
+          <Card className="border-border bg-card">
+            <CardContent className="pt-[var(--card-pad)] space-y-3">
+              <div className="flex items-start gap-4">
+                <ServiceTile type={listing.serviceType} className="size-14" />
+                <h1 className="min-w-0 flex-1 font-brand text-2xl leading-tight sm:text-3xl">{listing.title}</h1>
+              </div>
+              <div>
                 <Badge variant="outline">
-                  {listing.listingType === "fixed_price" && "Festpreis"}
-                  {listing.listingType === "auction" && "Auktion"}
-                  {listing.listingType === "negotiable" && "Verhandelbar"}
+                  {listing.listingType === "fixed_price" && t("app.common.fixedPrice")}
+                  {listing.listingType === "auction" && t("app.common.auction")}
+                  {listing.listingType === "negotiable" && t("app.common.negotiable")}
                 </Badge>
               </div>
               <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
-                <span>{serviceTypeLabel(listing.serviceType)}</span>
+                <span>{tm(serviceTypeLabel(listing.serviceType))}</span>
                 {listing.location && (
                   <span className="flex items-center gap-1">
                     <MapPin className="size-3.5" />
@@ -332,13 +338,13 @@ function ServiceListingDetailPage() {
                   <Link
                     to="/helpers/$helperId"
                     params={{ helperId: listing.helperId }}
-                    className="underline decoration-dotted underline-offset-2 hover:text-primary"
+                    className="inline-flex flex-wrap items-center gap-x-2 underline underline-offset-4 hover:text-primary"
                   >
-                    <span>Anbieter: {listing.helperName}</span>
+                    <span>{t("app.listingDetail.provider", { helperName: listing.helperName })}</span>
                     {listing.helperVerifiedAt && (
                       <span className="inline-flex items-center gap-1 text-primary">
                         <BadgeCheck className="size-4" aria-hidden="true" />
-                        <span>Verifiziert</span>
+                        <span>{t("app.common.verified")}</span>
                       </span>
                     )}
                   </Link>
@@ -352,7 +358,7 @@ function ServiceListingDetailPage() {
                 </p>
               )}
               {listing.description && (
-                <p className="text-sm text-muted-foreground whitespace-pre-line pt-2 border-t border-glass-border">
+                <p className="whitespace-pre-line border-t border-border pt-3">
                   {listing.description}
                 </p>
               )}
@@ -360,30 +366,30 @@ function ServiceListingDetailPage() {
           </Card>
 
           {isAuction && (
-            <Card className="border-glass-border bg-glass backdrop-blur">
-              <CardContent className="pt-5 pb-5">
+            <Card className="border-border bg-card">
+              <CardContent className="pt-[var(--card-pad)]">
                 <h3 className="font-semibold mb-3 flex items-center gap-2">
                   <Gavel className="size-4" />
-                  Gebote ({bidsQuery.data?.length ?? 0})
+                  {t("app.listingDetail.bids", { x: bidsQuery.data?.length ?? 0 })}
                 </h3>
                 {bidsQuery.isLoading ? (
-                  <p className="text-sm text-muted-foreground">Lädt…</p>
+                  <p className="text-sm text-muted-foreground">{t("app.common.loading2")}</p>
                 ) : !bidsQuery.data || bidsQuery.data.length === 0 ? (
                   <p className="text-sm text-muted-foreground">
-                    Noch keine Gebote.
+                    {t("app.listingDetail.noBidsYet")}
                   </p>
                 ) : (
                   <div className="space-y-2">
                     {bidsQuery.data.map((bid) => (
                       <div
                         key={bid.id}
-                        className="flex items-center justify-between text-sm py-1.5 border-b border-glass-border last:border-0"
+                        className="flex items-center justify-between text-sm py-1.5 border-b border-border last:border-0"
                       >
                         <span className="text-muted-foreground">
-                          {bid.bidderName ?? "Bieter"}
+                          {bid.bidderName ?? t("app.listingDetail.bidder")}
                         </span>
                         <span className="font-medium">
-                          {formatEuros(bid.amountCents)}
+                          {formatEuros(bid.amountCents, intl)}
                         </span>
                       </div>
                     ))}
@@ -395,28 +401,28 @@ function ServiceListingDetailPage() {
         </div>
 
         <div>
-          <Card className="border-glass-border bg-glass backdrop-blur sticky top-4">
-            <CardContent className="pt-5 pb-5 space-y-4">
+          <Card className="border-border bg-card sticky top-4">
+            <CardContent className="pt-[var(--card-pad)] space-y-4">
               {listing.status !== "active" ? (
                 <div>
                   <Badge variant="outline" className="mb-2">
-                    {listing.status === "sold" && "Vergeben"}
-                    {listing.status === "expired" && "Beendet"}
-                    {listing.status === "draft" && "Entwurf"}
-                    {listing.status === "cancelled" && "Storniert"}
+                    {listing.status === "sold" && t("app.common.assigned")}
+                    {listing.status === "expired" && t("app.common.ended")}
+                    {listing.status === "draft" && t("app.common.draft")}
+                    {listing.status === "cancelled" && t("app.common.cancelled")}
                   </Badge>
                   <p className="text-sm text-muted-foreground">
-                    Dieses Angebot ist nicht mehr verfügbar.
+                    {t("app.listingDetail.thisListingIsNoLonger")}
                   </p>
                 </div>
               ) : isOwner ? (
                 <div>
                   <p className="text-sm text-muted-foreground mb-3">
-                    Das ist dein eigenes Angebot.
+                    {t("app.listingDetail.thisIsYourOwnListing")}
                   </p>
                   <Button asChild variant="outline" className="w-full">
                     <Link to="/sell/edit/$id" params={{ id: listing.id }}>
-                      Bearbeiten
+                      {t("app.common.edit")}
                     </Link>
                   </Button>
                 </div>
@@ -427,19 +433,19 @@ function ServiceListingDetailPage() {
                     <>
                       <div>
                         <p className="text-xs text-muted-foreground">
-                          Aktuelles Gebot
+                          {t("app.listingDetail.currentBid")}
                         </p>
                         <p className="text-2xl font-bold text-primary">
                           {formatEuros(
                             listing.currentPriceCents ??
-                              listing.startPriceCents,
+                              listing.startPriceCents, intl,
                           )}
                         </p>
                       </div>
                       {listing.auctionEndTime && (
                         <p className="text-xs text-muted-foreground flex items-center gap-1">
                           <Clock className="size-3.5" />
-                          {formatTimeRemaining(listing.auctionEndTime)}
+                          {formatTimeRemaining(listing.auctionEndTime, t)}
                         </p>
                       )}
                       {!auctionEnded && (
@@ -447,7 +453,7 @@ function ServiceListingDetailPage() {
                           className="w-full"
                           onClick={() => setBidDialogOpen(true)}
                         >
-                          Gebot abgeben
+                          {t("app.listingDetail.placeBid")}
                         </Button>
                       )}
                       {listing.buyNowPriceCents && !auctionEnded && (
@@ -456,8 +462,7 @@ function ServiceListingDetailPage() {
                           className="w-full"
                           onClick={() => setBuyNowOpen(true)}
                         >
-                          Zum Sofortpreis buchen:{" "}
-                          {formatEuros(listing.buyNowPriceCents)}
+                          {t("app.listingDetail.bookAtTheBuyNow", { buyNowPriceCents: formatEuros(listing.buyNowPriceCents, intl) })}
                         </Button>
                       )}
                     </>
@@ -466,18 +471,18 @@ function ServiceListingDetailPage() {
                       <div>
                         <p className="text-xs text-muted-foreground">
                           {listing.listingType === "negotiable"
-                            ? "Richtpreis"
-                            : "Preis"}
+                            ? t("app.listingDetail.guidePrice")
+                            : t("app.common.price2")}
                         </p>
                         <p className="text-2xl font-bold text-primary">
-                          {formatEuros(listing.priceCents)}
+                          {formatEuros(listing.priceCents, intl)}
                         </p>
                       </div>
                       <Button
                         className="w-full"
                         onClick={() => setBookingDialogOpen(true)}
                       >
-                        Termin anfragen
+                        {t("app.listingDetail.requestAnAppointment")}
                       </Button>
                       {listing.listingType === "negotiable" && (
                         <Button
@@ -485,7 +490,7 @@ function ServiceListingDetailPage() {
                           className="w-full"
                           onClick={() => setOfferDialogOpen(true)}
                         >
-                          Preis vorschlagen
+                          {t("app.listingDetail.suggestAPrice")}
                         </Button>
                       )}
                     </>
@@ -497,12 +502,11 @@ function ServiceListingDetailPage() {
                       onClick={() => messageSellerMutation.mutate()}
                       disabled={messageSellerMutation.isPending}
                     >
-                      Nachricht an den Helfer
+                      {t("app.listingDetail.messageToTheHelper")}
                     </Button>
                   ) : (
                     <p className="text-xs text-muted-foreground">
-                      Zum Schutz von Jugendlichen öffnet sich der Chat erst, wenn ihr einen gemeinsamen Auftrag habt.
-                      Frag dafür zuerst einen Termin an.
+                      {t("app.listingDetail.toProtectTeensTheChat")}
                     </p>
                   )}
                 </>
@@ -515,14 +519,14 @@ function ServiceListingDetailPage() {
       <Dialog open={bidDialogOpen} onOpenChange={setBidDialogOpen}>
         <DialogContent className="max-h-[85vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>Gebot abgeben</DialogTitle>
+            <DialogTitle>{t("app.listingDetail.placeBid")}</DialogTitle>
           </DialogHeader>
           <div className="space-y-3">
             <p className="text-sm text-muted-foreground">
-              Mindestgebot: {formatEuros(minNextBid)}
+              {t("app.listingDetail.minimumBid", { minNextBid: formatEuros(minNextBid, intl) })}
             </p>
             <div>
-              <Label htmlFor="bid-amount">Dein Gebot (€)</Label>
+              <Label htmlFor="bid-amount">{t("app.listingDetail.yourBid")}</Label>
               <Input
                 id="bid-amount"
                 type="text"
@@ -533,12 +537,12 @@ function ServiceListingDetailPage() {
                 className="mt-1"
               />
               {bidAmount && (bidCents === null || bidCents < minNextBid) && (
-                <p className="mt-1 text-xs text-destructive">Bitte biete mindestens {formatEuros(minNextBid)}.</p>
+                <p className="mt-1 text-xs text-destructive">{t("app.listingDetail.pleaseBidAtLeast", { minNextBid: formatEuros(minNextBid, intl) })}</p>
               )}
             </div>
             <JobAddressFields value={jobAddress} onChange={setJobAddress} />
             <p className="text-xs text-muted-foreground">
-              Dein Gebot ist verbindlich. Gewinnst du die Auktion, entsteht daraus ein Auftrag.
+              {t("app.listingDetail.yourBidIsBindingIf")}
             </p>
           </div>
           <DialogFooter>
@@ -546,7 +550,7 @@ function ServiceListingDetailPage() {
               onClick={() => bidCents !== null && bidMutation.mutate(bidCents)}
               disabled={bidCents === null || bidCents < minNextBid || !addressOk || bidMutation.isPending}
             >
-              Gebot abgeben
+              {t("app.listingDetail.placeBid")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -555,11 +559,11 @@ function ServiceListingDetailPage() {
       <Dialog open={offerDialogOpen} onOpenChange={setOfferDialogOpen}>
         <DialogContent className="max-h-[85vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>Preis vorschlagen</DialogTitle>
+            <DialogTitle>{t("app.listingDetail.suggestAPrice")}</DialogTitle>
           </DialogHeader>
           <div className="space-y-3">
             <div>
-              <Label htmlFor="offer-amount">Dein Preis (€)</Label>
+              <Label htmlFor="offer-amount">{t("app.listingDetail.yourPrice")}</Label>
               <Input
                 id="offer-amount"
                 type="text"
@@ -570,11 +574,11 @@ function ServiceListingDetailPage() {
                 className="mt-1"
               />
               {offerAmount && offerCents === null && (
-                <p className="mt-1 text-xs text-destructive">Bitte gib einen Betrag an, zum Beispiel 30,00.</p>
+                <p className="mt-1 text-xs text-destructive">{t("app.common.pleaseEnterAnAmountFor")}</p>
               )}
             </div>
             <div>
-              <Label htmlFor="offer-message">Nachricht (optional)</Label>
+              <Label htmlFor="offer-message">{t("app.listingDetail.messageOptional")}</Label>
               <Textarea
                 id="offer-message"
                 value={offerMessage}
@@ -589,7 +593,7 @@ function ServiceListingDetailPage() {
               onClick={() => offerCents !== null && offerMutation.mutate({ cents: offerCents, message: offerMessage })}
               disabled={offerCents === null || !addressOk || offerMutation.isPending}
             >
-              Vorschlag senden
+              {t("app.listingDetail.sendOffer")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -598,11 +602,11 @@ function ServiceListingDetailPage() {
       <Dialog open={bookingDialogOpen} onOpenChange={setBookingDialogOpen}>
         <DialogContent className="max-h-[85vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>Termin anfragen</DialogTitle>
+            <DialogTitle>{t("app.listingDetail.requestAnAppointment")}</DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-2">
             <div>
-              <Label htmlFor="booking-start">Wann? (Datum & Uhrzeit) *</Label>
+              <Label htmlFor="booking-start">{t("app.listingDetail.whenDateTime")}</Label>
               <Input
                 id="booking-start"
                 type="datetime-local"
@@ -613,7 +617,7 @@ function ServiceListingDetailPage() {
               />
             </div>
             <div>
-              <Label htmlFor="booking-end">Bis wann? (Optional)</Label>
+              <Label htmlFor="booking-end">{t("app.listingDetail.untilWhenOptional")}</Label>
               <Input
                 id="booking-end"
                 type="datetime-local"
@@ -623,10 +627,10 @@ function ServiceListingDetailPage() {
               />
             </div>
             <div>
-              <Label htmlFor="booking-message">Nachricht an den Helfer (Optional)</Label>
+              <Label htmlFor="booking-message">{t("app.listingDetail.messageToTheHelperOptional")}</Label>
               <Textarea
                 id="booking-message"
-                placeholder="Hallo, ich bräuchte Hilfe bei..."
+                placeholder={t("app.listingDetail.helloIdNeedHelpWith")}
                 value={bookingMessage}
                 onChange={(e) => setBookingMessage(e.target.value)}
                 className="mt-1"
@@ -639,7 +643,7 @@ function ServiceListingDetailPage() {
               onClick={() => bookingMutation.mutate()}
               disabled={!bookingStart || !addressOk || bookingMutation.isPending}
             >
-              Anfrage senden
+              {t("app.listingDetail.sendRequest")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -648,18 +652,17 @@ function ServiceListingDetailPage() {
       <Dialog open={buyNowOpen} onOpenChange={setBuyNowOpen}>
         <DialogContent className="max-h-[85vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>Zum Sofortpreis buchen</DialogTitle>
+            <DialogTitle>{t("app.listingDetail.bookAtTheBuyNow2")}</DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-2">
             <p className="text-sm text-muted-foreground">
-              „{listing.title}“ für {formatEuros(listing.buyNowPriceCents)}. Die Auktion endet damit sofort. Den Termin
-              schlägst du danach vor, bezahlt wird direkt beim Helfer.
+              {t("app.listingDetail.forThisEndsTheAuction", { title: listing.title, buyNowPriceCents: formatEuros(listing.buyNowPriceCents, intl) })}
             </p>
             <JobAddressFields value={jobAddress} onChange={setJobAddress} />
           </div>
           <DialogFooter>
             <Button onClick={() => purchaseMutation.mutate()} disabled={!addressOk || purchaseMutation.isPending}>
-              Verbindlich buchen
+              {t("app.listingDetail.makeBindingBooking")}
             </Button>
           </DialogFooter>
         </DialogContent>

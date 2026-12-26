@@ -6,6 +6,7 @@ import {
   respondReschedule,
   withdrawReschedule,
 } from "@/lib/reschedule.functions";
+import { useI18n } from "@/lib/i18n";
 
 /** Alles, was sich durch einen neuen Termin ändern kann - in der einfachen wie in der normalen Ansicht. */
 const AFFECTED = [
@@ -34,6 +35,7 @@ export function useReschedule({
   onDone: (message: string) => void;
   onError: (message: string) => void;
 }) {
+  const { t, tm } = useI18n();
   const queryClient = useQueryClient();
   const proposeFn = useServerFn(proposeReschedule);
   const respondFn = useServerFn(respondReschedule);
@@ -42,8 +44,8 @@ export function useReschedule({
     onError: (e: unknown) =>
       onError(
         e instanceof Error && e.message
-          ? e.message
-          : "Das hat nicht geklappt. Bitte versuche es noch einmal.",
+          ? tm(e.message)
+          : t("app.useReschedule.failed"),
       ),
     onSettled: () => {
       for (const key of AFFECTED)
@@ -56,7 +58,7 @@ export function useReschedule({
       proposeFn({ data: input }),
     onSuccess: () =>
       onDone(
-        "Dein Vorschlag ist verschickt. Bis zur Antwort gilt der alte Termin.",
+        t("app.useReschedule.sent"),
       ),
     ...settled,
   });
@@ -66,17 +68,17 @@ export function useReschedule({
     onSuccess: (res) =>
       onDone(
         !res.accepted
-          ? "Abgelehnt. Der alte Termin bleibt."
-          : (res.guardian?.message ??
+          ? t("app.useReschedule.declined")
+          : (tm(res.guardian?.message) ??
               (res.gigStatus === "pending_helper"
-                ? "Der neue Termin ist eingetragen. Vorher müssen die Eltern ihn noch freigeben."
-                : "Der neue Termin steht.")),
+                ? t("app.useReschedule.waitingForParents")
+                : t("app.useReschedule.confirmed"))),
       ),
     ...settled,
   });
   const withdraw = useMutation({
     mutationFn: (proposalId: string) => withdrawFn({ data: { proposalId } }),
-    onSuccess: () => onDone("Dein Vorschlag ist zurückgezogen."),
+    onSuccess: () => onDone(t("app.useReschedule.withdrawn")),
     ...settled,
   });
 

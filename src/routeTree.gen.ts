@@ -38,6 +38,7 @@ import { Route as AuftragFreigabeTokenRouteImport } from './routes/auftrag-freig
 import { Route as ElternEinladungTokenRouteImport } from './routes/eltern-einladung.$token'
 import { Route as ElternRegistrierungTokenRouteImport } from './routes/eltern-registrierung.$token'
 import { Route as ElternZustimmungTokenRouteImport } from './routes/eltern-zustimmung.$token'
+import { Route as AuthenticatedHelpersIndexRouteImport } from './routes/_authenticated/helpers/index'
 import { Route as AuthenticatedHelpersHelperIdRouteImport } from './routes/_authenticated/helpers/$helperId'
 import { Route as AuthenticatedMessagesIndexRouteImport } from './routes/_authenticated/messages/index'
 import { Route as AuthenticatedMessagesConversationIdRouteImport } from './routes/_authenticated/messages/$conversationId'
@@ -197,6 +198,12 @@ const ElternZustimmungTokenRoute = ElternZustimmungTokenRouteImport.update({
   path: '/eltern-zustimmung/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedHelpersIndexRoute =
+  AuthenticatedHelpersIndexRouteImport.update({
+    id: '/helpers/',
+    path: '/helpers/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedHelpersHelperIdRoute =
   AuthenticatedHelpersHelperIdRouteImport.update({
     id: '/helpers/$helperId',
@@ -289,6 +296,7 @@ export interface FileRoutesByFullPath {
   '/partner/$partnerId': typeof AuthenticatedPartnerPartnerIdRoute
   '/sell/create': typeof AuthenticatedSellCreateRoute
   '/service-listings/$id': typeof AuthenticatedServiceListingsIdRoute
+  '/helpers/': typeof AuthenticatedHelpersIndexRoute
   '/messages/': typeof AuthenticatedMessagesIndexRoute
   '/partner/': typeof AuthenticatedPartnerIndexRoute
   '/sell/': typeof AuthenticatedSellIndexRoute
@@ -327,6 +335,7 @@ export interface FileRoutesByTo {
   '/partner/$partnerId': typeof AuthenticatedPartnerPartnerIdRoute
   '/sell/create': typeof AuthenticatedSellCreateRoute
   '/service-listings/$id': typeof AuthenticatedServiceListingsIdRoute
+  '/helpers': typeof AuthenticatedHelpersIndexRoute
   '/messages': typeof AuthenticatedMessagesIndexRoute
   '/partner': typeof AuthenticatedPartnerIndexRoute
   '/sell': typeof AuthenticatedSellIndexRoute
@@ -369,6 +378,7 @@ export interface FileRoutesById {
   '/_authenticated/partner/$partnerId': typeof AuthenticatedPartnerPartnerIdRoute
   '/_authenticated/sell/create': typeof AuthenticatedSellCreateRoute
   '/_authenticated/service-listings/$id': typeof AuthenticatedServiceListingsIdRoute
+  '/_authenticated/helpers/': typeof AuthenticatedHelpersIndexRoute
   '/_authenticated/messages/': typeof AuthenticatedMessagesIndexRoute
   '/_authenticated/partner/': typeof AuthenticatedPartnerIndexRoute
   '/_authenticated/sell/': typeof AuthenticatedSellIndexRoute
@@ -411,6 +421,7 @@ export interface FileRouteTypes {
     | '/partner/$partnerId'
     | '/sell/create'
     | '/service-listings/$id'
+    | '/helpers/'
     | '/messages/'
     | '/partner/'
     | '/sell/'
@@ -449,6 +460,7 @@ export interface FileRouteTypes {
     | '/partner/$partnerId'
     | '/sell/create'
     | '/service-listings/$id'
+    | '/helpers'
     | '/messages'
     | '/partner'
     | '/sell'
@@ -490,6 +502,7 @@ export interface FileRouteTypes {
     | '/_authenticated/partner/$partnerId'
     | '/_authenticated/sell/create'
     | '/_authenticated/service-listings/$id'
+    | '/_authenticated/helpers/'
     | '/_authenticated/messages/'
     | '/_authenticated/partner/'
     | '/_authenticated/sell/'
@@ -720,6 +733,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ElternZustimmungTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated/helpers/': {
+      id: '/_authenticated/helpers/'
+      path: '/helpers'
+      fullPath: '/helpers/'
+      preLoaderRoute: typeof AuthenticatedHelpersIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/helpers/$helperId': {
       id: '/_authenticated/helpers/$helperId'
       path: '/helpers/$helperId'
@@ -846,6 +866,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedHelpersHelperIdRoute: typeof AuthenticatedHelpersHelperIdRoute
   AuthenticatedPartnerPartnerIdRoute: typeof AuthenticatedPartnerPartnerIdRoute
   AuthenticatedServiceListingsIdRoute: typeof AuthenticatedServiceListingsIdRoute
+  AuthenticatedHelpersIndexRoute: typeof AuthenticatedHelpersIndexRoute
   AuthenticatedPartnerIndexRoute: typeof AuthenticatedPartnerIndexRoute
   AuthenticatedServiceListingsIndexRoute: typeof AuthenticatedServiceListingsIndexRoute
 }
@@ -868,6 +889,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedHelpersHelperIdRoute: AuthenticatedHelpersHelperIdRoute,
   AuthenticatedPartnerPartnerIdRoute: AuthenticatedPartnerPartnerIdRoute,
   AuthenticatedServiceListingsIdRoute: AuthenticatedServiceListingsIdRoute,
+  AuthenticatedHelpersIndexRoute: AuthenticatedHelpersIndexRoute,
   AuthenticatedPartnerIndexRoute: AuthenticatedPartnerIndexRoute,
   AuthenticatedServiceListingsIndexRoute:
     AuthenticatedServiceListingsIndexRoute,

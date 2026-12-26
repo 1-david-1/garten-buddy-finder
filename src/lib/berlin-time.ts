@@ -97,33 +97,33 @@ export function berlinDayFrom(now: Date, offsetDays = 0): BerlinDay {
 }
 
 // ---------------------------------------------------------------------------
-// Anzeige (deutsches Format, deutsche Ortszeit - auch auf dem Server)
+// Anzeige (deutsche Ortszeit, auch auf dem Server; Format deutsch, wenn keine andere Sprache angegeben ist)
 // ---------------------------------------------------------------------------
 
 const formatters = new Map<string, Intl.DateTimeFormat>();
-function display(options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
-  const key = JSON.stringify(options);
+function display(options: Intl.DateTimeFormatOptions, locale: string): Intl.DateTimeFormat {
+  const key = locale + JSON.stringify(options);
   let f = formatters.get(key);
   if (!f) {
-    f = new Intl.DateTimeFormat("de-DE", { timeZone: BERLIN_TIME_ZONE, ...options });
+    f = new Intl.DateTimeFormat(locale, { timeZone: BERLIN_TIME_ZONE, ...options });
     formatters.set(key, f);
   }
   return f;
 }
 
 /** "17.11.2026" */
-export function formatBerlinDate(value: Date | string | number): string {
-  return display({ day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date(value));
+export function formatBerlinDate(value: Date | string | number, locale: string = "de-DE"): string {
+  return display({ day: "2-digit", month: "2-digit", year: "numeric" }, locale).format(new Date(value));
 }
 
 /** "09:00" */
-export function formatBerlinTime(value: Date | string | number): string {
-  return display({ hour: "2-digit", minute: "2-digit" }).format(new Date(value));
+export function formatBerlinTime(value: Date | string | number, locale: string = "de-DE"): string {
+  return display({ hour: "2-digit", minute: "2-digit" }, locale).format(new Date(value));
 }
 
 /** "17.11.2026, 09:00" */
-export function formatBerlinDateTime(value: Date | string | number): string {
-  return display({ day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(value));
+export function formatBerlinDateTime(value: Date | string | number, locale: string = "de-DE"): string {
+  return display({ day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }, locale).format(new Date(value));
 }
 
 /** "YYYY-MM-DDTHH:mm" in deutscher Ortszeit - z. B. als frühester Wert eines datetime-local-Feldes. */

@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { BadgeCheck, Clock, Loader2, PauseCircle, PlayCircle, ShieldAlert, ShieldCheck } from "lucide-react";
+import { BadgeCheck, Clock, Loader2, PauseCircle, PlayCircle, ShieldAlert } from "lucide-react";
 import { toast } from "sonner";
 import { SiteNav } from "@/components/site-nav";
 import { QueryErrorCard } from "@/components/query-error-card";
@@ -10,6 +10,7 @@ import { SafetyActions } from "@/components/safety-actions";
 import { YouthProtectionRules } from "@/components/youth-protection-rules";
 import { ActivityInfoBanner } from "@/components/hedge-info-banner";
 import { RememberChoice, type RememberValue } from "@/components/remember-choice";
+import { TourStartButton } from "@/components/tour/app-tour";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -31,6 +32,7 @@ import { useAuth } from "@/lib/auth";
 import { acceptGuardianInviteFn, decideOfferAsGuardianFn } from "@/lib/guardian.functions";
 import type { GuardianApprovalItem, GuardianChildOverview } from "@/lib/server/guardian.server";
 import type { GuardianOfferItem } from "@/lib/server/youth-offers.server";
+import { useI18n } from "@/lib/i18n";
 
 /**
  * Eltern-Konto: Überblick über Konto und Aufträge des Kindes, Freigaben und Sicherheitsfunktionen
@@ -55,26 +57,30 @@ export const Route = createFileRoute("/_authenticated/eltern")({
 
 const QUERY_KEY = ["guardian-overview"] as const;
 
-function decisionError(e: unknown): string {
+function decisionError(e: unknown, t: (key: string) => string): string {
   const m = (e as Error)?.message ?? "";
   if (m.includes("job_changed"))
-    return "Der Auftrag wurde seit der Anfrage geändert. Ihr Kind muss ihn erneut anfragen, damit Sie die aktuellen Angaben freigeben können.";
+    return t("app.parents.theJobHasChangedSince");
   if (m.includes("guardian_not_verified"))
-    return "Bitte lassen Sie zuerst Ihr Eltern-Konto verifizieren (Ausweisprüfung).";
-  if (m.includes("job_already_started")) return "Der Auftrag läuft bereits und kann nicht mehr zurückgezogen werden.";
-  if (m.includes("expired")) return "Die Anfrage ist abgelaufen. Ihr Kind kann den Auftrag in der App erneut anfragen.";
-  if (m.includes("already_decided")) return "Über diese Anfrage wurde bereits entschieden.";
+    return t("app.parents.pleaseHaveYourParentAccount");
+  if (m.includes("job_already_started")) return t("app.parents.theJobIsAlreadyIn");
+  if (m.includes("expired")) return t("app.parents.theRequestHasExpiredYour");
+  if (m.includes("already_decided")) return t("app.parents.thisRequestHasAlreadyBeen");
   if (m.includes("activity_check_required"))
-    return "Diese Tätigkeit braucht Ihre ausdrückliche Bestätigung: Bitte klicken Sie auf „Trotzdem erlauben“.";
+    return t("app.parents.thisActivityNeedsYourExplicit");
   if (m.includes("offer_changed"))
-    return "Das Angebot wurde seit der Anfrage geändert. Ihr Kind muss es erneut zur Freigabe senden, damit Sie die aktuellen Angaben sehen.";
-  if (m.includes("offer_gone")) return "Das Angebot bzw. der Auftrag ist nicht mehr verfügbar.";
-  if (m.includes("account_paused")) return "Das Konto ist pausiert. Bitte aktivieren Sie es zuerst wieder.";
-  if (m.includes("forbidden")) return "Dafür haben Sie keine Berechtigung.";
-  return "Das hat nicht geklappt. Bitte versuchen Sie es erneut.";
+    return t("app.parents.theListingHasChangedSince");
+  if (m.includes("offer_gone")) return t("app.parents.theListingOrJobIs");
+  if (m.includes("account_paused")) return t("app.parents.theAccountIsPausedPlease");
+  if (m.includes("forbidden")) return t("app.parents.youDontHavePermissionTo");
+  return t("app.parents.thatDidntWorkPleaseTry");
 }
 
 function GuardianPage() {
+  const { t } = useI18n();
+  useEffect(() => {
+    document.title = t("app.parents.pageTitle");
+  }, [t]);
   const overviewFn = useServerFn(getMyGuardianOverview);
   const query = useQuery({ queryKey: QUERY_KEY, queryFn: () => overviewFn() });
   const { user } = useAuth();
@@ -99,29 +105,24 @@ function GuardianPage() {
       <SiteNav />
       <main className="mx-auto max-w-3xl space-y-6 px-4 py-10">
         <div>
-          <span className="mb-3 inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-3 py-1 font-mono text-[11px] uppercase tracking-widest text-primary">
-            <ShieldCheck className="size-3.5" />
-            Eltern-Konto
-          </span>
-          <h1 className="font-brand text-3xl">Sicherheit Ihres Kindes</h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Hier sehen Sie alle Auftragsdaten, geben jeden Auftrag einzeln frei und können das Konto
-            Ihres Kindes jederzeit pausieren.
+          <h1 className="font-brand text-3xl sm:text-4xl">{t("app.parents.yourChildsSafety")}</h1>
+          <p className="mt-2 text-muted-foreground">
+            {t("app.parents.hereYouSeeAllJob")}
           </p>
+          {query.data && <TourStartButton tour="guardian" className="mt-4" />}
         </div>
 
-        {query.isLoading && <p className="text-sm text-muted-foreground">Lädt…</p>}
+        {query.isLoading && <p className="text-sm text-muted-foreground">{t("app.common.loading2")}</p>}
         {query.isError && <QueryErrorCard error={query.error} />}
 
         {query.data && <GuardianVerificationBlock verification={query.data.verification} onChanged={() => query.refetch()} />}
 
         {query.data && query.data.children.length === 0 && (
-          <Card className="border-glass-border bg-glass backdrop-blur">
+          <Card data-tour="guardian-no-child" className="border-border bg-card">
             <CardContent className="space-y-2 py-8 text-center text-sm text-muted-foreground">
-              <p>Mit diesem Konto ist noch kein Kind verknüpft.</p>
+              <p>{t("app.parents.noChildIsLinkedTo")}</p>
               <p>
-                Öffnen Sie dazu den Einladungslink Ihres Kindes (per E-Mail oder weitergeleitet) und
-                melden Sie sich an.
+                {t("app.parents.toLinkOneOpenYour")}
               </p>
             </CardContent>
           </Card>
@@ -149,36 +150,36 @@ function GuardianVerificationBlock({
   verification: { status: keyof typeof VERIFICATION_STATUS_LABEL; rejectedReason: string | null };
   onChanged: () => void;
 }) {
+  const { t, tm } = useI18n();
   const needsUpload =
     verification.status === "not_started" ||
     verification.status === "rejected" ||
     verification.status === "reverification_required";
   return (
-    <Card className="border-glass-border bg-glass backdrop-blur">
-      <CardContent className="space-y-4 pt-5">
+    <Card data-tour="guardian-id" className="border-border bg-card">
+      <CardContent className="space-y-4 pt-[var(--card-pad)]">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="font-semibold">Verifizierung Ihres Eltern-Kontos</p>
+          <p className="font-semibold">{t("app.parents.verificationOfYourParentAccount")}</p>
           <Badge variant={verification.status === "verified" ? "default" : "outline"}>
-            {verification.status === "verified" ? "Verifizierung abgeschlossen" : VERIFICATION_STATUS_LABEL[verification.status]}
+            {verification.status === "verified" ? t("app.common.verificationComplete") : tm(VERIFICATION_STATUS_LABEL[verification.status])}
           </Badge>
         </div>
         {verification.status === "verified" && (
-          <p className="text-xs text-muted-foreground">Identität geprüft · Alter geprüft</p>
+          <p className="text-xs text-muted-foreground">{t("app.parents.identityAndAgeHaveBeen")}</p>
         )}
         {verification.status === "rejected" && verification.rejectedReason && (
-          <p className="text-sm text-destructive">Abgelehnt: {verification.rejectedReason}</p>
+          <p className="text-sm text-destructive">{t("app.parents.rejected", { rejectedReason: verification.rejectedReason })}</p>
         )}
         {verification.status === "in_review" && (
-          <p className="text-sm text-muted-foreground">Ihre Ausweiskopie wird geprüft. Wir melden uns per E-Mail.</p>
+          <p className="text-sm text-muted-foreground">{t("app.parents.wereCheckingYourIdCopy")}</p>
         )}
         {verification.status === "suspended" && (
-          <p className="text-sm text-destructive">Ihr Konto ist gesperrt. Bitte wenden Sie sich an das GreenMatch-Team.</p>
+          <p className="text-sm text-destructive">{t("app.parents.yourAccountIsBlockedPlease")}</p>
         )}
         {needsUpload && (
           <>
             <p className="text-sm text-muted-foreground">
-              Bevor Sie Ihrem Kind zustimmen oder Aufträge freigeben können, muss Ihre Identität und Ihr
-              Alter geprüft werden.
+              {t("app.parents.beforeYouCanGiveYour")}
             </p>
             <IdentityDocumentForm onSubmitted={onChanged} />
           </>
@@ -189,25 +190,26 @@ function GuardianVerificationBlock({
 }
 
 function ConsentBlock({ child, verified, onDone }: { child: GuardianChildOverview; verified: boolean; onDone: () => void }) {
+  const { t } = useI18n();
   const confirmFn = useServerFn(confirmGuardianConsentFn);
   const [checked, setChecked] = useState(false);
   const confirm = useMutation({
     mutationFn: () => confirmFn({ data: { childId: child.childId } }),
     onSuccess: () => {
-      toast.success("Einwilligung gespeichert.");
+      toast.success(t("app.parents.consentSaved"));
       onDone();
     },
-    onError: (e) => toast.error(decisionError(e)),
+    onError: (e) => toast.error(decisionError(e, t)),
   });
   if (child.consentGiven) return null;
   return (
-    <Card className="border-amber-400/40 bg-glass backdrop-blur">
-      <CardContent className="space-y-3 pt-5 text-sm">
-        <p className="font-semibold">Einwilligung zur Nutzung durch {child.childName}</p>
+    <Card className="border-warning-line bg-card">
+      <CardContent className="space-y-3 pt-[var(--card-pad)] text-sm">
+        <p className="font-semibold">{t("app.parents.consentForToUseGreenmatch", { childName: child.childName })}</p>
         <p className="text-xs leading-relaxed">{GUARDIAN_CONSENT_TEXT}</p>
         {!verified && (
-          <p className="text-xs text-amber-400">
-            Die Einwilligung ist erst nach der Verifizierung Ihres Eltern-Kontos möglich.
+          <p className="text-xs text-warning">
+            {t("app.parents.youCanOnlyGiveConsent")}
           </p>
         )}
         <label className="flex items-start gap-3 text-xs">
@@ -221,7 +223,7 @@ function ConsentBlock({ child, verified, onDone }: { child: GuardianChildOvervie
         </label>
         <Button disabled={!verified || !checked || confirm.isPending} onClick={() => confirm.mutate()}>
           {confirm.isPending && <Loader2 className="mr-2 size-4 animate-spin" />}
-          Einwilligung abgeben
+          {t("app.parents.giveConsent")}
         </Button>
       </CardContent>
     </Card>
@@ -229,6 +231,7 @@ function ConsentBlock({ child, verified, onDone }: { child: GuardianChildOvervie
 }
 
 function ChildSection({ child, guardianVerified }: { child: GuardianChildOverview; guardianVerified: boolean }) {
+  const { t, tm } = useI18n();
   const queryClient = useQueryClient();
   const pauseFn = useServerFn(setChildPausedFn);
   const refresh = () => queryClient.invalidateQueries({ queryKey: QUERY_KEY });
@@ -236,16 +239,16 @@ function ChildSection({ child, guardianVerified }: { child: GuardianChildOvervie
   const pause = useMutation({
     mutationFn: (paused: boolean) => pauseFn({ data: { childId: child.childId, paused } }),
     onSuccess: (_r, paused) => {
-      toast.success(paused ? "Das Konto wurde pausiert." : "Das Konto ist wieder aktiv.");
+      toast.success(paused ? t("app.parents.theAccountHasBeenPaused") : t("app.parents.theAccountIsActiveAgain"));
       refresh();
     },
-    onError: () => toast.error("Das hat nicht geklappt. Bitte versuchen Sie es erneut."),
+    onError: () => toast.error(t("app.parents.thatDidntWorkPleaseTry")),
   });
 
   function togglePause() {
     if (!child.paused) {
       const ok = window.confirm(
-        `Konto von ${child.childName} pausieren? Ihr Kind kann dann keine Gebote abgeben und keine Aufträge annehmen, bis Sie es wieder aktivieren.`,
+        t("app.parents.pauseSAccountYourChild", { childName: child.childName }),
       );
       if (!ok) return;
     }
@@ -256,14 +259,14 @@ function ChildSection({ child, guardianVerified }: { child: GuardianChildOvervie
   const endLink = useMutation({
     mutationFn: () => endFn({ data: { childId: child.childId } }),
     onSuccess: () => {
-      toast.success("Die Verknüpfung wurde beendet. Neue Aufträge sind für Ihr Kind gesperrt.");
+      toast.success(t("app.parents.theLinkHasBeenEnded"));
       refresh();
     },
-    onError: () => toast.error("Das hat nicht geklappt. Bitte versuchen Sie es erneut."),
+    onError: () => toast.error(t("app.parents.thatDidntWorkPleaseTry")),
   });
   function endLinkConfirm() {
     const ok = window.confirm(
-      `Verknüpfung mit ${child.childName} beenden? Alle offenen und erteilten Freigaben erlöschen, ${child.childName} kann keine neuen Aufträge mehr annehmen.`,
+      t("app.parents.endTheLinkWithAll", { childName: child.childName, childName2: child.childName }),
     );
     if (ok) endLink.mutate();
   }
@@ -273,32 +276,32 @@ function ChildSection({ child, guardianVerified }: { child: GuardianChildOvervie
 
   return (
     <section className="space-y-4">
-      <Card className="border-glass-border bg-glass backdrop-blur">
-        <CardContent className="space-y-4 pt-5">
+      <Card data-tour="guardian-child" className="border-border bg-card">
+        <CardContent className="space-y-4 pt-[var(--card-pad)]">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="font-brand text-2xl">{child.childName}</h2>
               {child.verifiedAt ? (
                 <Badge variant="outline" className="gap-1 border-primary/40 text-primary">
                   <BadgeCheck className="size-3.5" />
-                  Verifiziert
+                  {t("app.common.verified")}
                 </Badge>
               ) : (
-                <Badge variant="outline" className="gap-1 border-amber-400/40 text-amber-400">
+                <Badge variant="outline" className="gap-1 border-warning-line text-warning">
                   <Clock className="size-3.5" />
-                  Verifizierung läuft
+                  {t("app.parents.verificationInProgress")}
                 </Badge>
               )}
               {child.paused && (
-                <Badge variant="outline" className="gap-1 border-amber-400/40 text-amber-400">
+                <Badge variant="outline" className="gap-1 border-warning-line text-warning">
                   <PauseCircle className="size-3.5" />
-                  Pausiert
+                  {t("app.parents.paused")}
                 </Badge>
               )}
               {child.suspended && (
                 <Badge variant="destructive" className="gap-1">
                   <ShieldAlert className="size-3.5" />
-                  Vom Team gesperrt
+                  {t("app.parents.blockedByTheTeam")}
                 </Badge>
               )}
             </div>
@@ -316,20 +319,17 @@ function ChildSection({ child, guardianVerified }: { child: GuardianChildOvervie
               ) : (
                 <PauseCircle className="size-4" />
               )}
-              {child.paused ? "Konto wieder aktivieren" : "Konto pausieren"}
+              {child.paused ? t("app.parents.reactivateAccount") : t("app.parents.pauseAccount")}
             </Button>
           </div>
           {child.paused && (
             <p className="text-xs text-muted-foreground">
-              Neue Aufträge sind gerade nicht möglich. Entweder haben Sie das Konto pausiert, oder wir haben es nach einer
-              Sicherheitsmeldung vorsorglich getan. Dann haben Sie von uns eine E-Mail bekommen. Bitte sprechen Sie mit
-              Ihrem Kind, bevor Sie es wieder aktivieren.
+              {t("app.parents.newJobsArentPossibleRight")}
             </p>
           )}
           {!child.verifiedAt && (
             <p className="text-xs text-muted-foreground">
-              Ihr Kind ist erst nach der Prüfung der Unterlagen (Einverständniserklärung und
-              Ausweis) durch unser Team freigeschaltet.
+              {t("app.parents.yourChildIsOnlyActivated")}
             </p>
           )}
         </CardContent>
@@ -337,27 +337,26 @@ function ChildSection({ child, guardianVerified }: { child: GuardianChildOvervie
 
       <ConsentBlock child={child} verified={guardianVerified} onDone={refresh} />
 
-      <div className="space-y-3">
-        <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-          Wartet auf Ihre Freigabe
+      <div data-tour="guardian-approvals" className="space-y-3">
+        <h3 className="font-brand text-lg">
+          {t("app.parents.waitingForYourApproval")}
         </h3>
         {waiting.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Aktuell keine offenen Anfragen.</p>
+          <p className="text-sm text-muted-foreground">{t("app.parents.noOpenRequestsRightNow")}</p>
         ) : (
           waiting.map((a) => <ApprovalCard key={a.requestId} item={a} child={child} onDone={refresh} />)
         )}
       </div>
 
-      <div className="space-y-3">
-        <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-          Angebote und Gebote Ihres Kindes
+      <div data-tour="guardian-offers" className="space-y-3">
+        <h3 className="font-brand text-lg">
+          {t("app.parents.yourChildsListingsAndBids")}
         </h3>
         <p className="text-xs text-muted-foreground">
-          Angebote, die {child.childName} einstellt, und Gebote auf Aufträge werden erst veröffentlicht bzw. abgegeben,
-          wenn Sie zustimmen.
+          {t("app.parents.listingsThatCreatesAndBids", { childName: child.childName })}
         </p>
         {child.offers.filter((o) => o.status === "pending").length === 0 ? (
-          <p className="text-sm text-muted-foreground">Aktuell nichts zu prüfen.</p>
+          <p className="text-sm text-muted-foreground">{t("app.parents.nothingToReviewRightNow")}</p>
         ) : (
           child.offers
             .filter((o) => o.status === "pending")
@@ -365,7 +364,7 @@ function ChildSection({ child, guardianVerified }: { child: GuardianChildOvervie
         )}
         {child.offers.filter((o) => o.status !== "pending").length > 0 && (
           <div className="space-y-3 pt-2">
-            <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Bisher entschieden</h4>
+            <h4 className="text-xs font-semibold text-muted-foreground">{t("app.parents.decidedSoFar")}</h4>
             {child.offers
               .filter((o) => o.status !== "pending")
               .map((o) => (
@@ -377,22 +376,22 @@ function ChildSection({ child, guardianVerified }: { child: GuardianChildOvervie
       <StandingApprovals child={child} onDone={refresh} />
       {child.openRequests.length > 0 && (
         <div className="space-y-3">
-          <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-            Anfragen, bei denen noch Angaben fehlen
+          <h3 className="font-brand text-lg">
+            {t("app.parents.requestsWithMissingDetails")}
           </h3>
           {child.openRequests.map((r) => (
-            <Card key={r.gigId} className="border-amber-400/30 bg-glass backdrop-blur">
-              <CardContent className="space-y-1.5 pt-5 text-sm">
+            <Card key={r.gigId} className="border-warning-line bg-card">
+              <CardContent className="space-y-1.5 pt-[var(--card-pad)] text-sm">
                 <p className="font-medium">
-                  {r.job.activity}: {r.job.title}
+                  {tm(r.job.activity)}: {tm(r.job.title)}
                 </p>
                 <p className="text-muted-foreground">
-                  Auftraggeber: {r.job.customerName} · {r.job.when}
+                  {t("app.parents.customer", { customerName: r.job.customerName, when: tm(r.job.when) })}
                 </p>
                 <p className="text-muted-foreground">
                   {r.missing.length > 0
-                    ? `Sobald ${r.missing.join(" und ")} feststehen, bitten wir Sie hier um Ihre Freigabe.`
-                    : "Wir senden Ihnen die Freigabe-Anfrage in Kürze zu."}
+                    ? t("app.parents.asSoonAsHaveBeen", { x: r.missing.map((m) => tm(m)).join(` ${t("app.common.and")} `) })
+                    : t("app.parents.wellSendYouTheApproval")}
                 </p>
               </CardContent>
             </Card>
@@ -402,13 +401,13 @@ function ChildSection({ child, guardianVerified }: { child: GuardianChildOvervie
 
       <div className="flex justify-end">
         <Button variant="ghost" size="sm" className="text-destructive" disabled={endLink.isPending} onClick={endLinkConfirm}>
-          Verknüpfung mit {child.childName} beenden
+          {t("app.parents.endLinkWith", { childName: child.childName })}
         </Button>
       </div>
 
       {history.length > 0 && (
         <div className="space-y-3">
-          <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Bisherige Aufträge</h3>
+          <h3 className="font-brand text-lg">{t("app.parents.previousJobs")}</h3>
           {history.map((a) => (
             <ApprovalCard key={a.requestId} item={a} child={child} onDone={refresh} />
           ))}
@@ -419,10 +418,10 @@ function ChildSection({ child, guardianVerified }: { child: GuardianChildOvervie
 }
 
 const STATUS_LABEL: Record<GuardianApprovalItem["status"], string> = {
-  pending: "Wartet auf Freigabe",
-  approved: "Freigegeben",
-  declined: "Nicht freigegeben",
-  expired: "Abgelaufen",
+  pending: "app.parents.waitingForApproval",
+  approved: "app.parents.approved",
+  declined: "app.parents.notApproved",
+  expired: "app.common.expired",
 };
 
 function ApprovalCard({
@@ -434,6 +433,7 @@ function ApprovalCard({
   child: GuardianChildOverview;
   onDone: () => void;
 }) {
+  const { t, tm, intl } = useI18n();
   const decideFn = useServerFn(decideJobAsGuardian);
   const { request: focusId, aktion } = Route.useSearch();
   const focused = focusId === item.requestId;
@@ -446,10 +446,10 @@ function ApprovalCard({
     mutationFn: () =>
       standingFn({ data: { childId: child.childId, customerId: item.job.customerId, acknowledgesRisky: needsAck } }),
     onSuccess: () => {
-      toast.success(`Für ${item.job.customerName} gilt jetzt: immer erlauben.`);
+      toast.success(t("app.parents.nowSetForAlwaysAllow", { customerName: item.job.customerName }));
       onDone();
     },
-    onError: (e) => toast.error(decisionError(e)),
+    onError: (e) => toast.error(decisionError(e, t)),
   });
   const decide = useMutation({
     // Tätigkeiten mit erhöhtem Risiko: Der Klick auf "Trotzdem erlauben" ist die ausdrückliche Bestätigung der Bedingungen.
@@ -464,12 +464,12 @@ function ApprovalCard({
       }),
     onSuccess: (_r, decision) => {
       toast.success(
-        decision === "approve" ? "Auftrag freigegeben." : decision === "decline" ? "Nicht freigegeben." : "Freigabe zurückgezogen.",
+        decision === "approve" ? t("app.parents.jobApproved") : decision === "decline" ? t("app.parents.notApproved2") : t("app.parents.approvalWithdrawn"),
       );
       onDone();
     },
     onError: (e) => {
-      toast.error(decisionError(e));
+      toast.error(decisionError(e, t));
       onDone();
     },
   });
@@ -480,42 +480,42 @@ function ApprovalCard({
   return (
     <Card
       id={`request-${item.requestId}`}
-      className={`bg-glass backdrop-blur ${focused ? "border-primary ring-2 ring-primary/40" : "border-glass-border"}`}
+      className={`bg-card ${focused ? "border-primary ring-2 ring-primary/40" : "border-border"}`}
     >
-      <CardContent className="space-y-4 pt-5">
+      <CardContent className="space-y-4 pt-[var(--card-pad)]">
         {focused && aktion && (
           <p className="rounded-lg bg-primary/10 p-2 text-xs">
             {aktion === "melden"
-              ? "Zum Melden nutzen Sie unten „Melden“."
-              : "Bitte prüfen Sie die Angaben. Erst Ihr Klick auf den Button unten gilt als Entscheidung."}
+              ? t("app.parents.toReportSomethingUseReport")
+              : t("app.parents.pleaseCheckTheDetailsOnly")}
           </p>
         )}
         <div className="flex flex-wrap items-start justify-between gap-2">
-          <p className="font-semibold">{job.title}</p>
-          <Badge variant="outline">{STATUS_LABEL[item.status]}</Badge>
+          <p className="font-semibold">{tm(job.title)}</p>
+          <Badge variant="outline">{t(STATUS_LABEL[item.status])}</Badge>
         </div>
 
-        <dl className="divide-y divide-glass-border text-sm">
-          <Row label="Art der Tätigkeit" value={job.activity} />
-          {job.description && <Row label="Beschreibung" value={job.description} />}
-          <Row label="Datum" value={job.dateLabel} />
-          <Row label="Beginn" value={job.startLabel} />
-          <Row label="Ende" value={job.endLabel} />
-          <Row label="Dauer" value={job.durationLabel} />
-          <Row label="Ort" value={job.location} />
+        <dl className="divide-y divide-border text-sm">
+          <Row label={t("app.parents.typeOfWork")} value={tm(job.activity)} />
+          {job.description && <Row label={t("app.common.description")} value={job.description} />}
+          <Row label={t("app.parents.date")} value={tm(job.dateLabel)} />
+          <Row label={t("app.parents.start")} value={tm(job.startLabel)} />
+          <Row label={t("app.parents.end")} value={tm(job.endLabel)} />
+          <Row label={t("app.common.duration")} value={tm(job.durationLabel)} />
+          <Row label={t("app.parents.location")} value={tm(job.location)} />
           <Row
-            label="Auftraggeber"
-            value={`${job.customerName} · ${job.customerVerified ? "Identität geprüft" : "nicht verifiziert"}`}
+            label={t("app.parents.customer2")}
+            value={`${job.customerName}, ${job.customerVerified ? t("app.parents.identityChecked") : t("app.parents.notVerified")}`}
           />
           <Row
-            label="Vergütung"
+            label={t("app.parents.payment")}
             value={
               job.priceCents > 0
-                ? (job.priceCents / 100).toLocaleString("de-DE", { style: "currency", currency: "EUR" })
-                : "nicht angegeben"
+                ? (job.priceCents / 100).toLocaleString(intl, { style: "currency", currency: "EUR" })
+                : t("app.parents.notSpecified")
             }
           />
-          <Row label="Erkennbare Risiken" value={job.risks} />
+          <Row label={t("app.parents.identifiableRisks")} value={job.risks} />
         </dl>
         <p className="text-xs text-muted-foreground">
           Keine Reaktion gilt nicht als Zustimmung. Ändern sich Ort, Zeit, Tätigkeit, Auftraggeber oder andere
@@ -559,10 +559,10 @@ function ApprovalCard({
               <div className="flex flex-col gap-2 sm:flex-row">
                 <Button disabled={!confirmed || decide.isPending} onClick={() => decide.mutate("approve")}>
                   {decide.isPending && <Loader2 className="mr-2 size-4 animate-spin" />}
-                  Auftrag freigeben
+                  {t("app.parents.approveJob")}
                 </Button>
                 <Button variant="outline" disabled={decide.isPending} onClick={() => decide.mutate("decline")}>
-                  Nicht freigeben
+                  {t("app.parents.dontApprove")}
                 </Button>
               </div>
             )}
@@ -571,26 +571,26 @@ function ApprovalCard({
 
         {item.status === "approved" && !started && (
           <Button variant="outline" size="sm" disabled={decide.isPending} onClick={() => decide.mutate("revoke")}>
-            Freigabe zurückziehen
+            {t("app.parents.withdrawApproval")}
           </Button>
         )}
         {item.status === "approved" && !hasCustomerStanding && (
-          <div className="rounded-lg border border-glass-border p-3 text-sm">
+          <div className="rounded-lg border border-border p-3 text-sm">
             <p className="font-medium">Müssen Sie bei {job.customerName} jedes Mal neu freigeben?</p>
             <p className="mb-2 text-xs text-muted-foreground">
               Sie können {job.customerName} dauerhaft erlauben, Aufträge für {child.childName} zu vergeben. Sie werden dann nur noch
               per E-Mail informiert und können es jederzeit widerrufen.
               {needsAck ? " Gilt auch für Tätigkeiten mit erhöhtem Risiko wie diese, unter denselben Bedingungen." : ""}
             </p>
-            <Button size="sm" variant="outline" disabled={alwaysAllow.isPending} onClick={() => alwaysAllow.mutate()}>
+            <Button size="sm" variant="outline" className="h-auto min-h-9 max-w-full whitespace-normal py-2 text-left" disabled={alwaysAllow.isPending} onClick={() => alwaysAllow.mutate()}>
               {alwaysAllow.isPending && <Loader2 className="mr-2 size-4 animate-spin" />}
               Für diesen Auftraggeber immer erlauben
             </Button>
           </div>
         )}
 
-        <div className="border-t border-glass-border pt-3">
-          <p className="mb-2 text-xs text-muted-foreground">Sicherheit: Auftraggeber</p>
+        <div className="border-t border-border pt-3">
+          <p className="mb-2 text-xs text-muted-foreground">{t("app.common.safetyCustomer")}</p>
           <SafetyActions
             userId={job.customerId}
             userName={job.customerName}
@@ -606,13 +606,14 @@ function ApprovalCard({
 }
 
 const OFFER_STATUS_LABEL: Record<GuardianOfferItem["status"], string> = {
-  pending: "Wartet auf Freigabe",
-  approved: "Freigegeben",
-  declined: "Nicht freigegeben",
-  expired: "Abgelaufen",
+  pending: "app.parents.waitingForApproval",
+  approved: "app.parents.approved",
+  declined: "app.parents.notApproved",
+  expired: "app.common.expired",
 };
 
 function OfferCard({ item, onDone }: { item: GuardianOfferItem; onDone: () => void }) {
+  const { t, tm } = useI18n();
   const decideFn = useServerFn(decideOfferAsGuardianFn);
   const { angebot } = Route.useSearch();
   const focused = angebot === item.approvalId;
@@ -634,16 +635,16 @@ function OfferCard({ item, onDone }: { item: GuardianOfferItem; onDone: () => vo
       toast.success(
         decision === "approve"
           ? item.kind === "bid"
-            ? "Gebot freigegeben und abgegeben."
-            : "Angebot freigegeben und veröffentlicht."
+            ? t("app.parents.bidApprovedAndPlaced")
+            : t("app.parents.listingApprovedAndPublished")
           : decision === "decline"
-            ? "Nicht freigegeben."
-            : "Freigabe zurückgezogen.",
+            ? t("app.parents.notApproved2")
+            : t("app.parents.approvalWithdrawn"),
       );
       onDone();
     },
     onError: (e) => {
-      toast.error(decisionError(e));
+      toast.error(decisionError(e, t));
       onDone();
     },
   });
@@ -651,33 +652,33 @@ function OfferCard({ item, onDone }: { item: GuardianOfferItem; onDone: () => vo
   return (
     <Card
       id={`offer-${item.approvalId}`}
-      className={`bg-glass backdrop-blur ${focused ? "border-primary ring-2 ring-primary/40" : "border-glass-border"}`}
+      className={`bg-card ${focused ? "border-primary ring-2 ring-primary/40" : "border-border"}`}
     >
-      <CardContent className="space-y-4 pt-5">
+      <CardContent className="space-y-4 pt-[var(--card-pad)]">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
-            <p className="text-xs uppercase tracking-wide text-muted-foreground">
-              {item.kind === "bid" ? "Gebot auf einen Auftrag" : "Eigenes Angebot"}
+            <p className="text-xs text-muted-foreground">
+              {item.kind === "bid" ? t("app.parents.bidOnAJob") : t("app.parents.ownListing")}
             </p>
-            <p className="font-semibold">{item.title}</p>
+            <p className="font-semibold">{tm(item.title)}</p>
           </div>
-          <Badge variant="outline">{OFFER_STATUS_LABEL[item.status]}</Badge>
+          <Badge variant="outline">{t(OFFER_STATUS_LABEL[item.status])}</Badge>
         </div>
 
-        <dl className="divide-y divide-glass-border text-sm">
-          <Row label="Art der Tätigkeit" value={item.activity || "—"} />
-          {item.description && <Row label="Beschreibung" value={item.description} />}
-          <Row label={item.kind === "bid" ? "Gebotener Preis" : "Preis"} value={item.priceLabel} />
-          {item.location && <Row label="Ort" value={item.location} />}
-          {item.when && <Row label="Termin" value={item.when} />}
+        <dl className="divide-y divide-border text-sm">
+          <Row label={t("app.parents.typeOfWork")} value={tm(item.activity) || "—"} />
+          {item.description && <Row label={t("app.common.description")} value={item.description} />}
+          <Row label={item.kind === "bid" ? t("app.parents.priceOffered") : t("app.common.price2")} value={tm(item.priceLabel)} />
+          {item.location && <Row label={t("app.parents.location")} value={tm(item.location)} />}
+          {item.when && <Row label={t("app.common.appointment")} value={tm(item.when)} />}
           {item.customerName && (
             <Row
-              label="Auftraggeber"
-              value={`${item.customerName} · ${item.customerVerified ? "Identität geprüft" : "nicht verifiziert"}`}
+              label={t("app.parents.customer2")}
+              value={`${item.customerName}, ${item.customerVerified ? t("app.parents.identityChecked") : t("app.parents.notVerified")}`}
             />
           )}
-          {item.message && <Row label="Nachricht Ihres Kindes" value={item.message} />}
-          {item.photoCount > 0 && <Row label="Fotos" value={`${item.photoCount} Foto(s) im Angebot`} />}
+          {item.message && <Row label={t("app.parents.messageFromYourChild")} value={item.message} />}
+          {item.photoCount > 0 && <Row label={t("app.common.photos")} value={t("app.parents.photosInListing", { count: item.photoCount })} />}
         </dl>
 
         {item.status === "pending" && (
@@ -713,10 +714,10 @@ function OfferCard({ item, onDone }: { item: GuardianOfferItem; onDone: () => vo
             ) : (
               <div className="flex flex-wrap gap-2">
                 <Button disabled={!confirmed || decide.isPending} onClick={() => decide.mutate("approve")}>
-                  {decide.isPending ? <Loader2 className="size-4 animate-spin" /> : item.kind === "bid" ? "Gebot freigeben" : "Angebot freigeben"}
+                  {decide.isPending ? <Loader2 className="size-4 animate-spin" /> : item.kind === "bid" ? t("app.parents.approveBid") : t("app.parents.approveListing")}
                 </Button>
                 <Button variant="outline" disabled={decide.isPending} onClick={() => decide.mutate("decline")}>
-                  Nicht freigeben
+                  {t("app.parents.dontApprove")}
                 </Button>
               </div>
             )}
@@ -724,12 +725,12 @@ function OfferCard({ item, onDone }: { item: GuardianOfferItem; onDone: () => vo
         )}
         {item.autoReason && (
           <p className="rounded-lg bg-primary/10 p-2 text-xs">
-            <span className="font-medium">Automatisch freigegeben.</span> {item.autoReason}
+            <span className="font-medium">{t("app.parents.approvedAutomatically")}</span> {tm(item.autoReason)}
           </p>
         )}
         {item.status === "approved" && item.kind === "listing" && (
-          <Button variant="outline" size="sm" disabled={decide.isPending} onClick={() => decide.mutate("revoke")}>
-            Freigabe zurückziehen (Angebot wird offline genommen)
+          <Button variant="outline" size="sm" className="h-auto min-h-9 max-w-full whitespace-normal py-2 text-left" disabled={decide.isPending} onClick={() => decide.mutate("revoke")}>
+            {t("app.parents.withdrawApprovalListingGoesOffline")}
           </Button>
         )}
       </CardContent>
@@ -739,25 +740,26 @@ function OfferCard({ item, onDone }: { item: GuardianOfferItem; onDone: () => vo
 
 /** Dauerfreigaben: bei diesen Aufträgen/Auftraggebern wird nicht mehr nachgefragt. Jederzeit widerrufbar. */
 function StandingApprovals({ child, onDone }: { child: GuardianChildOverview; onDone: () => void }) {
+  const { t, intl } = useI18n();
   const revokeFn = useServerFn(revokeStandingApprovalFn);
   const setFn = useServerFn(setStandingApprovalFn);
   const revoke = useMutation({
     mutationFn: (id: string) => revokeFn({ data: { id } }),
     onSuccess: () => {
-      toast.success("Dauerfreigabe widerrufen. Sie werden wieder wie gewohnt gefragt.");
+      toast.success(t("app.parents.standingApprovalRevokedYoullBe"));
       onDone();
     },
-    onError: (e) => toast.error(decisionError(e)),
+    onError: (e) => toast.error(decisionError(e, t)),
   });
   const toggleRisky = useMutation({
     mutationFn: (v: { customerId: string; acknowledgesRisky: boolean }) => setFn({ data: { childId: child.childId, ...v } }),
     onSuccess: onDone,
-    onError: (e) => toast.error(decisionError(e)),
+    onError: (e) => toast.error(decisionError(e, t)),
   });
 
   return (
     <div className="space-y-3">
-      <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Dauerfreigaben</h3>
+      <h3 className="font-brand text-lg">{t("app.parents.standingApprovals")}</h3>
       <p className="text-xs text-muted-foreground">
         Hier legen Sie fest, wo Sie nicht mehr gefragt werden möchten. Sie bekommen dann nur eine Info-Mail. Uhrzeit-
         und Dauer-Regeln (08:00–18:00 Uhr, höchstens 2 Stunden) sowie gesperrte Tätigkeiten gelten immer weiter.
@@ -769,17 +771,16 @@ function StandingApprovals({ child, onDone }: { child: GuardianChildOverview; on
         </p>
       ) : (
         child.standing.map((st) => (
-          <Card key={st.id} className="border-glass-border bg-glass backdrop-blur">
-            <CardContent className="flex flex-col gap-3 pt-5 text-sm sm:flex-row sm:items-center sm:justify-between">
+          <Card key={st.id} className="border-border bg-card">
+            <CardContent className="flex flex-col gap-3 pt-[var(--card-pad)] text-sm sm:flex-row sm:items-center sm:justify-between">
               <div className="space-y-1">
                 <p className="font-medium">
                   {st.scope === "customer"
-                    ? `${st.customerName ?? "Auftraggeber"}: immer erlauben`
-                    : `Auftrag „${st.gigTitle ?? "Auftrag"}“: nicht mehr fragen`}
+                    ? t("app.parents.alwaysAllow", { x: st.customerName ?? t("app.parents.customer2") })
+                    : t("app.parents.jobDontAskAgain", { x: st.gigTitle ?? t("app.common.job") })}
                 </p>
                 <p className="text-xs text-muted-foreground">
-                  Seit {new Date(st.createdAt).toLocaleDateString("de-DE")}
-                  {st.acknowledgesRisky ? " · inkl. Tätigkeiten mit erhöhtem Risiko (z. B. Heckenschnitt)" : ""}
+                  {t("app.parents.since", { x: new Date(st.createdAt).toLocaleDateString(intl), x2: st.acknowledgesRisky ? t("app.parents.inclHigherRiskActivitiesE") : "" })}
                 </p>
                 {st.scope === "customer" && st.customerId && (
                   <label className="flex items-center gap-2 text-xs">
@@ -794,7 +795,7 @@ function StandingApprovals({ child, onDone }: { child: GuardianChildOverview; on
                 )}
               </div>
               <Button variant="outline" size="sm" disabled={revoke.isPending} onClick={() => revoke.mutate(st.id)}>
-                Widerrufen
+                {t("app.parents.revoke")}
               </Button>
             </CardContent>
           </Card>

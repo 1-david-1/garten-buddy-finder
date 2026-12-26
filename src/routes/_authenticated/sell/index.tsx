@@ -18,6 +18,7 @@ import { DashboardShell } from "@/components/dashboard/dashboard-shell";
 import { useAppNavItems } from "@/lib/use-app-nav";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { ServiceTile } from "@/components/service-icon";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -39,25 +40,26 @@ import {
   type ServiceOffer,
 } from "@/lib/service-listings.functions";
 import { toast } from "sonner";
+import { useI18n } from "@/lib/i18n";
 
 export const Route = createFileRoute("/_authenticated/sell/")({
   component: SellDashboard,
 });
 
 const STATUS_LABELS: Record<ServiceListing["status"], string> = {
-  draft: "Entwurf",
-  active: "Aktiv",
-  sold: "Vergeben",
-  expired: "Beendet",
-  cancelled: "Storniert",
+  draft: "app.common.draft",
+  active: "app.common.active",
+  sold: "app.common.assigned",
+  expired: "app.common.ended",
+  cancelled: "app.common.cancelled",
 };
 
 const STATUS_COLORS: Record<ServiceListing["status"], string> = {
   draft: "text-muted-foreground border-muted/30 bg-muted/10",
-  active: "text-emerald-400 border-emerald-400/30 bg-emerald-400/10",
+  active: "text-success border-success-line bg-success-soft",
   sold: "text-primary border-primary/30 bg-primary/10",
-  expired: "text-amber-400 border-amber-400/30 bg-amber-400/10",
-  cancelled: "text-red-400 border-red-400/30 bg-red-400/10",
+  expired: "text-warning border-warning-line bg-warning-soft",
+  cancelled: "text-destructive border-destructive/40 bg-destructive/10",
 };
 
 function serviceTypeLabel(value: string) {
@@ -65,6 +67,7 @@ function serviceTypeLabel(value: string) {
 }
 
 function SellDashboard() {
+  const { t, tm, intl } = useI18n();
   const { navItems } = useAppNavItems();
   const queryClient = useQueryClient();
   const [counterOfferId, setCounterOfferId] = useState<string | null>(null);
@@ -98,78 +101,78 @@ function SellDashboard() {
   const deleteMutation = useMutation({
     mutationFn: (id: string) => deleteListingFn({ data: id }),
     onSuccess: () => {
-      toast.success("Angebot gelöscht");
+      toast.success(t("app.sell.listingDeleted"));
       invalidateListings();
     },
-    onError: (err) => toast.error((err as Error).message),
+    onError: (err) => toast.error(tm((err as Error).message)),
   });
 
   const publishMutation = useMutation({
     mutationFn: (id: string) => publishFn({ data: id }),
     onSuccess: (listing) => {
       if (listing.awaitingGuardian) {
-        toast.info("Deine Eltern müssen zustimmen", { description: listing.awaitingGuardian, duration: 10000 });
+        toast.info(t("app.common.yourParentsHaveToAgree"), { description: tm(listing.awaitingGuardian), duration: 10000 });
       } else {
-        toast.success("Angebot veröffentlicht");
+        toast.success(t("app.sell.listingPublished"));
       }
       invalidateListings();
     },
-    onError: (err) => toast.error((err as Error).message),
+    onError: (err) => toast.error(tm((err as Error).message)),
   });
 
   const unpublishMutation = useMutation({
     mutationFn: (id: string) => unpublishFn({ data: id }),
     onSuccess: () => {
-      toast.success("Angebot pausiert");
+      toast.success(t("app.sell.listingPaused"));
       invalidateListings();
     },
-    onError: (err) => toast.error((err as Error).message),
+    onError: (err) => toast.error(tm((err as Error).message)),
   });
 
   const endAuctionMutation = useMutation({
     mutationFn: (id: string) => endAuctionFn({ data: id }),
     onSuccess: (result) => {
       if (result.gigId) {
-        toast.success("Auktion abgeschlossen — Auftrag wurde erstellt!");
+        toast.success(t("app.sell.auctionCompletedJobCreated"));
       } else if (result.reserveNotMet) {
-        toast.info("Auktion beendet — Mindestpreis wurde nicht erreicht.");
+        toast.info(t("app.sell.auctionEndedTheReservePrice"));
       } else {
-        toast.info("Auktion beendet — es gab keine Gebote.");
+        toast.info(t("app.sell.auctionEndedThereWereNo"));
       }
       invalidateListings();
     },
-    onError: (err) => toast.error((err as Error).message),
+    onError: (err) => toast.error(tm((err as Error).message)),
   });
 
   const acceptMutation = useMutation({
     mutationFn: (offerId: string) => acceptOfferFn({ data: offerId }),
     onSuccess: () => {
-      toast.success("Preisvorschlag angenommen. Bitte bestätige den Auftrag unter „Aufträge“, sobald ein Termin steht.");
+      toast.success(t("app.sell.priceOfferAcceptedPleaseConfirm"));
       invalidateOffers();
       invalidateListings();
     },
-    onError: (err) => toast.error((err as Error).message),
+    onError: (err) => toast.error(tm((err as Error).message)),
   });
 
   const rejectMutation = useMutation({
     mutationFn: (offerId: string) => rejectOfferFn({ data: offerId }),
     onSuccess: () => {
-      toast.success("Preisvorschlag abgelehnt");
+      toast.success(t("app.sell.priceOfferDeclined"));
       invalidateOffers();
     },
-    onError: (err) => toast.error((err as Error).message),
+    onError: (err) => toast.error(tm((err as Error).message)),
   });
 
   const counterMutation = useMutation({
     mutationFn: ({ offerId, cents }: { offerId: string; cents: number }) =>
       counterOfferFn({ data: { offerId, amountCents: cents } }),
     onSuccess: () => {
-      toast.success("Gegenangebot gesendet");
+      toast.success(t("app.sell.counterofferSent"));
       invalidateOffers();
       setCounterOfferId(null);
       setCounterAmount("");
     },
-    onError: (err) => toast.error((err as Error).message),
+    onError: (err) => toast.error(tm((err as Error).message)),
   });
 
   const listings = listingsQuery.data ?? [];
@@ -177,29 +180,29 @@ function SellDashboard() {
   const pendingOffers = offers.filter((o) => o.status === "pending");
 
   return (
-    <DashboardShell title="Meine Angebote" navItems={navItems} activeKey="sell">
-      <div className="flex items-center justify-between mb-6">
+    <DashboardShell title={t("app.sell.myListings")} navItems={navItems} activeKey="sell">
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
         <div>
-          <h1 className="font-brand text-2xl">Meine Angebote</h1>
+          <h1 className="font-brand text-3xl">{t("app.common.myOffers")}</h1>
           <p className="text-sm text-muted-foreground mt-0.5">
-            Erstelle und verwalte deine Leistungsangebote im Marktplatz.
+            {t("app.sell.yourFixedServicesThatCustomers")}
           </p>
         </div>
-        <Button asChild>
+        <Button asChild data-tour="new-listing">
           <Link to="/sell/create">
-            <Plus className="size-4 mr-2" />
-            Neues Angebot
+            <Plus className="size-4" />
+            {t("app.common.newListing")}
           </Link>
         </Button>
       </div>
 
       <Tabs defaultValue="listings">
         <TabsList className="mb-4">
-          <TabsTrigger value="listings">Angebote</TabsTrigger>
+          <TabsTrigger value="listings">{t("app.sell.listings")}</TabsTrigger>
           <TabsTrigger value="offers">
-            Preisvorschläge{" "}
+            {t("app.sell.priceOffers")}{" "}
             {pendingOffers.length > 0 && (
-              <span className="ml-1.5 rounded-full bg-primary/15 px-1.5 py-0.5 text-[10px] text-primary font-semibold">
+              <span className="ml-1.5 rounded-full bg-primary/15 px-1.5 py-0.5 text-xs text-primary font-semibold">
                 {pendingOffers.length}
               </span>
             )}
@@ -210,20 +213,19 @@ function SellDashboard() {
           {listingsQuery.isError ? (
             <QueryErrorCard error={listingsQuery.error} />
           ) : listingsQuery.isLoading ? (
-            <p className="text-sm text-muted-foreground">Lädt…</p>
+            <p className="text-sm text-muted-foreground">{t("app.common.loading2")}</p>
           ) : listings.length === 0 ? (
-            <Card className="border-glass-border bg-glass backdrop-blur">
+            <Card className="border-border bg-card">
               <CardContent className="flex flex-col items-center gap-3 py-16 text-center">
                 <Package className="size-10 text-muted-foreground/40" />
-                <h3 className="font-semibold">Noch keine Angebote</h3>
+                <h3 className="font-semibold">{t("app.sell.noListingsYet")}</h3>
                 <p className="text-sm text-muted-foreground max-w-sm">
-                  Erstelle dein erstes Leistungsangebot und erreiche Kunden
-                  direkt im Marktplatz.
+                  {t("app.sell.createYourFirstListingAnd")}
                 </p>
                 <Button asChild className="mt-2">
                   <Link to="/sell/create">
-                    <Plus className="size-4 mr-2" />
-                    Erstes Angebot erstellen
+                    <Plus className="size-4" />
+                    {t("app.sell.createYourFirstListing")}
                   </Link>
                 </Button>
               </CardContent>
@@ -240,36 +242,37 @@ function SellDashboard() {
                 return (
                   <Card
                     key={listing.id}
-                    className="border-glass-border bg-glass backdrop-blur"
+                    className="border-border bg-card"
                   >
-                    <CardContent className="pt-4 pb-4">
-                      <div className="flex items-start justify-between gap-3 flex-wrap">
-                        <div className="min-w-0 flex-1">
+                    <CardContent className="pt-[var(--card-pad)]">
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+                        <ServiceTile type={listing.serviceType} />
+                        <div className="min-w-0 flex-1 basis-48">
                           <div className="flex items-center gap-2 mb-1 flex-wrap">
-                            <h3 className="font-semibold truncate">
+                            <h3 className="font-semibold leading-snug">
                               {listing.title}
                             </h3>
                             <Badge
                               variant="outline"
-                              className={`shrink-0 text-[11px] ${STATUS_COLORS[listing.status]}`}
+                              className={`shrink-0 text-xs ${STATUS_COLORS[listing.status]}`}
                             >
-                              {STATUS_LABELS[listing.status]}
+                              {t(STATUS_LABELS[listing.status])}
                             </Badge>
                             {auctionEnded && (
                               <Badge
                                 variant="outline"
-                                className="shrink-0 text-[11px] text-amber-400 border-amber-400/30 bg-amber-400/10"
+                                className="shrink-0 text-xs text-warning border-warning-line bg-warning-soft"
                               >
-                                Auktion abgelaufen
+                                {t("app.sell.auctionExpired")}
                               </Badge>
                             )}
                           </div>
-                          <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-                            <span>{serviceTypeLabel(listing.serviceType)}</span>
+                          <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
+                            <span>{tm(serviceTypeLabel(listing.serviceType))}</span>
                             <span>
                               {listing.listingType === "auction"
-                                ? `Aktuell: ${formatEuros(listing.currentPriceCents ?? listing.startPriceCents)}`
-                                : formatEuros(listing.priceCents)}
+                                ? t("app.sell.current", { price: formatEuros(listing.currentPriceCents ?? listing.startPriceCents, intl) })
+                                : formatEuros(listing.priceCents, intl)}
                             </span>
                           </div>
                         </div>
@@ -284,7 +287,7 @@ function SellDashboard() {
                               disabled={endAuctionMutation.isPending}
                             >
                               <Gavel className="size-3.5 mr-1" />
-                              Auktion abschließen
+                              {t("app.sell.closeAuction")}
                             </Button>
                           )}
                           {listing.status === "draft" && (
@@ -295,7 +298,7 @@ function SellDashboard() {
                               disabled={publishMutation.isPending}
                             >
                               <Play className="size-3.5 mr-1" />
-                              Veröffentlichen
+                              {t("app.common.publish")}
                             </Button>
                           )}
                           {listing.status === "active" && (
@@ -308,7 +311,7 @@ function SellDashboard() {
                               disabled={unpublishMutation.isPending}
                             >
                               <Pause className="size-3.5 mr-1" />
-                              Pausieren
+                              {t("app.sell.pause")}
                             </Button>
                           )}
                           {(listing.status === "draft" ||
@@ -319,7 +322,7 @@ function SellDashboard() {
                                 params={{ id: listing.id }}
                               >
                                 <Pencil className="size-3.5 mr-1" />
-                                Bearbeiten
+                                {t("app.common.edit")}
                               </Link>
                             </Button>
                           )}
@@ -327,11 +330,12 @@ function SellDashboard() {
                             <Button
                               size="sm"
                               variant="ghost"
-                              className="text-red-400 hover:text-red-400"
+                              className="text-destructive hover:text-destructive"
                               onClick={() => deleteMutation.mutate(listing.id)}
                               disabled={deleteMutation.isPending}
                             >
-                              <Trash2 className="size-3.5" />
+                              <Trash2 className="size-4" />
+                              <span className="sr-only">{t("app.sell.deleteListing")}</span>
                             </Button>
                           )}
                         </div>
@@ -348,15 +352,14 @@ function SellDashboard() {
           {offersQuery.isError ? (
             <QueryErrorCard error={offersQuery.error} />
           ) : offersQuery.isLoading ? (
-            <p className="text-sm text-muted-foreground">Lädt…</p>
+            <p className="text-sm text-muted-foreground">{t("app.common.loading2")}</p>
           ) : offers.length === 0 ? (
-            <Card className="border-glass-border bg-glass backdrop-blur">
+            <Card className="border-border bg-card">
               <CardContent className="flex flex-col items-center gap-3 py-16 text-center">
                 <Inbox className="size-10 text-muted-foreground/40" />
-                <h3 className="font-semibold">Noch keine Preisvorschläge</h3>
+                <h3 className="font-semibold">{t("app.sell.noPriceOffersYet")}</h3>
                 <p className="text-sm text-muted-foreground max-w-sm">
-                  Sobald Kunden auf deine verhandelbaren Angebote reagieren,
-                  siehst du sie hier.
+                  {t("app.sell.asSoonAsCustomersRespond")}
                 </p>
               </CardContent>
             </Card>
@@ -376,7 +379,7 @@ function SellDashboard() {
                   onCounterAmountChange={setCounterAmount}
                   onSubmitCounter={() => {
                     const cents = parseEuroToCents(counterAmount);
-                    if (cents === null) toast.error("Bitte gib einen Betrag an, zum Beispiel 30,00.");
+                    if (cents === null) toast.error(t("app.common.pleaseEnterAnAmountFor"));
                     else counterMutation.mutate({ offerId: offer.id, cents });
                   }}
                   onAccept={() => acceptMutation.mutate(offer.id)}
@@ -419,27 +422,28 @@ function OfferCard({
   onReject: () => void;
   isBusy: boolean;
 }) {
+  const { t, intl } = useI18n();
   // Nach einem Gegenangebot ist der Kunde dran. Annehmen kann der Helfer sein eigenes Gegenangebot nicht.
   const canAnswer = offer.status === "pending";
   const canClose = canAnswer || offer.status === "countered";
 
   return (
-    <Card className="border-glass-border bg-glass backdrop-blur">
-      <CardContent className="pt-4 pb-4 space-y-3">
+    <Card className="border-border bg-card">
+      <CardContent className="pt-[var(--card-pad)] space-y-3">
         <div className="flex items-start justify-between gap-3">
           <div>
             <p className="text-sm font-medium">
-              {offer.listingTitle ?? "Angebot"}
+              {offer.listingTitle ?? t("app.common.listing")}
             </p>
             <p className="text-xs text-muted-foreground">
-              von {offer.offererName ?? "Kunde"}
+              {t("app.sell.from", { x: offer.offererName ?? t("app.common.customer") })}
             </p>
           </div>
           <p className="text-lg font-bold text-primary">
-            {formatEuros(offer.amountCents)}
+            {formatEuros(offer.amountCents, intl)}
             {offer.counterAmountCents !== null && (
               <span className="block text-right text-xs font-normal text-muted-foreground">
-                Dein Gegenangebot: {formatEuros(offer.counterAmountCents)}
+                {t("app.sell.yourCounteroffer", { counterAmountCents: formatEuros(offer.counterAmountCents, intl) })}
               </span>
             )}
           </p>
@@ -447,7 +451,7 @@ function OfferCard({
 
         {offer.message && (
           <p className="text-sm text-muted-foreground bg-muted/30 rounded-lg p-2">
-            „{offer.message}"
+            {t("app.common.quotedMessage", { text: offer.message })}
           </p>
         )}
 
@@ -455,19 +459,19 @@ function OfferCard({
           variant="outline"
           className={
             offer.status === "accepted"
-              ? "border-emerald-400/40 text-emerald-400"
+              ? "border-success-line text-success"
               : offer.status === "rejected" || offer.status === "withdrawn"
-                ? "border-red-400/40 text-red-400"
+                ? "border-destructive/40 text-destructive"
                 : offer.status === "countered"
-                  ? "border-amber-400/40 text-amber-400"
+                  ? "border-warning-line text-warning"
                   : "border-muted-foreground/40 text-muted-foreground"
           }
         >
-          {offer.status === "pending" && "Ausstehend"}
-          {offer.status === "countered" && "Gegenangebot gesendet"}
-          {offer.status === "accepted" && "Angenommen"}
-          {offer.status === "rejected" && "Abgelehnt"}
-          {offer.status === "withdrawn" && "Zurückgezogen"}
+          {offer.status === "pending" && t("app.common.pending")}
+          {offer.status === "countered" && t("app.sell.counterofferSent")}
+          {offer.status === "accepted" && t("app.common.accepted")}
+          {offer.status === "rejected" && t("app.common.declined")}
+          {offer.status === "withdrawn" && t("app.common.withdrawn")}
         </Badge>
 
         {canClose && (
@@ -477,20 +481,19 @@ function OfferCard({
                 <Input
                   type="text"
                   inputMode="decimal"
-                  placeholder="Betrag (€)"
+                  placeholder={t("app.common.amount")}
                   value={counterAmount}
                   onChange={(e) => onCounterAmountChange(e.target.value)}
-                  className="h-8 text-sm"
                 />
                 <Button size="sm" variant="outline" onClick={onCancelCounter}>
-                  Abbrechen
+                  {t("app.common.cancel")}
                 </Button>
                 <Button
                   size="sm"
                   onClick={onSubmitCounter}
                   disabled={!counterAmount || isBusy}
                 >
-                  Senden
+                  {t("app.common.send")}
                 </Button>
               </div>
             ) : (
@@ -499,7 +502,7 @@ function OfferCard({
                   <>
                     <Button size="sm" onClick={onAccept} disabled={isBusy}>
                       <CheckCircle2 className="size-3.5 mr-1" />
-                      Annehmen
+                      {t("app.common.accept")}
                     </Button>
                     <Button
                       size="sm"
@@ -507,7 +510,7 @@ function OfferCard({
                       onClick={onStartCounter}
                       disabled={isBusy}
                     >
-                      Gegenangebot
+                      {t("app.common.counteroffer")}
                     </Button>
                   </>
                 )}
@@ -518,7 +521,7 @@ function OfferCard({
                   disabled={isBusy}
                 >
                   <XCircle className="size-3.5 mr-1" />
-                  Ablehnen
+                  {t("app.common.decline")}
                 </Button>
               </>
             )}

@@ -20,7 +20,7 @@ const RPC_MESSAGES: Record<string, string> = {
   amount_too_high: "Dieser Betrag ist zu hoch.",
   offer_not_found: "Dieser Preisvorschlag wurde nicht gefunden.",
   offer_not_pending: "Dieser Preisvorschlag wurde schon beantwortet.",
-  offer_already_open: "Du hast für dieses Angebot schon einen offenen Preisvorschlag. Du findest ihn unter „Angebote“ → „Meine Preisvorschläge“.",
+  offer_already_open: "Du hast für dieses Angebot schon einen offenen Preisvorschlag. Du findest ihn unter „Angebote von Helfern“ bei „Meine Preisvorschläge“.",
   // Buchung
   address_missing: "Bitte gib die Adresse an, an der gearbeitet werden soll.",
   scheduled_too_soon: "Der Termin muss mindestens 2 Stunden in der Zukunft liegen.",

@@ -23,10 +23,10 @@ export interface GigStatusInfo {
 
 export const TONE_CLASSES: Record<GigTone, string> = {
   neutral: "text-muted-foreground border-border bg-muted/40",
-  info: "text-sky-400 border-sky-400/30 bg-sky-400/10",
-  success: "text-emerald-400 border-emerald-400/30 bg-emerald-400/10",
-  warning: "text-amber-400 border-amber-400/30 bg-amber-400/10",
-  danger: "text-red-400 border-red-400/30 bg-red-400/10",
+  info: "text-info border-info-line bg-info-soft",
+  success: "text-success border-success-line bg-success-soft",
+  warning: "text-warning border-warning-line bg-warning-soft",
+  danger: "text-destructive border-destructive/40 bg-destructive/10",
 };
 
 export function describePayment(state: PaymentState, role: GigViewerRole): { label: string; tone: GigTone } | null {

@@ -11,6 +11,8 @@ import {
   Euro,
   Clock,
   ChevronLeft,
+  Check,
+  Hourglass,
 } from "lucide-react";
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
 import { useAppNavItems } from "@/lib/use-app-nav";
@@ -37,6 +39,7 @@ import { berlinDateKey } from "@/lib/berlin-time";
 import { SERVICE_TYPES } from "@/lib/service-types";
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
+import { useI18n } from "@/lib/i18n";
 
 export const Route = createFileRoute("/_authenticated/create-gig")({
   component: CreateGigPage,
@@ -45,33 +48,33 @@ export const Route = createFileRoute("/_authenticated/create-gig")({
 const AGE_GROUPS = [
   {
     value: "helper_youth",
-    label: "Jugendliche (13–17)",
-    desc: "Leichte Arbeit, max. 2 Std./Tag, 08–18 Uhr – Eltern geben jeden Auftrag frei",
+    label: "app.createGig.teens1317",
+    desc: "app.createGig.lightWorkMax2Hrs",
   },
   {
     value: "helper_adult",
-    label: "Nachbarn (18+)",
-    desc: "Gelegenheitshelfer",
+    label: "app.createGig.neighbors18",
+    desc: "app.createGig.occasionalHelpers",
   },
   {
     value: "helper_pro",
-    label: "Profi-Gärtner",
-    desc: "Gewerblich, mit Rechnung",
+    label: "app.common.professionalGardeners",
+    desc: "app.createGig.registeredBusinessWithInvoice",
   },
 ];
 
 /** Hinweise unter einem Feld, jeweils mit einem Beispiel, wie es richtig aussieht. */
 function FieldIssues({ issues }: { issues: GigIssue[] }) {
+  const { t, tm } = useI18n();
   if (issues.length === 0) return null;
   return (
     <ul className="mt-1 space-y-0.5 text-xs text-destructive" role="alert">
       {issues.map((i) => (
         <li key={i.message}>
-          {i.message}
+          {tm(i.message)}
           {i.example ? (
             <>
-              {" "}
-              Beispiel: <span className="font-medium">„{i.example}“</span>
+              {" "}{t("app.createGig.example")}{" "}<span className="font-medium">{t("app.common.quoted", { text: tm(i.example) })}</span>
             </>
           ) : null}
         </li>
@@ -81,6 +84,7 @@ function FieldIssues({ issues }: { issues: GigIssue[] }) {
 }
 
 function CreateGigPage() {
+  const { t, tm, intl } = useI18n();
   const navigate = useNavigate();
   const createGigFn = useServerFn(createGig);
 
@@ -150,12 +154,12 @@ function CreateGigPage() {
         },
       }),
     onSuccess: () => {
-      toast.success("Auftrag erfolgreich erstellt!");
+      toast.success(t("app.createGig.jobCreated"));
       navigate({ to: "/my-gigs" });
     },
     onError: (err) => {
       toast.error(
-        (err as Error).message || "Fehler beim Erstellen des Auftrags",
+        tm((err as Error).message) || t("app.createGig.theJobCouldntBeCreated"),
       );
     },
   });
@@ -170,22 +174,21 @@ function CreateGigPage() {
 
   return (
     <DashboardShell
-      title="Auftrag erstellen"
+      title={t("app.common.postAJob")}
       navItems={navItems}
       activeKey="create-gig"
     >
-      <div className="flex items-center gap-3 mb-6">
-        <Button variant="ghost" size="sm" asChild>
+      <div className="mb-6">
+        <Button variant="ghost" size="sm" className="-ml-3 mb-2 text-muted-foreground" asChild>
           <Link to="/my-gigs">
             <ChevronLeft className="size-4 mr-1" />
-            Zurück
+            {t("app.common.back")}
           </Link>
         </Button>
         <div>
-          <h1 className="font-brand text-2xl">Neuen Auftrag erstellen</h1>
+          <h1 className="font-brand text-3xl">{t("app.createGig.postANewJob")}</h1>
           <p className="text-sm text-muted-foreground mt-0.5">
-            Beschreibe was du brauchst – Helfer in deiner Nähe machen ein
-            Angebot.
+            {t("app.createGig.describeWhatNeedsToBe")}
           </p>
         </div>
       </div>
@@ -193,23 +196,23 @@ function CreateGigPage() {
       <div className="grid gap-6 lg:grid-cols-3">
         {/* Hauptformular */}
         <div className="lg:col-span-2 space-y-6">
-          <Card className="border-glass-border bg-glass backdrop-blur">
+          <Card data-tour="job-form" className="border-border bg-card">
             <CardHeader>
-              <CardTitle className="text-base font-semibold flex items-center gap-2">
-                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-xs text-primary-foreground font-bold">
+              <CardTitle className="flex items-center gap-2.5 font-brand text-xl">
+                <span className="flex size-7 items-center justify-center rounded-full border border-primary text-sm font-semibold text-primary">
                   1
                 </span>
-                Auftragsdetails
+                {t("app.common.jobDetails")}
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               <div>
                 <Label htmlFor="title" className="text-sm">
-                  Titel *
+                  {t("app.common.title")}
                 </Label>
                 <Input
                   id="title"
-                  placeholder="z. B. Hecke schneiden im Garten (ca. 8 m)"
+                  placeholder={t("app.createGig.eGTrimTheGarden")}
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   onBlur={() => touch("title")}
@@ -222,22 +225,22 @@ function CreateGigPage() {
 
               <div>
                 <Label htmlFor="serviceType" className="text-sm">
-                  Leistungsart *
+                  {t("app.common.typeOfWork")}
                 </Label>
                 <Select value={serviceType} onValueChange={setServiceType}>
                   <SelectTrigger className="mt-1">
-                    <SelectValue placeholder="Wähle eine Kategorie" />
+                    <SelectValue placeholder={t("app.createGig.chooseACategory")} />
                   </SelectTrigger>
                   <SelectContent>
                     {SERVICE_TYPES.map((s) => (
                       <SelectItem key={s.value} value={s.value}>
-                        {s.label}
+                        {tm(s.label)}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
                 {["heckenschnitt", "gartendesign", "bewässerung"].includes(serviceType) && (
-                  <p className="mt-2 rounded-lg border border-amber-400/30 bg-amber-400/10 p-3 text-xs leading-relaxed">
+                  <p className="mt-2 rounded-lg border border-warning-line bg-warning-soft p-3 text-xs leading-relaxed">
                     <strong>Hinweis für Jugendliche als Helfer:</strong> Diese Tätigkeit ist mit ausdrücklicher Zustimmung
                     der Eltern möglich – nur bei leichter Handarbeit (bei Heckenschnitt: niedrige Hecke ohne Leiter, ca.
                     bis 1,5 m, Handschere oder leichte Akku-/Elektro-Heckenschere). Nennst du in Titel oder Beschreibung ein
@@ -246,7 +249,7 @@ function CreateGigPage() {
                   </p>
                 )}
                 {serviceType === "baumpflege" && (
-                  <p className="mt-2 rounded-lg border border-amber-400/30 bg-amber-400/10 p-3 text-xs leading-relaxed">
+                  <p className="mt-2 rounded-lg border border-warning-line bg-warning-soft p-3 text-xs leading-relaxed">
                     Baumpflege (Klettern, Sägen, Arbeiten in der Höhe) wird Jugendlichen nicht vermittelt.
                   </p>
                 )}
@@ -254,11 +257,11 @@ function CreateGigPage() {
 
               <div>
                 <Label htmlFor="description" className="text-sm">
-                  Beschreibung *
+                  {t("app.createGig.description")}
                 </Label>
                 <Textarea
                   id="description"
-                  placeholder="Beschreibe genau, was zu tun ist: Größe der Fläche, Besonderheiten, vorhandenes Werkzeug … Beispiel: Die Hecke (ca. 8 m lang, 1,2 m hoch) soll zurückgeschnitten werden. Akku-Heckenschere ist vorhanden."
+                  placeholder={t("app.createGig.describeExactlyWhatNeedsTo")}
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   onBlur={() => touch("description")}
@@ -266,23 +269,22 @@ function CreateGigPage() {
                   className="mt-1 min-h-[100px]"
                 />
                 <p className="mt-1 text-xs text-muted-foreground">
-                  {descriptionLength < GIG_LIMITS.descriptionMin
-                    ? `Noch mindestens ${GIG_LIMITS.descriptionMin - descriptionLength} Zeichen. `
-                    : ""}
-                  Bitte keine Telefonnummern, E-Mail-Adressen oder Links – Kontakt läuft sicher über den Chat.
+                  {t("app.createGig.pleaseDontIncludePhoneNumbers", { x: descriptionLength < GIG_LIMITS.descriptionMin
+                    ? t("app.createGig.atLeastMoreCharacters", { x: GIG_LIMITS.descriptionMin - descriptionLength })
+                    : "" })}
                 </p>
                 <FieldIssues issues={issuesFor("description")} />
               </div>
             </CardContent>
           </Card>
 
-          <Card className="border-glass-border bg-glass backdrop-blur">
+          <Card className="border-border bg-card">
             <CardHeader>
-              <CardTitle className="text-base font-semibold flex items-center gap-2">
-                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-xs text-primary-foreground font-bold">
+              <CardTitle className="flex items-center gap-2.5 font-brand text-xl">
+                <span className="flex size-7 items-center justify-center rounded-full border border-primary text-sm font-semibold text-primary">
                   2
                 </span>
-                Ort & Termin
+                {t("app.createGig.locationAppointment")}
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -292,7 +294,7 @@ function CreateGigPage() {
                     htmlFor="address"
                     className="text-sm flex items-center gap-1"
                   >
-                    <MapPin className="size-3" /> Straße und Hausnummer *
+                    <MapPin className="size-3" />{" "}{t("app.common.streetAndHouseNumber")}
                   </Label>
                   <Input
                     id="address"
@@ -310,18 +312,16 @@ function CreateGigPage() {
                     ))}
                   </datalist>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    Zum Beispiel „{addressExample(0)}“, „{addressExample(1)}“ oder „{addressExample(2)}“. Ort ist immer
-                    Freiburg im Breisgau; Zusätze wie „2. OG“ bitte in die Beschreibung. Die genaue Adresse ist nicht
-                    öffentlich.
+                    {t("app.createGig.forExampleOrTheCity", { addressExample: addressExample(0), addressExample2: addressExample(1), addressExample3: addressExample(2) })}
                   </p>
                   <FieldIssues issues={issuesFor("address")} />
                   {(submitted || touched.address) && check.warnings.length > 0 && check.address.issues.length === 0 && (
-                    <p className="mt-1 text-xs text-amber-600">{check.warnings[0]}</p>
+                    <p className="mt-1 text-xs text-warning">{tm(check.warnings[0])}</p>
                   )}
                 </div>
                 <div>
                   <Label htmlFor="postalCode" className="text-sm">
-                    Postleitzahl *
+                    {t("app.createGig.postalCode")}
                   </Label>
                   <Input
                     id="postalCode"
@@ -341,7 +341,7 @@ function CreateGigPage() {
                     ))}
                   </datalist>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    Aufträge sind aktuell nur in Freiburg im Breisgau möglich (79098 bis 79117).
+                    {t("app.createGig.jobsAreCurrentlyOnlyPossible")}
                   </p>
                   <FieldIssues issues={issuesFor("postalCode")} />
                 </div>
@@ -349,11 +349,11 @@ function CreateGigPage() {
 
               <div>
                 <Label htmlFor="district" className="text-sm">
-                  Stadtteil (öffentlich sichtbar) *
+                  {t("app.createGig.districtPubliclyVisible")}
                 </Label>
                 <Select value={district} onValueChange={setDistrict}>
                   <SelectTrigger id="district" className="mt-1 sm:max-w-xs">
-                    <SelectValue placeholder="Stadtteil wählen" />
+                    <SelectValue placeholder={t("app.createGig.chooseADistrict")} />
                   </SelectTrigger>
                   <SelectContent>
                     {GIG_DISTRICTS.map((d) => (
@@ -364,8 +364,7 @@ function CreateGigPage() {
                   </SelectContent>
                 </Select>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Helfer sehen nur Freiburg und diesen Stadtteil. Straße, Hausnummer und Postleitzahl bleiben verborgen,
-                  bis ein Helfer den Auftrag angenommen hat – danach sieht sie nur dieser Helfer.
+                  {t("app.createGig.helpersOnlySeeFreiburgAnd")}
                 </p>
               </div>
 
@@ -375,7 +374,7 @@ function CreateGigPage() {
                     htmlFor="scheduledDate"
                     className="text-sm flex items-center gap-1"
                   >
-                    <Calendar className="size-3" /> Wunschtermin
+                    <Calendar className="size-3" />{" "}{t("app.createGig.preferredDate")}
                   </Label>
                   <Input
                     id="scheduledDate"
@@ -388,7 +387,7 @@ function CreateGigPage() {
                 </div>
                 <div>
                   <Label htmlFor="scheduledTime" className="text-sm">
-                    Uhrzeit
+                    {t("app.common.time")}
                   </Label>
                   <Input
                     id="scheduledTime"
@@ -405,7 +404,7 @@ function CreateGigPage() {
                   htmlFor="durationHours"
                   className="text-sm flex items-center gap-1"
                 >
-                  <Clock className="size-3" /> Voraussichtliche Dauer (Stunden)
+                  <Clock className="size-3" />{" "}{t("app.createGig.expectedDurationHours")}
                 </Label>
                 <Select value={durationHours} onValueChange={setDurationHours}>
                   <SelectTrigger className="mt-1">
@@ -415,7 +414,7 @@ function CreateGigPage() {
                     {["1", "1.5", "2", "2.5", "3", "4", "5", "6", "8"].map(
                       (h) => (
                         <SelectItem key={h} value={h}>
-                          {h} Stunden
+                          {t("app.createGig.hours", { h })}
                         </SelectItem>
                       ),
                     )}
@@ -425,13 +424,13 @@ function CreateGigPage() {
             </CardContent>
           </Card>
 
-          <Card className="border-glass-border bg-glass backdrop-blur">
+          <Card className="border-border bg-card">
             <CardHeader>
-              <CardTitle className="text-base font-semibold flex items-center gap-2">
-                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-xs text-primary-foreground font-bold">
+              <CardTitle className="flex items-center gap-2.5 font-brand text-xl">
+                <span className="flex size-7 items-center justify-center rounded-full border border-primary text-sm font-semibold text-primary">
                   3
                 </span>
-                Budget & Helfer
+                {t("app.createGig.budgetHelpers")}
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -440,7 +439,7 @@ function CreateGigPage() {
                   htmlFor="budget"
                   className="text-sm flex items-center gap-1"
                 >
-                  <Euro className="size-3" /> Maximalbudget (€) *
+                  <Euro className="size-3" />{" "}{t("app.createGig.maximumBudget")}
                 </Label>
                 <div className="relative mt-1">
                   <Euro className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
@@ -456,12 +455,12 @@ function CreateGigPage() {
                   />
                 </div>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Helfer können auch niedrigere Angebote machen.
+                  {t("app.createGig.helpersCanAlsoMakeLower")}
                 </p>
               </div>
 
               <div>
-                <Label className="text-sm">Erlaubte Helfertypen</Label>
+                <Label className="text-sm">{t("app.createGig.allowedTypesOfHelper")}</Label>
                 <div className="mt-2 space-y-3">
                   {AGE_GROUPS.map((ag) => (
                     <div key={ag.value} className="flex items-start gap-3">
@@ -476,10 +475,10 @@ function CreateGigPage() {
                           htmlFor={ag.value}
                           className="text-sm font-medium cursor-pointer leading-none"
                         >
-                          {ag.label}
+                          {t(ag.label)}
                         </label>
                         <p className="text-xs text-muted-foreground mt-0.5">
-                          {ag.desc}
+                          {t(ag.desc)}
                         </p>
                       </div>
                     </div>
@@ -492,49 +491,48 @@ function CreateGigPage() {
 
         {/* Seitenleiste */}
         <div className="space-y-4">
-          <Card className="border-primary/30 bg-primary/5 backdrop-blur sticky top-24">
-            <CardContent className="pt-5 space-y-4">
-              <h3 className="font-semibold text-sm">Zusammenfassung</h3>
+          <Card className="border-primary/30 bg-primary/5 sticky top-24">
+            <CardContent className="pt-[var(--card-pad)] space-y-4">
+              <h3 className="font-semibold text-sm">{t("app.createGig.summary")}</h3>
 
               <div className="space-y-2 text-sm">
                 <div className="flex justify-between">
-                  <span className="text-muted-foreground">Titel</span>
+                  <span className="text-muted-foreground">{t("app.createGig.title")}</span>
                   <span className="font-medium truncate max-w-[140px]">
                     {title || "—"}
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-muted-foreground">Leistung</span>
+                  <span className="text-muted-foreground">{t("app.createGig.service")}</span>
                   <span className="font-medium">
-                    {SERVICE_TYPES.find((s) => s.value === serviceType)
-                      ?.label || "—"}
+                    {tm(SERVICE_TYPES.find((s) => s.value === serviceType)?.label) || "—"}
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-muted-foreground">Stadtteil</span>
+                  <span className="text-muted-foreground">{t("app.createGig.district")}</span>
                   <span className="font-medium">{district || "—"}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-muted-foreground">Termin</span>
+                  <span className="text-muted-foreground">{t("app.common.appointment")}</span>
                   <span className="font-medium">
                     {scheduledDate
-                      ? new Date(scheduledDate).toLocaleDateString("de-DE")
-                      : "Flexibel"}
+                      ? new Date(scheduledDate).toLocaleDateString(intl)
+                      : t("app.common.flexible")}
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-muted-foreground">Dauer</span>
-                  <span className="font-medium">{durationHours} Std.</span>
+                  <span className="text-muted-foreground">{t("app.common.duration")}</span>
+                  <span className="font-medium">{t("app.createGig.hrs", { durationHours })}</span>
                 </div>
                 <div className="flex justify-between border-t border-primary/20 pt-2">
-                  <span className="text-muted-foreground">Maximalbudget</span>
+                  <span className="text-muted-foreground">{t("app.createGig.maximumBudget2")}</span>
                   <span className="font-bold text-primary">
-                    {budgetCents > 0 ? formatEuros(budgetCents) : "—"}
+                    {budgetCents > 0 ? formatEuros(budgetCents, intl) : "—"}
                   </span>
                 </div>
               </div>
 
-              <div className="flex items-start gap-3 rounded-lg border border-glass-border p-3">
+              <div className="flex items-start gap-3 rounded-lg border border-border p-3">
                 <Checkbox
                   id="gig-safety-confirmed"
                   checked={safetyConfirmed}
@@ -552,7 +550,7 @@ function CreateGigPage() {
                 onClick={() => {
                   setSubmitted(true);
                   if (!check.ok) {
-                    toast.error("Bitte prüfe die markierten Angaben.");
+                    toast.error(t("app.createGig.pleaseCheckTheHighlightedDetails"));
                     return;
                   }
                   mutation.mutate();
@@ -570,51 +568,50 @@ function CreateGigPage() {
                 }
               >
                 {mutation.isPending ? (
-                  "Wird erstellt…"
+                  t("app.createGig.creating")
                 ) : (
                   <>
                     <PlusCircle className="size-4 mr-2" />
-                    Auftrag veröffentlichen
+                    {t("app.createGig.publishJob")}
                   </>
                 )}
               </Button>
 
-              <p className="text-[11px] text-muted-foreground text-center">
-                Der Auftrag ist sofort sichtbar. Du kannst ihn jederzeit
-                zurückziehen.
+              <p className="text-xs text-muted-foreground text-center">
+                {t("app.createGig.theJobIsVisibleImmediately")}
               </p>
             </CardContent>
           </Card>
 
-          <Card className="border-glass-border bg-glass backdrop-blur">
-            <CardContent className="pt-4 space-y-2">
-              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
-                Plattform-Schutz
+          <Card className="border-border bg-card">
+            <CardContent className="pt-[var(--card-pad)] space-y-2">
+              <p className="font-semibold">
+                {t("app.createGig.goodToKnow")}
               </p>
-              <ul className="space-y-1.5 text-xs text-muted-foreground">
+              <ul className="space-y-2 text-sm text-muted-foreground">
                 <li className="flex items-start gap-1.5">
-                  <span className="text-primary mt-0.5">✓</span>
-                  Kostenlos – keine Gebühren
+                  <Check className="mt-0.5 size-4 shrink-0 text-primary" />
+                  {t("app.createGig.freeNoFees")}
                 </li>
                 <li className="flex items-start gap-1.5">
-                  <span className="text-primary mt-0.5">✓</span>
-                  Jugendliche: Eltern-Freigabe für jeden Auftrag
+                  <Check className="mt-0.5 size-4 shrink-0 text-primary" />
+                  {t("app.createGig.teensParentalApprovalForEvery")}
                 </li>
                 <li className="flex items-start gap-1.5">
-                  <span className="text-primary mt-0.5">✓</span>
-                  Automatische Zeitgrenzen für Jugendliche
+                  <Check className="mt-0.5 size-4 shrink-0 text-primary" />
+                  {t("app.createGig.automaticTimeLimitsForTeens")}
                 </li>
                 <li className="flex items-start gap-1.5">
-                  <span className="text-primary mt-0.5">✓</span>
-                  Bewertungssystem nach Abschluss
+                  <Check className="mt-0.5 size-4 shrink-0 text-primary" />
+                  {t("app.createGig.reviewsAfterCompletion")}
                 </li>
                 <li className="flex items-start gap-1.5">
-                  <span className="text-primary mt-0.5">⏳</span>
-                  Geplant: Bezahlung über einen zugelassenen Zahlungsdienst
+                  <Hourglass className="mt-0.5 size-4 shrink-0" />
+                  {t("app.createGig.plannedPaymentThroughALicensed")}
                 </li>
                 <li className="flex items-start gap-1.5">
-                  <span className="text-primary mt-0.5">⏳</span>
-                  Bald: §35a-Rechnung
+                  <Hourglass className="mt-0.5 size-4 shrink-0" />
+                  {t("app.createGig.soon35aInvoiceGermanTax")}
                 </li>
               </ul>
             </CardContent>

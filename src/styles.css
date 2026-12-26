@@ -38,48 +38,15 @@
   src: url("./assets/fonts/inter-latin-wght-normal.woff2") format("woff2");
   unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
 }
-@font-face {
-  font-family: "Playfair Display";
-  font-style: italic;
-  font-weight: 600;
-  font-display: swap;
-  src: url("./assets/fonts/playfair-display-latin-ext-600-italic.woff2") format("woff2");
-  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
-}
-@font-face {
-  font-family: "Playfair Display";
-  font-style: italic;
-  font-weight: 600;
-  font-display: swap;
-  src: url("./assets/fonts/playfair-display-latin-600-italic.woff2") format("woff2");
-  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
-}
-@font-face {
-  font-family: "JetBrains Mono";
-  font-style: normal;
-  font-weight: 100 800;
-  font-display: swap;
-  src: url("./assets/fonts/jetbrains-mono-latin-ext-wght-normal.woff2") format("woff2");
-  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
-}
-@font-face {
-  font-family: "JetBrains Mono";
-  font-style: normal;
-  font-weight: 100 800;
-  font-display: swap;
-  src: url("./assets/fonts/jetbrains-mono-latin-wght-normal.woff2") format("woff2");
-  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
-}
 
 @custom-variant dark (&:is(.dark *));
 
 /*
- * GreenMatch design system.
- * Dark emerald/slate base, glassmorphism, mixed typography:
- * - Bricolage Grotesque -> brand wordmark only (--font-brand)
- * - Inter -> UI/body (--font-sans)
- * - Playfair Display Italic -> serif accent for headline emphasis (--font-serif)
- * - JetBrains Mono -> compliance labels, IDs, monospaced meta (--font-mono)
+ * GreenMatch: eine Farbwelt für Startseite, App und einfache Ansicht. Hell ist die Vorgabe, dunkel lässt sich wählen (lib/theme.ts).
+ *
+ * Papier #f5f8f3 · Weiß · Tanne #16241b (Text) · Laub #1c6b3c (Knöpfe, Links)
+ * Butterblume #ffd84d: nur dort, wo jemand etwas tun muss.
+ * Bricolage Grotesque für Überschriften (font-brand), Inter für alles andere.
  */
 
 @theme inline {
@@ -87,14 +54,17 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
-  --radius-2xl: calc(var(--radius) + 8px);
-  --radius-3xl: calc(var(--radius) + 12px);
-  --radius-4xl: calc(var(--radius) + 16px);
+  --radius-2xl: calc(var(--radius) + 6px);
+  --radius-3xl: calc(var(--radius) + 10px);
+  --radius-4xl: calc(var(--radius) + 14px);
 
   --font-brand: "Bricolage Grotesque", "Inter", system-ui, sans-serif;
   --font-sans: "Inter", system-ui, sans-serif;
-  --font-serif: "Playfair Display", Georgia, serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* 13 statt 12 Pixel: Kleingedrucktes bleibt auch am Handy lesbar */
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.125rem;
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -116,10 +86,21 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-ring-offset-background: var(--background);
-  --color-emerald: var(--emerald);
-  --color-emerald-soft: var(--emerald-soft);
-  --color-glass: var(--glass);
-  --color-glass-border: var(--glass-border);
+
+  /* Bedeutungen: Text, zarte Fläche und Rahmen gehören jeweils zusammen */
+  --color-overlay: var(--overlay);
+  --color-sun: var(--sun);
+  --color-star: var(--star);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-success-line: var(--success-line);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-warning-line: var(--warning-line);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-info-line: var(--info-line);
+
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
   --color-chart-3: var(--chart-3);
@@ -136,50 +117,179 @@
 }
 
 :root {
-  --radius: 0.875rem;
-  /* Deep emerald/slate near-black */
-  --background: oklch(0.16 0.02 165);
-  --foreground: oklch(0.96 0.01 160);
-  --card: oklch(0.19 0.02 165);
-  --card-foreground: oklch(0.96 0.01 160);
-  --popover: oklch(0.18 0.02 165);
-  --popover-foreground: oklch(0.96 0.01 160);
-  --primary: oklch(0.75 0.16 158);
-  --primary-foreground: oklch(0.16 0.03 165);
-  --secondary: oklch(0.24 0.02 165);
-  --secondary-foreground: oklch(0.96 0.01 160);
-  --muted: oklch(0.22 0.015 165);
-  --muted-foreground: oklch(0.7 0.02 160);
-  --accent: oklch(0.32 0.05 160);
-  --accent-foreground: oklch(0.96 0.01 160);
-  --destructive: oklch(0.62 0.22 25);
-  --destructive-foreground: oklch(0.98 0.005 0);
-  --border: oklch(0.98 0.01 160 / 0.08);
-  --input: oklch(0.98 0.01 160 / 0.12);
-  --ring: oklch(0.75 0.16 158);
-  --emerald: oklch(0.75 0.16 158);
-  --emerald-soft: oklch(0.75 0.16 158 / 0.12);
-  --glass: oklch(0.22 0.02 165 / 0.55);
-  --glass-border: oklch(0.98 0.01 160 / 0.08);
-  --chart-1: oklch(0.75 0.16 158);
-  --chart-2: oklch(0.65 0.12 200);
-  --chart-3: oklch(0.7 0.14 60);
-  --chart-4: oklch(0.6 0.18 300);
-  --chart-5: oklch(0.55 0.2 20);
-  --sidebar: oklch(0.18 0.02 165);
-  --sidebar-foreground: oklch(0.96 0.01 160);
-  --sidebar-primary: oklch(0.75 0.16 158);
-  --sidebar-primary-foreground: oklch(0.16 0.03 165);
-  --sidebar-accent: oklch(0.24 0.02 165);
-  --sidebar-accent-foreground: oklch(0.96 0.01 160);
-  --sidebar-border: oklch(0.98 0.01 160 / 0.08);
-  --sidebar-ring: oklch(0.75 0.16 158);
+  color-scheme: light;
+  --radius: 0.625rem;
+
+  --background: #f5f8f3;
+  --foreground: #16241b;
+  --card: #ffffff;
+  --card-foreground: #16241b;
+  --popover: #ffffff;
+  --popover-foreground: #16241b;
+  --primary: #1c6b3c;
+  --primary-foreground: #ffffff;
+  --secondary: #e3ecdf;
+  --secondary-foreground: #16241b;
+  --muted: #e9efe6;
+  --muted-foreground: #52645a;
+  --accent: #e3ecdf;
+  --accent-foreground: #16241b;
+  --destructive: #b3301f;
+  --destructive-foreground: #ffffff;
+  --border: #d5dfd4;
+  --input: #a9b8ab;
+  --ring: #1c6b3c;
+
+  --overlay: rgb(22 36 27 / 0.45);
+  --icon-ink: #16241b;
+  --sun: #ffd84d;
+  --star: #d99a00;
+  --footer-paper: #ffe36b;
+  --footer-ink: #16241b;
+  --footer-accent: #e2502f;
+  --success: #1c6b3c;
+  --success-soft: #e2f1e2;
+  --success-line: #b3d5b8;
+  --warning: #7a5200;
+  --warning-soft: #fff4cc;
+  --warning-line: #e6c044;
+  --info: #22597c;
+  --info-soft: #e5f0f6;
+  --info-line: #b5d0df;
+
+  --chart-1: #1c6b3c;
+  --chart-2: #3f8fb5;
+  --chart-3: #e0a526;
+  --chart-4: #8d6e9f;
+  --chart-5: #c4553c;
+
+  --sidebar: #ffffff;
+  --sidebar-foreground: #33463a;
+  --sidebar-primary: #1c6b3c;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #e3efe0;
+  --sidebar-accent-foreground: #134d2a;
+  --sidebar-border: #d5dfd4;
+  --sidebar-ring: #1c6b3c;
 }
 
-.dark {
-  /* Same as root — the app is dark-first by design. */
-  --background: oklch(0.16 0.02 165);
-  --foreground: oklch(0.96 0.01 160);
+/*
+ * Dunkles Design: der Garten bei Nacht. Grün statt Schwarz als Grundton, Knöpfe werden hell mit dunkler Schrift.
+ * Nur für den Bildschirm, gedruckt wird immer hell.
+ */
+@media screen {
+  .dark {
+    color-scheme: dark;
+
+    --background: #101a14;
+    --foreground: #e6eee4;
+    --card: #18251d;
+    --card-foreground: #e6eee4;
+    --popover: #1d2c23;
+    --popover-foreground: #e6eee4;
+    --primary: #86d197;
+    --primary-foreground: #0c1d12;
+    --secondary: #26392d;
+    --secondary-foreground: #e6eee4;
+    --muted: #223228;
+    --muted-foreground: #a4b8a9;
+    --accent: #26392d;
+    --accent-foreground: #e6eee4;
+    --destructive: #f28d79;
+    --destructive-foreground: #2b0d07;
+    --border: #2c4034;
+    --input: #587062;
+    --ring: #86d197;
+
+    --overlay: rgb(3 8 5 / 0.65);
+    --icon-ink: #dbe7da;
+    --star: #f0b92e;
+    --footer-paper: #1b3a28;
+    --footer-ink: #f6e7a8;
+    --footer-accent: #f28d79;
+    --success: #86d197;
+    --success-soft: #1c3826;
+    --success-line: #34603f;
+    --warning: #f3ce6b;
+    --warning-soft: #372d12;
+    --warning-line: #715c1f;
+    --info: #92c8e5;
+    --info-soft: #172f3c;
+    --info-line: #2f5569;
+
+    --chart-1: #6fc283;
+    --chart-2: #69b4d8;
+    --chart-3: #ecb748;
+    --chart-4: #b697c8;
+    --chart-5: #e47f66;
+
+    --sidebar: #141f18;
+    --sidebar-foreground: #c6d4c8;
+    --sidebar-primary: #86d197;
+    --sidebar-primary-foreground: #0c1d12;
+    --sidebar-accent: #223a2b;
+    --sidebar-accent-foreground: #b4e6bf;
+    --sidebar-border: #2c4034;
+    --sidebar-ring: #86d197;
+  }
+
+  /* Butterblume bleibt auch nachts gelb, also braucht sie dunkle Schrift. */
+  .dark .bg-sun {
+    color: #16241b;
+  }
+}
+
+/* Garten hinter der Anmeldung (components/auth/garden-scene.tsx): am Tag und bei Nacht */
+.garden-scene {
+  --s-night: 0;
+  --s-ink: #16241b;
+  --s-sky: #cfe7f0;
+  --s-orb: #ffd84d;
+  --s-hill: #b9dda5;
+  --s-hedge: #4b9455;
+  --s-grass: #8ecb76;
+  --s-stripe: #a5d88f;
+  --s-path: #efe6d6;
+  --s-wall: #f8f0e2;
+  --s-roof: #d9694f;
+  --s-window: #dfeef4;
+  --s-crown: #5fae62;
+  --s-fence: #ffffff;
+  --s-blind: #f3c9a8;
+  --s-indoor: #ffe9a6;
+  /* Text steht hier direkt auf Himmel und Wiese */
+  --muted-foreground: #33483c;
+}
+.dark .garden-scene {
+  --s-night: 1;
+  --s-ink: #0a120d;
+  --s-sky: #1b2f47;
+  --s-orb: #f3ebcd;
+  --s-hill: #28503a;
+  --s-hedge: #22492f;
+  --s-grass: #2f6340;
+  --s-stripe: #38724a;
+  --s-path: #8b8672;
+  --s-wall: #8d8a7d;
+  --s-roof: #96483a;
+  --s-window: #ffd84d;
+  --s-crown: #35704a;
+  --s-fence: #b8c6bb;
+  --s-blind: #a9744f;
+  --s-indoor: #ffd84d;
+  --muted-foreground: #c3d2c6;
+  --card: #15273a;
+  --input: #6b879a;
+}
+
+/* Innenabstand der Karten: am Handy enger. Als Variable, damit Karten ohne Kopf denselben Wert oben setzen können. */
+:root {
+  --card-pad: 1rem;
+}
+@media (min-width: 40rem) {
+  :root {
+    --card-pad: 1.5rem;
+  }
 }
 
 @layer base {
@@ -196,51 +306,31 @@
   }
 
   ::selection {
-    background-color: color-mix(in oklab, var(--color-primary) 30%, transparent);
+    background-color: var(--sun);
+    color: #16241b;
   }
 }
 
 @utility font-brand {
   font-family: var(--font-brand);
-  letter-spacing: -0.03em;
-  font-weight: 800;
+  letter-spacing: -0.02em;
+  font-weight: 700;
 }
 
-@utility font-serif-italic {
-  font-family: var(--font-serif);
-  font-style: italic;
-  font-weight: 600;
+/* Platz unter dem Inhalt für die feste Leiste am Handy (inkl. Home-Balken des Geräts) */
+@utility pb-tabbar {
+  padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
 }
 
-@utility font-mono-label {
-  font-family: var(--font-mono);
-  font-size: 0.68rem;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
+/* Waagerecht wischbare Reihen (z. B. Leistungen) ohne störenden Balken */
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
 }
 
-@utility card-sheen {
-  position: absolute;
-  inset: 0;
-  z-index: 15;
-  pointer-events: none;
-  border-radius: inherit;
-  opacity: 0;
-  background: radial-gradient(
-    480px circle at var(--mouse-x, 50%) var(--mouse-y, 50%),
-    oklch(1 0 0 / 0.16),
-    transparent 45%
-  );
-}
-
-@utility glass-panel {
-  background: var(--color-glass);
-  border: 1px solid var(--color-glass-border);
-  backdrop-filter: blur(20px) saturate(130%);
-  border-radius: var(--radius-2xl);
-}
-
-/* Schraffur für "geplant" in den Dashboard-Grafiken: unterscheidet sich von "bezahlt" nicht nur durch Farbe. */
+/* Schraffur für "geplant" in den Diagrammen: unterscheidet sich von "bezahlt" nicht nur durch Farbe. */
 @utility hatch-planned {
   background-color: color-mix(in oklab, var(--primary) 14%, transparent);
   background-image: repeating-linear-gradient(
@@ -251,134 +341,19 @@
   box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--primary) 70%, transparent);
 }
 
-@utility emerald-glow {
-  background: radial-gradient(
-    circle at center,
-    color-mix(in oklab, var(--color-primary) 40%, transparent) 0%,
-    transparent 65%
-  );
-  filter: blur(60px);
-}
-
 /* ==========================================================================
-   Verspieltes, helles Erscheinungsbild für Startseite und Infoseiten.
-   Wird über die Klasse .gm-playful aktiviert und überschreibt nur die Design-Variablen,
-   damit Button, Accordion & Co. dort automatisch passen. Die App selbst bleibt dunkel.
-
-   Palette:  Laubgrün #087f43 · Tiefgrün #04301e · Sonnenblume #ffd21f
-             Tomate #ff5a36 · Mintpapier #eef8e8
-   Schrift:  Bricolage Grotesque 800 für Überschriften, Inter für Fließtext.
-   ========================================================================== */
-.gm-playful {
-  --gm-leaf: #087f43;
-  --gm-deep: #04301e;
-  --gm-sun: #ffd21f;
-  --gm-tomato: #ff5a36;
-  --gm-paper: #eef8e8;
-
-  --background: #eef8e8;
-  --foreground: #04301e;
-  --card: #ffffff;
-  --card-foreground: #04301e;
-  --popover: #ffffff;
-  --popover-foreground: #04301e;
-  --primary: #087f43;
-  --primary-foreground: #ffffff;
-  --secondary: #ffe36b;
-  --secondary-foreground: #04301e;
-  --muted: #dff0d6;
-  --muted-foreground: #35584a;
-  --accent: #ffd21f;
-  --accent-foreground: #04301e;
-  --border: #04301e;
-  --input: #04301e;
-  --ring: #087f43;
-  --emerald: #087f43;
-  --emerald-soft: rgb(8 127 67 / 0.12);
-  --glass: #ffffff;
-  --glass-border: #04301e;
-
-  background: var(--background);
-  color: var(--foreground);
-}
-
-/* Dicke 3D-Schrift: gestapelte Schatten in Tiefgrün */
-.gm-extrude {
-  text-shadow:
-    1px 1px 0 var(--gm-deep), 2px 2px 0 var(--gm-deep), 3px 3px 0 var(--gm-deep), 4px 4px 0 var(--gm-deep),
-    5px 5px 0 var(--gm-deep), 6px 6px 0 var(--gm-deep), 7px 7px 0 var(--gm-deep), 8px 8px 0 var(--gm-deep),
-    9px 9px 0 var(--gm-deep), 10px 10px 0 var(--gm-deep);
-}
-.gm-extrude-sm {
-  text-shadow:
-    1px 1px 0 var(--gm-deep), 2px 2px 0 var(--gm-deep), 3px 3px 0 var(--gm-deep), 4px 4px 0 var(--gm-deep);
-}
-
-/* Karten wie Aufkleber: dicke Kontur und harter Versatzschatten statt weichem Schatten */
-.gm-card {
-  border: 3px solid var(--gm-deep);
-  box-shadow: 6px 6px 0 var(--gm-deep);
-}
-.gm-card-sm {
-  border: 2.5px solid var(--gm-deep);
-  box-shadow: 4px 4px 0 var(--gm-deep);
-}
-.gm-btn {
-  border: 3px solid var(--gm-deep);
-  box-shadow: 4px 4px 0 var(--gm-deep);
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
-}
-.gm-btn:hover { transform: translate(-2px, -2px); box-shadow: 6px 6px 0 var(--gm-deep); }
-.gm-btn:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--gm-deep); }
-.gm-btn:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
-
-.gm-grid-bg {
-  background-image:
-    linear-gradient(to right, rgb(255 255 255 / 0.14) 1px, transparent 1px),
-    linear-gradient(to bottom, rgb(255 255 255 / 0.14) 1px, transparent 1px);
-  background-size: 4rem 4rem;
-}
-
-/* Bewegung: ein orchestrierter Einstieg im Kopfbereich, Schweben und Drehen nur als Blickfang */
-@keyframes gm-float {
-  0%, 100% { transform: translateY(0) rotate(var(--gm-rot, 0deg)); }
-  50% { transform: translateY(-14px) rotate(var(--gm-rot, 0deg)); }
-}
-@keyframes gm-spin { to { transform: rotate(360deg); } }
-@keyframes gm-pop {
-  0% { opacity: 0; transform: translateY(28px) scale(0.94) rotate(var(--gm-rot, 0deg)); }
-  70% { opacity: 1; transform: translateY(-4px) scale(1.01) rotate(var(--gm-rot, 0deg)); }
-  100% { opacity: 1; transform: translateY(0) scale(1) rotate(var(--gm-rot, 0deg)); }
-}
-@keyframes gm-wiggle {
-  0%, 100% { transform: rotate(var(--gm-rot, 0deg)); }
-  25% { transform: rotate(calc(var(--gm-rot, 0deg) - 4deg)); }
-  75% { transform: rotate(calc(var(--gm-rot, 0deg) + 4deg)); }
-}
-.gm-float { animation: gm-float 6s ease-in-out infinite; }
-.gm-spin { animation: gm-spin 16s linear infinite; }
-.gm-pop { animation: gm-pop 0.8s cubic-bezier(0.34, 1.36, 0.5, 1) both; }
-.gm-sticker { transform: rotate(var(--gm-rot, 0deg)); }
-.gm-sticker:hover { animation: gm-wiggle 0.5s ease-in-out; }
-
-@media (prefers-reduced-motion: reduce) {
-  .gm-float, .gm-spin, .gm-pop, .gm-sticker:hover { animation: none !important; }
-  .gm-btn { transition: none; }
-}
-
-/* ==========================================================================
-   Einfache Ansicht (/einfach): dasselbe dunkle Design wie die App, aber große Schrift, stärkere Kontraste
+   Einfache Ansicht (/einfach): dasselbe Design wie die App, aber große Schrift, stärkere Kontraste
    und weniger Auswahl. Die Klasse liegt auf <body>, damit sie auch für Fenster (Dialoge) gilt.
    ========================================================================== */
 .gm-simple {
-  --card: oklch(0.21 0.022 165);
-  --muted-foreground: oklch(0.8 0.02 160);
-  --border: oklch(0.98 0.01 160 / 0.14);
-  --glass-border: oklch(0.98 0.01 160 / 0.14);
-  --input: oklch(0.98 0.01 160 / 0.3);
-  --destructive: oklch(0.72 0.17 25);
-  --destructive-foreground: oklch(0.16 0.03 25);
-  color-scheme: dark;
+  --muted-foreground: #3d4f44;
+  --border: #b9c8ba;
+  --input: #7f9184;
+}
+.dark .gm-simple {
+  --muted-foreground: #c3d2c6;
+  --border: #48604f;
+  --input: #7d9786;
 }
 .gm-simple :is(button, a, input, textarea, select):focus-visible {
   outline: 3px solid var(--ring);
@@ -393,3 +368,459 @@
 .gm-simple :is([role="dialog"], [role="alertdialog"]) h2 { font-size: 1.5rem; line-height: 1.25; }
 .gm-simple :is([role="dialog"], [role="alertdialog"]) :is(p, label, textarea) { font-size: 1.125rem; line-height: 1.5; }
 .gm-simple :is([role="dialog"], [role="alertdialog"]) button { min-height: 3rem; font-size: 1.125rem; }
+
+/* Startseite, "So funktioniert es": Ranke, die beim Scrollen (--p von 0 bis 1) von Schritt zu Schritt wächst */
+.vine::before {
+  content: "";
+  position: absolute;
+  top: 2rem;
+  bottom: 3rem;
+  left: 0.5rem;
+  width: 3rem;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='96'%3E%3Cpath d='M24 0C38 24 10 24 24 48S10 72 24 96' fill='none' stroke='%232f7a45' stroke-width='4'/%3E%3Cpath d='M29 18c4-9 11-10 17-8-1 8-9 12-17 8zM19 66C15 57 8 56 2 58c1 8 9 12 17 8z' fill='%2359a34f' stroke='%231c4d2b' stroke-width='1.5'/%3E%3C/svg%3E")
+    repeat-y;
+  clip-path: inset(0 -4px calc((1 - var(--p, 1)) * 100%) -4px);
+}
+
+/*
+ * Anmeldeseite am Handy und Tablet: Der Garten beginnt immer an derselben Stelle, passend zum kurzen Formular "Anmelden".
+ * Auf hohen Bildschirmen rutscht er an den unteren Rand.
+ */
+.auth-page {
+  --garden: calc(100vw * 674 / 800);
+  --garden-top: max(41rem, 100dvh - var(--garden));
+}
+@media (min-width: 40rem) {
+  .auth-page {
+    --garden: calc(100vw * 674 / 1250);
+  }
+}
+@media (width < 64rem) {
+  .auth-page {
+    min-height: calc(var(--garden-top) + var(--garden));
+  }
+}
+.auth-garden {
+  position: absolute;
+  inset: var(--garden-top) 0 0;
+  overflow: hidden;
+  background: linear-gradient(transparent calc(var(--garden) - 2px), var(--s-hedge) 0);
+}
+.auth-sky {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: min(100vw - 2rem, 25rem);
+  height: var(--garden-top);
+  translate: -50% 0;
+}
+
+/* Startseite: Farben aus dem Gartenbild, Dachziegel, Fensterläden, Kletterrose und Hauswand */
+:root {
+  --brick: #c24a27;
+  --shutter: #2f686d;
+  --shutter-dark: #24545a;
+  --rose: #f3a9b3;
+  --wall: #f1e6d2;
+  --wall-ink: #16241b;
+  --edge: #16241b;
+  --edge-shadow: #16241b;
+}
+@media screen {
+  .dark {
+    --shutter: #35757b;
+    --wall: #24312f;
+    --wall-ink: #f1e6d2;
+    --edge: #0a120d;
+    --edge-shadow: #060b08;
+  }
+}
+
+/* Überschrift auf Schildern: Jede Zeile bekommt ihr eigenes, leicht schief wie von Hand angebracht */
+.plate {
+  font-family: var(--font-brand);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.5;
+  text-wrap: balance;
+  rotate: -2deg;
+  transform-origin: 0 100%;
+}
+.plate > span {
+  padding: 0.08em 0.42em 0.14em;
+  border-radius: 0.55em 0.2em 0.6em 0.25em;
+  background: var(--brick);
+  color: #fff;
+  box-shadow: 0.09em 0.1em 0 var(--edge-shadow);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+/* Wegweiser: zwei Bretter Rücken an Rücken an einem Pfosten */
+.signpost {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  width: 100%;
+  max-width: 26rem;
+  padding-top: 0.75rem;
+  isolation: isolate;
+}
+.signpost::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  bottom: -2.5rem;
+  left: 50%;
+  width: 1.125rem;
+  translate: -50% 0;
+  border: 2px solid var(--edge);
+  border-radius: 0.3rem 0.3rem 0 0;
+  background: linear-gradient(90deg, #8b6243 35%, #a97b57 35% 60%, #96694a 60%);
+}
+.sign {
+  position: relative;
+  display: flex;
+  min-height: 3.5rem;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 1.0625rem;
+  line-height: 1.15;
+  text-align: center;
+  text-wrap: balance;
+  filter: drop-shadow(3px 4px 0 var(--edge-shadow));
+  transition: rotate 0.25s ease-out;
+  isolation: isolate;
+}
+.sign::before,
+.sign::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: var(--edge);
+}
+.sign::after {
+  inset: 2px;
+  background:
+    radial-gradient(circle at var(--nail) 28%, var(--edge) 0 2.5px, transparent 3px),
+    radial-gradient(circle at var(--nail) 72%, var(--edge) 0 2.5px, transparent 3px),
+    linear-gradient(transparent 31%, rgb(0 0 0 / 0.1) 31% 33%, transparent 33% 64%, rgb(0 0 0 / 0.1) 64% 66%, transparent 66%),
+    var(--plank);
+}
+.sign-left {
+  --nail: calc(100% - 0.7rem);
+  padding: 0.5rem 1.4rem 0.5rem 1.7rem;
+  rotate: 1.5deg;
+  transform-origin: 100% 50%;
+}
+.sign-left::before,
+.sign-left::after {
+  clip-path: polygon(1.15rem 0, 100% 0, 100% 100%, 1.15rem 100%, 0 50%);
+}
+.sign-right {
+  --nail: 0.7rem;
+  padding: 0.5rem 1.7rem 0.5rem 1.4rem;
+  rotate: 1.5deg;
+  transform-origin: 0 50%;
+}
+.sign-right::before,
+.sign-right::after {
+  clip-path: polygon(0 0, calc(100% - 1.15rem) 0, 100% 50%, calc(100% - 1.15rem) 100%, 0 100%);
+}
+.sign-teal {
+  --plank: var(--shutter);
+  color: #fff;
+}
+.sign-rose {
+  --plank: var(--rose);
+  color: #16241b;
+}
+.sign-left:hover,
+.sign-right:active {
+  rotate: -2deg;
+}
+.sign-right:hover,
+.sign-left:active {
+  rotate: 4deg;
+}
+.sign:focus-visible {
+  outline: 3px solid var(--ring);
+  outline-offset: 4px;
+  border-radius: 0.5rem;
+}
+.signpost-single {
+  max-width: 15rem;
+  grid-template-columns: 1fr;
+}
+.signpost-single::before {
+  left: 1.2rem;
+}
+
+/* Hauswand mit Ziegelrand und Klappläden */
+.facade {
+  background: var(--wall);
+  color: var(--wall-ink);
+}
+.facade-roof {
+  height: 3.5rem;
+  background:
+    radial-gradient(circle at 50% 0, var(--brick) 0 1.32rem, var(--edge) 1.36rem 1.46rem, transparent 1.5rem) 0 1.75rem / 2.75rem 1.75rem repeat-x,
+    radial-gradient(circle at 50% 0, #d86a45 0 1.32rem, var(--edge) 1.36rem 1.46rem, transparent 1.5rem) 1.375rem 0.75rem / 2.75rem 1.75rem repeat-x,
+    linear-gradient(var(--brick), var(--brick)) 0 0 / 100% 1.75rem no-repeat;
+}
+.facade-window {
+  position: relative;
+  aspect-ratio: 5 / 6;
+  width: 58%;
+  margin-inline: auto;
+  border: 3px solid var(--edge);
+  background: linear-gradient(#bfe0ee, #e6f3ea);
+  box-shadow: 0 0 0 0.45rem #fffaf0, 0 0 0 calc(0.45rem + 2px) var(--edge);
+}
+.dark .facade-window {
+  background: linear-gradient(#24405c, #2d5648);
+}
+/* Fensterbank */
+.facade-window::after {
+  content: "";
+  position: absolute;
+  inset: auto -1.3rem -1.35rem;
+  height: 0.8rem;
+  border: 2px solid var(--edge);
+  border-radius: 0.2rem;
+  background: #d9c9ab;
+}
+.shutter {
+  position: absolute;
+  z-index: 1;
+  top: -0.45rem;
+  bottom: -0.45rem;
+  width: calc(50% + 0.45rem);
+  border: 2px solid var(--edge);
+  background:
+    linear-gradient(transparent 12%, var(--shutter-dark) 12% 19%, transparent 19% 81%, var(--shutter-dark) 81% 88%, transparent 88%),
+    repeating-linear-gradient(90deg, var(--shutter) 0 calc(25% - 2px), var(--shutter-dark) calc(25% - 2px) 25%);
+  transition: transform 0.7s cubic-bezier(0.3, 0.9, 0.3, 1);
+}
+.shutter-left {
+  left: -0.45rem;
+  transform-origin: 0 50%;
+}
+.shutter-right {
+  right: -0.45rem;
+  transform-origin: 100% 50%;
+}
+.facade-item[data-open="true"] .shutter-left {
+  transform: perspective(60rem) rotateY(-180deg) scaleX(0.62);
+}
+.facade-item[data-open="true"] .shutter-right {
+  transform: perspective(60rem) rotateY(180deg) scaleX(0.62);
+}
+@media (prefers-reduced-motion: reduce) {
+  .shutter,
+  .sign {
+    transition: none;
+  }
+}
+
+/* Der Schriftzug auf dem Weg in die Ecke (lib/logo-flight.ts) */
+.wordmark-flight {
+  position: fixed;
+  z-index: 60;
+  top: 0;
+  left: 0;
+  width: max-content;
+  padding: 0;
+  transform-origin: 0 0;
+  pointer-events: none;
+  will-change: transform;
+}
+
+/*
+ * Startseite, Kopfbereich: Die Bühne bleibt stehen, während man den Abschnitt (.stage) durchscrollt.
+ * --type ist die Schriftgröße des Schriftzugs. Der Garten steht davor und verdeckt nur den unteren Rand der Buchstaben.
+ */
+.stage {
+  --bar: 3.5rem;
+  --type: 17.2vw;
+  height: 710vh;
+}
+.stage-view {
+  display: flex;
+  flex-direction: column;
+  height: calc(100svh - var(--bar));
+  min-height: 30rem;
+}
+.wordmark {
+  font-family: var(--font-brand);
+  font-size: var(--type);
+  font-weight: 800;
+  padding-top: 0.06em;
+  line-height: 0.95;
+  letter-spacing: -0.03em;
+  text-align: center;
+  white-space: nowrap;
+  user-select: none;
+  color: #ffcd3d;
+  text-shadow:
+    0.005em 0.006em 0 #d69616,
+    0.010em 0.012em 0 #cf9014,
+    0.015em 0.018em 0 #c88a13,
+    0.020em 0.024em 0 #c18412,
+    0.025em 0.030em 0 #ba7e10,
+    0.030em 0.036em 0 #b3780e,
+    0.035em 0.042em 0 #ac720d,
+    0.040em 0.048em 0 #a56c0c,
+    0.045em 0.054em 0 #9e660a,
+    0.06em 0.08em 0.035em rgb(40 30 10 / 0.4),
+    0.1em 0.16em 0.13em rgb(40 30 10 / 0.28);
+}
+.stage-garden {
+  position: relative;
+  flex: none;
+  align-self: center;
+  width: min(112vw, (100svh - 22.5rem) * 1.4);
+  aspect-ratio: 7 / 5;
+  margin-block: calc(var(--type) * -0.28) auto;
+}
+.stage-text {
+  position: relative;
+  padding: 0 1rem 1.25rem;
+}
+.stage-actions {
+  margin-top: 1.25rem;
+}
+/* Sprechblase des Kunden am Schluss, die Spitze zeigt auf ihn */
+.stage-thanks {
+  position: absolute;
+  left: 33%;
+  top: 30%;
+  translate: -100% -50%;
+  padding: 0.35em 0.75em;
+  border: 2px solid #16241b;
+  border-radius: 1.1em 1.1em 0 1.1em;
+  background: #fff;
+  color: #16241b;
+  font-family: var(--font-brand);
+  font-size: clamp(0.8125rem, 2.2vw, 1.25rem);
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  box-shadow: 3px 3px 0 #16241b;
+  transition: opacity 250ms;
+}
+/* Schild am Anfang für alle, die das Scrollen nicht gewohnt sind */
+.scroll-hint {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  translate: -50% -50%;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 3rem;
+  padding: 0.5rem 1rem 0.5rem 1.25rem;
+  border: 2px solid var(--background);
+  border-radius: 999px;
+  background: #16241b;
+  color: #fff;
+  font-size: 1.125rem;
+  font-weight: 700;
+  box-shadow: 0 6px 18px rgb(22 36 27 / 0.3);
+  transition: opacity 250ms, visibility 250ms;
+}
+.scroll-hint svg {
+  width: 1.5rem;
+  height: 1.5rem;
+  animation: scroll-hint 1.3s ease-in-out 8;
+}
+@keyframes scroll-hint {
+  50% { transform: translateY(0.35rem); }
+}
+/* Hohe Handys: übriger Platz verteilt sich über und unter dem Garten */
+@media (width < 40rem) {
+  .wordmark {
+    margin-top: auto;
+  }
+  .stage-thanks {
+    width: 5.25rem;
+    white-space: normal;
+    text-align: center;
+  }
+}
+/* Tablet und schmale Fenster: Text unter dem Garten, Knöpfe rechts daneben */
+@media (min-width: 40rem) {
+  .stage {
+    --type: min(17.6vw, 40svh);
+  }
+  .stage-garden {
+    width: min(100vw, (100svh - var(--type) * 0.72 - 13rem) * 1.4);
+  }
+  .stage-text {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: end;
+    gap: 1.5rem;
+    padding-bottom: 1.75rem;
+  }
+  .stage-actions {
+    margin-top: 0;
+  }
+}
+@media (min-width: 48rem) {
+  .stage {
+    --bar: 4rem;
+  }
+}
+/* Breite Fenster: Garten rechts, Text in der freien Ecke links unten */
+@media (min-width: 40rem) and (min-aspect-ratio: 3 / 2) {
+  .stage-view {
+    min-height: 18rem;
+  }
+  .stage-garden {
+    position: absolute;
+    bottom: 0;
+    left: 55%;
+    width: min(100vw, (100svh - var(--bar) - var(--type) * 0.5) * 1.4);
+    margin: 0;
+    translate: -50% 0;
+  }
+  .scroll-hint {
+    top: auto;
+    bottom: 1.5rem;
+    left: 46%;
+    translate: -50% 0;
+  }
+  .stage-text {
+    position: absolute;
+    bottom: 0;
+    left: max(1rem, (100vw - 72rem) / 2);
+    display: block;
+    width: min(23rem, 46vw);
+    padding: 0 0 2rem;
+  }
+  .stage-actions {
+    margin-top: 1.25rem;
+  }
+}
+/* Handy quer */
+@media (min-width: 40rem) and (max-height: 32rem) {
+  .stage {
+    --type: 20svh;
+  }
+  .stage-garden {
+    left: 73%;
+  }
+  .stage-tag {
+    scale: 0.75;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stage { height: auto; }
+  .scroll-hint, .stage-thanks { display: none; }
+  .stage-view { position: relative; top: 0; }
+}

@@ -9,9 +9,7 @@ import {
   Calendar,
   Euro,
   Clock,
-  Filter,
   Send,
-  CheckCircle2,
 } from "lucide-react";
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
 import { useAppNavItems } from "@/lib/use-app-nav";
@@ -36,7 +34,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { getAvailableGigs } from "@/lib/gigs.functions";
 import {
   acceptCounter,
@@ -50,44 +47,40 @@ import {
   PLATFORM_FEES_ENABLED,
   PLATFORM_FEE_HELPER_RATE,
 } from "@/lib/platform-fees";
+import { ServiceTile } from "@/components/service-icon";
+import { SERVICE_TYPES } from "@/lib/service-types";
 import { toast } from "sonner";
 import { publicLocationLabel } from "@/lib/gig-location";
+import { useI18n } from "@/lib/i18n";
 
 export const Route = createFileRoute("/_authenticated/marketplace")({
   component: MarketplacePage,
 });
 
-const SERVICE_LABELS: Record<string, string> = {
-  rasenmähen: "🌿 Rasenmähen",
-  heckenschnitt: "✂️ Heckenschnitt",
-  unkraut: "🌱 Unkraut jäten",
-  blumenbeete: "🌸 Blumenbeete",
-  laub: "🍂 Laub entfernen",
-  baumpflege: "🌳 Baumpflege",
-  gartendesign: "🎨 Gartendesign",
-  bewässerung: "💧 Bewässerung",
-  sonstiges: "🔧 Sonstiges",
-};
+const SERVICE_LABELS: Record<string, string> = Object.fromEntries(
+  SERVICE_TYPES.map((s) => [s.value, s.label]),
+);
 
-function formatEuros(cents: number) {
-  return (cents / 100).toLocaleString("de-DE", {
+function formatEuros(cents: number, intl: string) {
+  return (cents / 100).toLocaleString(intl, {
     style: "currency",
     currency: "EUR",
   });
 }
 
-function timeAgo(dateStr: string): string {
+function timeAgo(dateStr: string, t: ReturnType<typeof useI18n>["t"]): string {
   const diff = Date.now() - new Date(dateStr).getTime();
   const mins = Math.floor(diff / 60000);
   const hours = Math.floor(diff / 3600000);
   const days = Math.floor(diff / 86400000);
-  if (days > 0) return `vor ${days} Tag${days > 1 ? "en" : ""}`;
-  if (hours > 0) return `vor ${hours} Std.`;
-  if (mins > 0) return `vor ${mins} Min.`;
-  return "gerade eben";
+  if (days > 0) return days === 1 ? t("app.marketplace.1DayAgo") : t("app.marketplace.daysAgo", { days });
+  if (hours > 0) return t("app.common.hrsAgo", { hours });
+  if (mins > 0) return t("app.marketplace.minAgo", { mins });
+  return t("app.common.justNow");
 }
 
 function MarketplacePage() {
+  const { t, tm, intl } = useI18n();
   const queryClient = useQueryClient();
   const [locationFilter, setLocationFilter] = useState("");
   const [serviceFilter, setServiceFilter] = useState("all");
@@ -129,10 +122,10 @@ function MarketplacePage() {
       }),
     onSuccess: (res) => {
       if (res.awaitingGuardian) {
-        toast.info("Deine Eltern müssen zustimmen", { description: res.awaitingGuardian, duration: 10000 });
+        toast.info(t("app.common.yourParentsHaveToAgree"), { description: tm(res.awaitingGuardian), duration: 10000 });
       } else {
-        toast.success("Angebot erfolgreich abgegeben!", {
-          description: res.autoApproved ?? "Den Stand deiner Anfrage siehst du unter „Aufträge“.",
+        toast.success(t("app.marketplace.offerSubmitted"), {
+          description: tm(res.autoApproved) ?? t("app.marketplace.youCanSeeTheStatus"),
         });
       }
       queryClient.invalidateQueries({ queryKey: ["available-gigs"] });
@@ -143,7 +136,7 @@ function MarketplacePage() {
       setBidMessage("");
     },
     onError: (err) =>
-      toast.error((err as Error).message || "Fehler beim Abgeben des Angebots"),
+      toast.error(tm((err as Error).message) || t("app.marketplace.theOfferCouldntBeSubmitted")),
   });
 
   const refreshBids = () => {
@@ -154,11 +147,11 @@ function MarketplacePage() {
   const acceptCounterMutation = useMutation({
     mutationFn: (negotiationId: string) => acceptCounterFn({ data: { negotiationId } }),
     onSuccess: () => {
-      toast.success("Gegenangebot angenommen! Bitte bestätige den Auftrag unter „Meine Aufträge“.");
+      toast.success(t("app.marketplace.counterofferAcceptedPleaseConfirmThe"));
       refreshBids();
     },
     onError: (err) => {
-      toast.error((err as Error).message);
+      toast.error(tm((err as Error).message));
       refreshBids();
     },
   });
@@ -166,27 +159,27 @@ function MarketplacePage() {
     mutationFn: (v: { negotiationId: string; bidCents: number }) => rebidFn({ data: v }),
     onSuccess: (res) => {
       if (res.awaitingGuardian) {
-        toast.info("Deine Eltern müssen zustimmen", { description: res.awaitingGuardian, duration: 10000 });
+        toast.info(t("app.common.yourParentsHaveToAgree"), { description: tm(res.awaitingGuardian), duration: 10000 });
       } else {
-        toast.success("Neues Gebot gesendet.", res.autoApproved ? { description: res.autoApproved } : undefined);
+        toast.success(t("app.common.newBidSent"), res.autoApproved ? { description: tm(res.autoApproved) } : undefined);
       }
       setRebidId(null);
       setRebidAmount("");
       refreshBids();
     },
     onError: (err) => {
-      toast.error((err as Error).message);
+      toast.error(tm((err as Error).message));
       refreshBids();
     },
   });
   const withdrawMutation = useMutation({
     mutationFn: (negotiationId: string) => withdrawFn({ data: { negotiationId } }),
     onSuccess: () => {
-      toast.success("Gebot zurückgezogen.");
+      toast.success(t("app.common.bidWithdrawn"));
       refreshBids();
     },
     onError: (err) => {
-      toast.error((err as Error).message);
+      toast.error(tm((err as Error).message));
       refreshBids();
     },
   });
@@ -208,14 +201,14 @@ function MarketplacePage() {
 
   return (
     <DashboardShell
-      title="Aufträge finden"
+      title={t("app.common.findJobs")}
       navItems={navItems}
       activeKey="marketplace"
     >
       <div className="mb-6">
-        <h1 className="font-brand text-2xl">Offene Aufträge</h1>
+        <h1 className="font-brand text-3xl">{t("app.marketplace.openJobs")}</h1>
         <p className="text-sm text-muted-foreground mt-0.5">
-          Finde Aufträge in deiner Nähe und gib dein Angebot ab.
+          {t("app.marketplace.findJobsNearYouAnd")}
         </p>
       </div>
 
@@ -223,85 +216,83 @@ function MarketplacePage() {
       <div className="flex gap-2 mb-6">
         <button
           onClick={() => setActiveTab("browse")}
-          className={`px-4 py-2 rounded-xl text-sm font-medium transition-colors ${
+          className={`min-h-11 rounded-full border px-4 text-sm ${
             activeTab === "browse"
-              ? "bg-primary text-primary-foreground"
-              : "bg-glass border border-glass-border text-muted-foreground hover:text-foreground"
+              ? "border-primary bg-secondary font-medium"
+              : "border-border bg-card text-muted-foreground hover:border-primary"
           }`}
         >
-          Alle Aufträge
+          {t("app.marketplace.allJobs")}
           {filteredGigs.length > 0 && (
-            <span className="ml-1.5 rounded-full bg-primary-foreground/20 px-1.5 text-[10px]">
+            <span className="ml-1.5 rounded-full bg-card px-1.5 text-xs">
               {filteredGigs.length}
             </span>
           )}
         </button>
         <button
           onClick={() => setActiveTab("my-bids")}
-          className={`px-4 py-2 rounded-xl text-sm font-medium transition-colors ${
+          className={`min-h-11 rounded-full border px-4 text-sm ${
             activeTab === "my-bids"
-              ? "bg-primary text-primary-foreground"
-              : "bg-glass border border-glass-border text-muted-foreground hover:text-foreground"
+              ? "border-primary bg-secondary font-medium"
+              : "border-border bg-card text-muted-foreground hover:border-primary"
           }`}
         >
-          Meine Angebote
+          {t("app.common.myOffers")}
         </button>
       </div>
 
       {activeTab === "browse" && (
         <>
           {/* Filter */}
-          <Card className="border-glass-border bg-glass backdrop-blur mb-6">
-            <CardContent className="pt-4 pb-4 grid gap-3 sm:grid-cols-2">
+          <div data-tour="job-search" className="mb-6 grid gap-3 sm:grid-cols-2">
               <div>
-                <Label className="text-xs text-muted-foreground flex items-center gap-1 mb-1">
-                  <Filter className="size-3" /> Leistungsart
+                <Label className="mb-1.5 block">
+                  {t("app.common.typeOfWork2")}
                 </Label>
                 <Select value={serviceFilter} onValueChange={setServiceFilter}>
-                  <SelectTrigger className="h-9">
+                  <SelectTrigger >
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="all">Alle Leistungen</SelectItem>
+                    <SelectItem value="all">{t("app.common.allServices")}</SelectItem>
                     {Object.entries(SERVICE_LABELS).map(([v, l]) => (
                       <SelectItem key={v} value={v}>
-                        {l}
+                        {tm(l)}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
               </div>
               <div>
-                <Label className="text-xs text-muted-foreground flex items-center gap-1 mb-1">
-                  <MapPin className="size-3" /> Ort / PLZ
+                <Label className="mb-1.5 block">
+                  {t("app.marketplace.placePostalCode")}
                 </Label>
                 <div className="relative">
                   <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground" />
                   <Input
-                    className="pl-8 h-9"
-                    placeholder="z. B. Wiehre oder Herdern"
+                    className="pl-8"
+                    placeholder={t("app.marketplace.eGWiehreOrHerdern")}
                     value={locationFilter}
                     onChange={(e) => setLocationFilter(e.target.value)}
                   />
                 </div>
               </div>
-            </CardContent>
-          </Card>
+          </div>
 
           {/* Gig-Liste */}
           {gigsQuery.isError ? (
             <QueryErrorCard error={gigsQuery.error} />
           ) : gigsQuery.isLoading ? (
             <p className="text-sm text-muted-foreground py-6 text-center">
-              Lädt Aufträge…
+              {t("app.marketplace.loadingJobs")}
             </p>
           ) : filteredGigs.length === 0 ? (
             <div className="flex flex-col items-center gap-3 py-16 text-center">
               <Search className="size-10 text-muted-foreground/30" />
               <p className="text-sm text-muted-foreground">
                 {gigs.length === 0
-                  ? "Noch keine offenen Aufträge in deiner Nähe."
-                  : "Keine Aufträge gefunden. Versuche andere Filter."}
+                  ? t("app.marketplace.noOpenJobsNearYou")
+                  : t("app.marketplace.noJobsFoundTryDifferent")}
               </p>
             </div>
           ) : (
@@ -309,41 +300,38 @@ function MarketplacePage() {
               {filteredGigs.map((gig: any) => (
                 <Card
                   key={gig.id}
-                  className="border-glass-border bg-glass backdrop-blur cursor-pointer transition hover:border-primary/50 hover:shadow-[0_0_0_1px_hsl(var(--primary)/0.3)]"
+                  className="border-border bg-card cursor-pointer transition hover:border-primary/50"
                   onClick={() => {
                     setSelectedGig(gig);
                     setBidAmount(String(gig.budget_cents / 100));
                   }}
                 >
-                  <CardContent className="pt-4 pb-4">
+                  <CardContent className="pt-[var(--card-pad)]">
                     <div className="flex items-start gap-3">
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-xl">
-                        {SERVICE_LABELS[gig.service_type]?.split(" ")[0] ??
-                          "🔧"}
-                      </div>
+                      <ServiceTile type={gig.service_type} />
 
                       <div className="flex-1 min-w-0">
                         <div className="flex items-start justify-between gap-2">
                           <div>
                             <h3 className="font-semibold leading-snug">
-                              {gig.title}
+                              {tm(gig.title)}
                             </h3>
                             <p className="text-xs text-muted-foreground mt-0.5">
-                              {SERVICE_LABELS[gig.service_type] ??
+                              {tm(SERVICE_LABELS[gig.service_type]) ??
                                 gig.service_type}
                             </p>
                           </div>
                           <div className="text-right shrink-0">
-                            <p className="text-base font-bold text-primary">
-                              {formatEuros(gig.budget_cents)}
+                            <p className="font-semibold tabular-nums">
+                              {formatEuros(gig.budget_cents, intl)}
                             </p>
-                            <p className="text-[10px] text-muted-foreground">
-                              Budget
+                            <p className="text-xs text-muted-foreground">
+                              {t("app.marketplace.budget")}
                             </p>
                           </div>
                         </div>
 
-                        <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
                           <span className="flex items-center gap-1">
                             <MapPin className="size-3" />
                             {publicLocationLabel(gig.district)}
@@ -352,21 +340,21 @@ function MarketplacePage() {
                             <span className="flex items-center gap-1">
                               <Calendar className="size-3" />
                               {new Date(gig.scheduled_at).toLocaleDateString(
-                                "de-DE",
+                                intl,
                               )}
                             </span>
                           )}
                           <span className="flex items-center gap-1">
                             <Clock className="size-3" />
-                            {gig.duration_minutes / 60}h
+                            {t("app.common.hrs", { x: (gig.duration_minutes / 60).toLocaleString(intl) })}
                           </span>
-                          <span className="text-muted-foreground/50">
-                            {timeAgo(gig.created_at)}
+                          <span className="text-muted-foreground">
+                            {timeAgo(gig.created_at, t)}
                           </span>
                         </div>
 
                         {gig.description && (
-                          <p className="mt-2 text-xs text-muted-foreground line-clamp-2">
+                          <p className="mt-2 text-sm line-clamp-2">
                             {gig.description}
                           </p>
                         )}
@@ -375,22 +363,15 @@ function MarketplacePage() {
 
                     <div className="mt-3 flex items-center justify-between">
                       <div className="flex items-center gap-2">
-                        <Avatar className="size-6">
-                          <AvatarFallback className="text-[9px] bg-muted">
-                            {(gig.profiles?.display_name ?? "K")
-                              .slice(0, 1)
-                              .toUpperCase()}
-                          </AvatarFallback>
-                        </Avatar>
                         <span className="text-xs text-muted-foreground">
-                          {gig.profiles?.display_name ?? "Kunde"}
+                          {gig.profiles?.display_name ?? t("app.common.customer")}
                         </span>
                       </div>
                       <Badge
                         variant="outline"
-                        className="text-[10px] border-blue-400/30 text-blue-400 bg-blue-400/10"
+                        className="text-xs border-info-line text-info bg-info-soft"
                       >
-                        {gig.status === "open" ? "Offen" : "In Verhandlung"}
+                        {gig.status === "open" ? t("app.common.open") : t("app.marketplace.negotiating")}
                       </Badge>
                     </div>
                   </CardContent>
@@ -407,38 +388,38 @@ function MarketplacePage() {
             <QueryErrorCard error={myBidsQuery.error} />
           ) : myBidsQuery.isLoading ? (
             <p className="text-sm text-muted-foreground py-6 text-center">
-              Lädt…
+              {t("app.common.loading2")}
             </p>
           ) : !myBidsQuery.data?.negotiations?.length ? (
             <div className="flex flex-col items-center gap-3 py-16 text-center">
               <Send className="size-10 text-muted-foreground/30" />
               <p className="text-sm text-muted-foreground">
-                Du hast noch keine Angebote abgegeben.
+                {t("app.marketplace.youHaventMadeAnyOffers")}
               </p>
             </div>
           ) : (
             myBidsQuery.data.negotiations.map((neg: any) => (
               <Card
                 key={neg.id}
-                className="border-glass-border bg-glass backdrop-blur"
+                className="border-border bg-card"
               >
-                <CardContent className="pt-4 pb-4">
+                <CardContent className="pt-[var(--card-pad)]">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <h3 className="font-semibold truncate">
-                        {neg.gigs?.title ?? "Auftrag"}
+                        {neg.gigs?.title ?? t("app.common.job")}
                       </h3>
                       <p className="text-xs text-muted-foreground mt-0.5">
-                        Kunde: {neg.gigs?.profiles?.display_name ?? "—"}
+                        {t("app.marketplace.customer", { x: neg.gigs?.profiles?.display_name ?? "—" })}
                       </p>
                     </div>
                     <div className="text-right shrink-0">
                       <p className="text-base font-bold text-primary">
-                        {formatEuros(neg.counter_bid_cents ?? neg.bid_cents)}
+                        {formatEuros(neg.counter_bid_cents ?? neg.bid_cents, intl)}
                       </p>
                       {neg.counter_bid_cents && (
-                        <p className="text-[10px] text-muted-foreground">
-                          Gegenangebot vom Kunden
+                        <p className="text-xs text-muted-foreground">
+                          {t("app.marketplace.counterofferFromTheCustomer")}
                         </p>
                       )}
                     </div>
@@ -449,26 +430,26 @@ function MarketplacePage() {
                       variant="outline"
                       className={
                         neg.status === "accepted"
-                          ? "border-emerald-400/40 text-emerald-400 text-[10px]"
+                          ? "border-success-line text-success text-xs"
                           : neg.status === "declined"
-                            ? "border-red-400/40 text-red-400 text-[10px]"
+                            ? "border-destructive/40 text-destructive text-xs"
                             : neg.status === "countered"
-                              ? "border-amber-400/40 text-amber-400 text-[10px]"
-                              : "border-muted-foreground/40 text-muted-foreground text-[10px]"
+                              ? "border-warning-line text-warning text-xs"
+                              : "border-muted-foreground/40 text-muted-foreground text-xs"
                       }
                     >
-                      {neg.status === "pending" && "Warte auf Antwort"}
-                      {neg.status === "countered" && "Gegenangebot eingegangen"}
-                      {neg.status === "accepted" && "✓ Akzeptiert"}
-                      {neg.status === "declined" && "✗ Abgelehnt"}
-                      {neg.status === "withdrawn" && "Zurückgezogen"}
+                      {neg.status === "pending" && t("app.marketplace.waitingForAnAnswer")}
+                      {neg.status === "countered" && t("app.marketplace.counterofferReceived")}
+                      {neg.status === "accepted" && t("app.common.accepted")}
+                      {neg.status === "declined" && t("app.common.declined")}
+                      {neg.status === "withdrawn" && t("app.common.withdrawn")}
                     </Badge>
 
                     {neg.gigs?.scheduled_at && (
                       <span className="text-xs text-muted-foreground flex items-center gap-1">
                         <Calendar className="size-3" />
                         {new Date(neg.gigs.scheduled_at).toLocaleDateString(
-                          "de-DE",
+                          intl,
                         )}
                       </span>
                     )}
@@ -476,7 +457,7 @@ function MarketplacePage() {
 
                   {neg.message && (
                     <p className="mt-2 text-xs text-muted-foreground bg-muted/30 rounded p-2 italic">
-                      „{neg.message}"
+                      {t("app.common.quotedMessage", { text: neg.message })}
                     </p>
                   )}
 
@@ -484,7 +465,7 @@ function MarketplacePage() {
                   {neg.status === "countered" && neg.counter_bid_cents != null && (
                     <div className="mt-3 space-y-2">
                       <p className="text-xs text-muted-foreground">
-                        Dein Gebot: {formatEuros(neg.bid_cents)} · Gegenangebot: {formatEuros(neg.counter_bid_cents)}
+                        {t("app.marketplace.yourBidCounteroffer", { bidcents: formatEuros(neg.bid_cents, intl), counterbidcents: formatEuros(neg.counter_bid_cents, intl) })}
                       </p>
                       {rebidId === neg.id ? (
                         <div className="flex gap-2">
@@ -492,13 +473,12 @@ function MarketplacePage() {
                             type="number"
                             min="1"
                             step="0.5"
-                            placeholder="Neues Gebot (€)"
+                            placeholder={t("app.common.newBid")}
                             value={rebidAmount}
                             onChange={(e) => setRebidAmount(e.target.value)}
-                            className="h-8 text-sm"
                           />
                           <Button size="sm" variant="outline" onClick={() => setRebidId(null)}>
-                            Abbrechen
+                            {t("app.common.cancel")}
                           </Button>
                           <Button
                             size="sm"
@@ -510,7 +490,7 @@ function MarketplacePage() {
                               })
                             }
                           >
-                            Senden
+                            {t("app.common.send")}
                           </Button>
                         </div>
                       ) : (
@@ -521,10 +501,10 @@ function MarketplacePage() {
                             disabled={acceptCounterMutation.isPending}
                             onClick={() => acceptCounterMutation.mutate(neg.id)}
                           >
-                            Gegenangebot annehmen ({formatEuros(neg.counter_bid_cents)})
+                            {t("app.marketplace.acceptCounteroffer", { counterbidcents: formatEuros(neg.counter_bid_cents, intl) })}
                           </Button>
                           <Button size="sm" variant="outline" onClick={() => setRebidId(neg.id)}>
-                            Neues Gebot
+                            {t("app.common.newBid2")}
                           </Button>
                           <Button
                             size="sm"
@@ -533,7 +513,7 @@ function MarketplacePage() {
                             disabled={withdrawMutation.isPending}
                             onClick={() => withdrawMutation.mutate(neg.id)}
                           >
-                            Ablehnen
+                            {t("app.common.decline")}
                           </Button>
                         </div>
                       )}
@@ -548,7 +528,7 @@ function MarketplacePage() {
                         disabled={withdrawMutation.isPending}
                         onClick={() => withdrawMutation.mutate(neg.id)}
                       >
-                        Gebot zurückziehen
+                        {t("app.common.withdrawBid")}
                       </Button>
                     </div>
                   )}
@@ -566,14 +546,14 @@ function MarketplacePage() {
       >
         <DialogContent className="max-w-lg">
           <DialogHeader>
-            <DialogTitle>Angebot abgeben</DialogTitle>
-            <DialogDescription>{selectedGig?.title}</DialogDescription>
+            <DialogTitle>{t("app.marketplace.makeAnOffer")}</DialogTitle>
+            <DialogDescription>{tm(selectedGig?.title)}</DialogDescription>
           </DialogHeader>
 
           {selectedGig && (
             <div className="space-y-4">
               {/* Auftrag Info */}
-              <div className="rounded-xl border border-glass-border bg-glass/50 p-4 space-y-2 text-sm">
+              <div className="rounded-xl border border-border bg-muted/50 p-4 space-y-2 text-sm">
                 <div className="grid grid-cols-2 gap-2 text-muted-foreground">
                   <div className="flex items-center gap-1.5">
                     <MapPin className="size-3.5" />
@@ -581,23 +561,23 @@ function MarketplacePage() {
                   </div>
                   <div className="flex items-center gap-1.5">
                     <Clock className="size-3.5" />
-                    {selectedGig.duration_minutes / 60}h geplant
+                    {t("app.marketplace.hrsPlanned", { x: selectedGig.duration_minutes / 60 })}
                   </div>
                   {selectedGig.scheduled_at && (
                     <div className="flex items-center gap-1.5">
                       <Calendar className="size-3.5" />
                       {new Date(selectedGig.scheduled_at).toLocaleDateString(
-                        "de-DE",
+                        intl,
                       )}
                     </div>
                   )}
                   <div className="flex items-center gap-1.5 text-primary font-medium">
                     <Euro className="size-3.5" />
-                    Budget: {formatEuros(selectedGig.budget_cents)}
+                    {t("app.common.budget", { budgetcents: formatEuros(selectedGig.budget_cents, intl) })}
                   </div>
                 </div>
                 {selectedGig.description && (
-                  <p className="text-muted-foreground pt-2 border-t border-glass-border">
+                  <p className="text-muted-foreground pt-2 border-t border-border">
                     {selectedGig.description}
                   </p>
                 )}
@@ -606,7 +586,7 @@ function MarketplacePage() {
               {/* Bid Betrag */}
               <div>
                 <Label htmlFor="bid-amount" className="text-sm font-medium">
-                  Dein Angebot (€) *
+                  {t("app.marketplace.yourOffer")}
                 </Label>
                 <div className="relative mt-1">
                   <Euro className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
@@ -622,19 +602,18 @@ function MarketplacePage() {
                   />
                 </div>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Budget des Kunden: {formatEuros(selectedGig.budget_cents)}. Du
-                  kannst weniger verlangen.
+                  {t("app.marketplace.customersBudgetYouCanAsk", { budgetcents: formatEuros(selectedGig.budget_cents, intl) })}
                 </p>
               </div>
 
               {/* Nachricht */}
               <div>
                 <Label htmlFor="bid-message" className="text-sm font-medium">
-                  Kurznachricht (optional)
+                  {t("app.marketplace.shortMessageOptional")}
                 </Label>
                 <Textarea
                   id="bid-message"
-                  placeholder="Stelle dich kurz vor, beschreibe deine Erfahrung…"
+                  placeholder={t("app.marketplace.introduceYourselfBrieflyDescribeYour")}
                   value={bidMessage}
                   onChange={(e) => setBidMessage(e.target.value)}
                   className="mt-1"
@@ -645,34 +624,34 @@ function MarketplacePage() {
               {/* Plattform-Fee Hinweis */}
               {bidCents !== null &&
                 (PLATFORM_FEES_ENABLED ? (
-                  <div className="rounded-lg border border-glass-border bg-glass/50 p-3 text-xs space-y-1">
+                  <div className="rounded-lg border border-border bg-muted/50 p-3 text-xs space-y-1">
                     <div className="flex justify-between text-muted-foreground">
-                      <span>Dein Angebot</span>
+                      <span>{t("app.marketplace.yourOffer2")}</span>
                       <span>{bidEuros.toFixed(2)} €</span>
                     </div>
                     <div className="flex justify-between text-muted-foreground">
                       <span>
-                        Plattform-Gebühr ({Math.round(PLATFORM_FEE_HELPER_RATE * 100)}%)
+                        {t("app.marketplace.platformFee", { x: Math.round(PLATFORM_FEE_HELPER_RATE * 100) })}
                       </span>
                       <span>
                         -{(bidEuros * PLATFORM_FEE_HELPER_RATE).toFixed(2)} €
                       </span>
                     </div>
-                    <div className="flex justify-between font-semibold text-primary border-t border-glass-border pt-1">
-                      <span>Du erhältst</span>
+                    <div className="flex justify-between font-semibold text-primary border-t border-border pt-1">
+                      <span>{t("app.marketplace.youReceive")}</span>
                       <span>
                         {(bidEuros * (1 - PLATFORM_FEE_HELPER_RATE)).toFixed(2)} €
                       </span>
                     </div>
                   </div>
                 ) : (
-                  <div className="rounded-lg border border-glass-border bg-glass/50 p-3 text-xs">
+                  <div className="rounded-lg border border-border bg-muted/50 p-3 text-xs">
                     <div className="flex justify-between font-semibold text-primary">
-                      <span>Du erhältst</span>
+                      <span>{t("app.marketplace.youReceive")}</span>
                       <span>{bidEuros.toFixed(2)} €</span>
                     </div>
                     <p className="mt-1 text-muted-foreground">
-                      Keine Plattformgebühr – GreenMatch ist aktuell kostenlos.
+                      {t("app.marketplace.noPlatformFeeGreenmatchIs")}
                     </p>
                   </div>
                 ))}
@@ -687,11 +666,11 @@ function MarketplacePage() {
                 }
               >
                 {bidMutation.isPending ? (
-                  "Wird gesendet…"
+                  t("app.marketplace.sending")
                 ) : (
                   <>
                     <Send className="size-4 mr-2" />
-                    Angebot abschicken
+                    {t("app.marketplace.sendOffer")}
                   </>
                 )}
               </Button>
