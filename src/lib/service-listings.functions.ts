@@ -19,6 +19,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import type { GuardianRequestHint } from "@/lib/job-approval-gaps";
 import { rpcError } from "@/lib/rpc-errors";
+import type { TrustLevel } from "@/lib/trust";
 
 export type ListingType = "fixed_price" | "auction" | "negotiable";
 export type ListingStatus =
@@ -66,6 +67,8 @@ export interface ServiceListing {
   helperVerifiedAt?: string | null;
   /** Gewerblicher Anbieter nach eigener Angabe (Pflichtangabe auf Marktplätzen: Art. 246d § 1 EGBGB) */
   helperIsBusiness?: boolean;
+  /** Vertrauens-Schild des Helfers (lib/trust.ts), null = keins */
+  helperTrust?: TrustLevel | null;
 }
 
 export interface AuctionBid {
@@ -470,7 +473,7 @@ export function postalCodeProximity(
 }
 
 /**
- * Öffentliche Suche/Browse-Ansicht: nur aktive Angebote.
+ * Öffentliche Suche/Browse-Ansicht: nur aktive Angebote anderer. Die eigenen stehen unter "Meine Angebote".
  */
 export const getServiceListings = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -482,6 +485,7 @@ export const getServiceListings = createServerFn({ method: "GET" })
       .from("service_listings")
       .select("*")
       .eq("status", "active")
+      .neq("helper_id", userId)
       .order("created_at", { ascending: false });
 
     if (filters.serviceType) {
@@ -503,9 +507,11 @@ export const getServiceListings = createServerFn({ method: "GET" })
     );
     const business = await fetchBusinessIds(supabase, (data ?? []).map((listing) => (listing as unknown as ListingRow).helper_id));
     const youthIds = await youthAmong((data as ListingRow[]).map((row) => row.helper_id));
+    const { fetchTrustLevels } = await import("@/lib/server/trust.server");
+    const trust = await fetchTrustLevels((data as ListingRow[]).map((row) => row.helper_id));
     const listings = (data as ListingRow[]).map((row) => {
       const profile = profiles.get(row.helper_id);
-      return publicListing(mapListing({
+      const listing = publicListing(mapListing({
         ...row,
         profiles: profile
           ? {
@@ -515,6 +521,7 @@ export const getServiceListings = createServerFn({ method: "GET" })
             }
           : null,
       }), userId, youthIds);
+      return { ...listing, helperTrust: trust.get(row.helper_id) ?? null };
     });
 
     if (filters.nearPostalCode) {
@@ -582,7 +589,9 @@ export const getServiceListingById = createServerFn({ method: "GET" })
           }
         : null,
     }), userId, await youthAmong([data.helper_id]));
-    return { ...listing, canMessage };
+    const { fetchTrustLevels } = await import("@/lib/server/trust.server");
+    const helperTrust = (await fetchTrustLevels([data.helper_id])).get(data.helper_id) ?? null;
+    return { ...listing, canMessage, helperTrust };
   });
 
 export const updateServiceListing = createServerFn({ method: "POST" })

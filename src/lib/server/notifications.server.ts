@@ -3,6 +3,7 @@
 // `await import(...)`), niemals aus Routen/Komponenten - dieses Modul importiert
 // den Service-Role-Client aus client.server.ts.
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { addressEmail, addressMessage, addressOf } from "@/lib/address";
 import { sendEmail } from "@/lib/server/email.server";
 
 export type NotificationCategory =
@@ -81,7 +82,13 @@ export async function notifyUserByEmail({
           );
         }
       } else {
-        await sendEmail({ to: userRes.user.email, subject, html });
+        // Die Aufrufer schreiben in der Ausgangsanrede, hier wird daraus die gewählte. Die Glocke übersetzt erst beim Anzeigen.
+        const address = addressOf(userRes.user.user_metadata);
+        await sendEmail({
+          to: userRes.user.email,
+          subject: addressMessage(subject, address),
+          html: addressEmail(html, address),
+        });
       }
     }
   } catch (err) {

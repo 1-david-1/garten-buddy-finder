@@ -323,6 +323,16 @@ export const getMyGigs = createServerFn({ method: "GET" })
       .in("gig_id", withLocations.map((g) => g.id));
     const paymentByGig = new Map((escrows ?? []).map((e) => [e.gig_id, e.state as string]));
 
+    // Offene Gebote: Nur bei ihnen ist der Kunde am Zug, nach einem Gegenangebot der Helfer.
+    const { data: offers, error: offersError } = await supabase
+      .from("negotiations")
+      .select("gig_id")
+      .eq("status", "pending")
+      .in("gig_id", withLocations.filter((g) => g.status === "negotiating").map((g) => g.id));
+    if (offersError) throw offersError;
+    const offersByGig = new Map<string, number>();
+    for (const o of offers ?? []) offersByGig.set(o.gig_id, (offersByGig.get(o.gig_id) ?? 0) + 1);
+
     // Name des gewählten Helfers (für Bewertung, Nachrichten und die Anzeige in der Liste)
     const helperProfiles = await fetchProfilesByIds(
       supabase,
@@ -338,6 +348,7 @@ export const getMyGigs = createServerFn({ method: "GET" })
             ? [g.reviews]
             : []) as GigReviewRef[],
         payment_state: paymentByGig.get(g.id) ?? null,
+        pending_offers: offersByGig.get(g.id) ?? 0,
         helper_name: g.assigned_helper_id ? (helperProfiles.get(g.assigned_helper_id)?.displayName ?? null) : null,
       })),
     };

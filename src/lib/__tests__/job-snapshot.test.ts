@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { changedJobFields, jobEnd, requiresNewApproval, type JobSnapshot } from "../job-snapshot";
+import {
+  changedJobFields,
+  jobEnd,
+  requiresNewApproval,
+  type JobSnapshot,
+} from "../job-snapshot";
 
 const base: JobSnapshot = {
   location: "Musterstraße 1, 79098 Freiburg",
@@ -18,7 +23,11 @@ describe("Neue Elternfreigabe bei wesentlicher Änderung des Auftrags", () => {
 
   it.each<[string, Partial<JobSnapshot>, keyof JobSnapshot]>([
     ["Ort", { location: "Andere Straße 5, 79100 Freiburg" }, "location"],
-    ["Uhrzeit/Datum", { scheduledAt: "2026-10-15T15:00:00.000Z" }, "scheduledAt"],
+    [
+      "Uhrzeit/Datum",
+      { scheduledAt: "2026-10-15T15:00:00.000Z" },
+      "scheduledAt",
+    ],
     ["Dauer", { durationMinutes: 120 }, "durationMinutes"],
     ["Auftraggeber", { customerId: "c-2" }, "customerId"],
     ["Art der Tätigkeit", { activity: "rasenmähen" }, "activity"],
@@ -31,6 +40,8 @@ describe("Neue Elternfreigabe bei wesentlicher Änderung des Auftrags", () => {
   });
 
   it("berechnet das Ende aus Beginn und Dauer", () => {
-    expect(jobEnd(base.scheduledAt!, 90).toISOString()).toBe("2026-10-15T15:30:00.000Z");
+    expect(jobEnd(base.scheduledAt!, 90).toISOString()).toBe(
+      "2026-10-15T15:30:00.000Z",
+    );
   });
 });

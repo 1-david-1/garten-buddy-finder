@@ -6,8 +6,10 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { addressMessage, addressText, isAddress, type Address } from "@/lib/address";
 import { appDe } from "@/lib/i18n-app-de";
 import { appEn } from "@/lib/i18n-app-en";
+import { guestDe, guestEn } from "@/lib/i18n-guest";
 import { fillText, translateMessage, type TextVars } from "@/lib/i18n-messages";
 
 export type Locale = "de" | "en";
@@ -16,6 +18,16 @@ type Dict = Record<string, string>;
 
 const de: Dict = {
   ...appDe,
+  ...guestDe,
+  "address.question": "Welche Anrede ist angenehmer?",
+  "address.du": "Du",
+  "address.du.example": "Schön, dass du da bist.",
+  "address.sie": "Sie",
+  "address.sie.example": "Schön, dass Sie da sind.",
+  "address.missing": "Bitte eine Anrede auswählen: Du oder Sie.",
+  "address.saved": "Anrede gespeichert.",
+  "address.failed": "Die Anrede ließ sich gerade nicht speichern. Bitte später noch einmal versuchen.",
+  "address.where": "Gilt in der ganzen App und in E-Mails. Rechtstexte bleiben, wie sie sind.",
   "lp.steps.1.title": "Du findest deinen Preis",
   "lp.steps.1.body": "Buch ein fertiges Angebot oder erstell einen Auftrag und lass dir Angebote schicken. Die Preise im Bild sind Beispiele.",
   "lp.steps.1.alt": "Modell eines verwilderten Gartens mit hohem Gras, Laub und zugewachsenem Beet",
@@ -352,6 +364,7 @@ const de: Dict = {
   "dashboard.helper.stat.vsLastWeek": "vs. letzte Woche",
   "dashboard.helper.stat.rating": "Bewertung",
   "dashboard.helper.stat.ratingSub": "Bewertungen",
+  "dashboard.helper.stat.ratingSubOne": "Bewertung",
   "dashboard.helper.stat.noRatings": "Noch keine Bewertungen",
   "dashboard.helper.stat.completionRate": "Erfolgsquote",
   "dashboard.helper.stat.completionSub": "abgeschlossen",
@@ -504,7 +517,7 @@ const de: Dict = {
   "lp.safety.6.title": "Eltern behalten die Kontrolle",
   "lp.safety.6.body": "Jede Auftrags-Freigabe lässt sich im Eltern-Konto zurückziehen, solange der Auftrag noch nicht läuft.",
   "lp.faq.8.q": "Brauche ich ein Konto, um Angebote zu sehen?",
-  "lp.faq.8.a": "Ja. Aufträge und Angebote sind erst nach der kostenlosen Registrierung sichtbar, damit Adressen und Profile geschützt bleiben. Zum Bieten, Einstellen und Chatten ist zusätzlich die abgeschlossene Ausweisprüfung nötig.",
+  "lp.faq.8.a": "Nein, umsehen geht auch ohne Konto: Leistung, Preis und Ort oder Stadtteil sind sichtbar. Namen, Texte und Fotos gibt es erst nach der kostenlosen Registrierung. Zum Bieten, Einstellen und Chatten ist zusätzlich die abgeschlossene Ausweisprüfung nötig.",
   "lp.faq.9.q": "Was passiert, wenn die Eltern nicht reagieren?",
   "lp.faq.9.a": "Dann passiert nichts: Die Anfrage läuft nach 3 Tagen ab und der Jugendliche kann den Auftrag nicht annehmen. Der Auftraggeber kann ihn stornieren und neu vergeben.",
   "lp.faq.10.q": "Was ist, wenn etwas kaputtgeht oder sich jemand verletzt?",
@@ -522,6 +535,16 @@ const de: Dict = {
 
 const en: Dict = {
   ...appEn,
+  ...guestEn,
+  "address.question": "Which form of address is preferred?",
+  "address.du": "Du",
+  "address.du.example": "Informal German",
+  "address.sie": "Sie",
+  "address.sie.example": "Formal German",
+  "address.missing": "Please choose a form of address.",
+  "address.saved": "Form of address saved.",
+  "address.failed": "The form of address could not be saved. Please try again later.",
+  "address.where": "Applies to the whole app and to emails when using German. Legal texts stay as they are.",
   "lp.steps.1.title": "You find your price",
   "lp.steps.1.body": "Book a ready-made offer, or post a job and have offers sent to you. The prices in the picture are examples.",
   "lp.steps.1.alt": "Model of an overgrown garden with tall grass, fallen leaves and a weedy flower bed",
@@ -855,6 +878,7 @@ const en: Dict = {
   "dashboard.helper.stat.vsLastWeek": "vs last week",
   "dashboard.helper.stat.rating": "Rating",
   "dashboard.helper.stat.ratingSub": "reviews",
+  "dashboard.helper.stat.ratingSubOne": "review",
   "dashboard.helper.stat.noRatings": "No reviews yet",
   "dashboard.helper.stat.completionRate": "Success rate",
   "dashboard.helper.stat.completionSub": "completed",
@@ -1004,7 +1028,7 @@ const en: Dict = {
   "lp.safety.6.title": "Parents stay in control",
   "lp.safety.6.body": "Every job approval can be withdrawn in the parent account, as long as the job hasn't started.",
   "lp.faq.8.q": "Do I need an account to see listings?",
-  "lp.faq.8.a": "Yes. Jobs and listings are visible after free registration, so addresses and profiles stay protected. Bidding, posting and chatting also require a completed ID check.",
+  "lp.faq.8.a": "No, you can look around without an account and see the service, price and town or district. Names, descriptions and photos are visible after free registration. Bidding, posting and chatting also require a completed ID check.",
   "lp.faq.9.q": "What if the parents don't respond?",
   "lp.faq.9.a": "Then nothing happens: the request expires after 3 days and the teen can't accept the job. The customer can cancel it and assign it again.",
   "lp.faq.10.q": "What if something breaks or someone gets hurt?",
@@ -1025,6 +1049,10 @@ export const dicts: Record<Locale, Dict> = { de, en };
 type Ctx = {
   locale: Locale;
   setLocale: (l: Locale) => void;
+  /** Gewählte Anrede; null: noch nicht gewählt, dann gelten die Ausgangstexte (lib/address.ts) */
+  address: Address | null;
+  /** Gilt sofort auf diesem Gerät. Im Konto speichert components/address-choice.tsx. */
+  setAddress: (a: Address | null) => void;
   /** Text zum Schlüssel; {name} im Text wird durch vars.name ersetzt. */
   t: (k: string, vars?: TextVars) => string;
   /** Meldung, die außerhalb der Oberfläche auf Deutsch entsteht (Server, Datenbank, src/lib), in der gewählten Sprache. */
@@ -1038,9 +1066,11 @@ const I18nCtx = createContext<Ctx | null>(null);
 const INTL_LOCALE: Record<Locale, string> = { de: "de-DE", en: "en-GB" };
 
 const STORAGE_KEY = "greenmatch.locale";
+const ADDRESS_KEY = "greenmatch.address";
 
 export function I18nProvider({ children }: { children: ReactNode }) {
   const [locale, setLocaleState] = useState<Locale>("de");
+  const [address, setAddressState] = useState<Address | null>(null);
 
   useEffect(() => {
     const saved =
@@ -1048,6 +1078,8 @@ export function I18nProvider({ children }: { children: ReactNode }) {
         ? window.localStorage.getItem(STORAGE_KEY)
         : null;
     if (saved === "de" || saved === "en") setLocaleState(saved);
+    const form = window.localStorage.getItem(ADDRESS_KEY);
+    if (isAddress(form)) setAddressState(form);
   }, []);
 
   // Vorleseprogramme und Browser-Übersetzer richten sich nach dieser Angabe.
@@ -1061,20 +1093,43 @@ export function I18nProvider({ children }: { children: ReactNode }) {
       window.localStorage.setItem(STORAGE_KEY, l);
   };
 
-  // Gleichbleibend, solange die Sprache gleich bleibt: So dürfen t und tm in Abhängigkeitslisten stehen.
+  const setAddress = useCallback((a: Address | null) => {
+    setAddressState(a);
+    if (a) window.localStorage.setItem(ADDRESS_KEY, a);
+    else window.localStorage.removeItem(ADDRESS_KEY);
+  }, []);
+
+  // Gleichbleibend, solange Sprache und Anrede gleich bleiben: So dürfen t und tm in Abhängigkeitslisten stehen.
   const t = useCallback(
     (k: string, vars?: TextVars) =>
-      fillText(dicts[locale][k] ?? dicts.de[k] ?? k, vars),
-    [locale],
+      fillText(
+        locale === "de"
+          ? addressText(k, dicts.de[k] ?? k, address)
+          : (dicts[locale][k] ?? dicts.de[k] ?? k),
+        vars,
+      ),
+    [locale, address],
   );
   const tm = useCallback(
     (message: string | null | undefined) =>
-      message ? translateMessage(message, locale) : message,
-    [locale],
+      !message
+        ? message
+        : locale === "de"
+          ? addressMessage(message, address)
+          : translateMessage(message, locale),
+    [locale, address],
   ) as Ctx["tm"];
   return (
     <I18nCtx.Provider
-      value={{ locale, setLocale, t, tm, intl: INTL_LOCALE[locale] }}
+      value={{
+        locale,
+        setLocale,
+        address,
+        setAddress,
+        t,
+        tm,
+        intl: INTL_LOCALE[locale],
+      }}
     >
       {children}
     </I18nCtx.Provider>

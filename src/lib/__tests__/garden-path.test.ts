@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { GRID, STARTS, WAY, helperAt, workPlan } from "@/components/landing/garden-path";
+import {
+  GRID,
+  STARTS,
+  WAY,
+  helperAt,
+  workPlan,
+} from "@/components/landing/garden-path";
 
 describe("Weg des Helfers im Garten", () => {
   it("kommt voran, ohne zu springen", () => {
@@ -31,7 +37,13 @@ describe("Weg des Helfers im Garten", () => {
       lawn++;
       const p = helperAt(at[f]);
       const rad = (p.heading * Math.PI) / 180;
-      if (Math.hypot(p.x + Math.sin(rad) * 1.12 - x, p.z + Math.cos(rad) * 1.12 - z) > 0.7) far++;
+      if (
+        Math.hypot(
+          p.x + Math.sin(rad) * 1.12 - x,
+          p.z + Math.cos(rad) * 1.12 - z,
+        ) > 0.7
+      )
+        far++;
     }
     // Nur unter Tisch und Baum und an den Rändern kommt der Mäher nicht ganz heran.
     expect(far / lawn).toBeLessThan(0.12);

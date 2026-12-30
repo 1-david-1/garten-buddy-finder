@@ -23,6 +23,8 @@ export const getHelperDashboard = createServerFn({ method: "GET" })
       reviewsRes,
       earningsRes,
       agendaRes,
+      completedRes,
+      cancelledRes,
     ] = await Promise.all([
       supabase
         .from("profiles")
@@ -78,6 +80,17 @@ export const getHelperDashboard = createServerFn({ method: "GET" })
         .in("status", ["assigned", "in_progress"])
         .order("scheduled_at", { ascending: true, nullsFirst: false })
         .limit(20),
+      // Kennzahlen über alle Aufträge zählen, nicht nur über die 20 geladenen.
+      supabase
+        .from("gigs")
+        .select("id", { count: "exact", head: true })
+        .eq("assigned_helper_id", userId)
+        .eq("status", "completed"),
+      supabase
+        .from("gigs")
+        .select("id", { count: "exact", head: true })
+        .eq("assigned_helper_id", userId)
+        .eq("status", "cancelled"),
     ]);
 
     if (profileRes.error) throw profileRes.error;
@@ -88,6 +101,8 @@ export const getHelperDashboard = createServerFn({ method: "GET" })
     if (reviewsRes.error) throw reviewsRes.error;
     if (earningsRes.error) throw earningsRes.error;
     if (agendaRes.error) throw agendaRes.error;
+    if (completedRes.error) throw completedRes.error;
+    if (cancelledRes.error) throw cancelledRes.error;
 
     const gigs = gigsRes.data ?? [];
     const pendingGigs = pendingGigsRes.data ?? [];
@@ -122,12 +137,9 @@ export const getHelperDashboard = createServerFn({ method: "GET" })
       (customerProfiles ?? []).map((p) => [p.id, p.display_name]),
     );
 
-    const finished = gigs.filter(
-      (g) => g.status === "completed" || g.status === "cancelled",
-    );
-    const completed = gigs.filter((g) => g.status === "completed");
-    const completionRate =
-      finished.length > 0 ? completed.length / finished.length : null;
+    const completedCount = completedRes.count ?? 0;
+    const finishedCount = completedCount + (cancelledRes.count ?? 0);
+    const completionRate = finishedCount > 0 ? completedCount / finishedCount : null;
 
     const ratingCount = reviews.length;
     const avgRating =
@@ -168,7 +180,7 @@ export const getHelperDashboard = createServerFn({ method: "GET" })
         .reduce((s, e) => s + netCentsOf(e), 0);
       return {
         label: dayLabels[day.isoWeekday % 7],
-        euros: Math.round(cents / 100),
+        euros: cents / 100,
       };
     });
 
@@ -256,8 +268,8 @@ export const getHelperDashboard = createServerFn({ method: "GET" })
             ? ((last7Total - prev7Total) / prev7Total) * 100
             : null,
         completionRate,
-        completedCount: completed.length,
-        finishedCount: finished.length,
+        completedCount,
+        finishedCount,
         avgRating,
         ratingCount,
       },

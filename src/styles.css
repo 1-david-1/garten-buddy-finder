@@ -137,7 +137,7 @@
   --destructive: #b3301f;
   --destructive-foreground: #ffffff;
   --border: #d5dfd4;
-  --input: #a9b8ab;
+  --input: #7f9184;
   --ring: #1c6b3c;
 
   --overlay: rgb(22 36 27 / 0.45);
@@ -198,7 +198,7 @@
     --destructive: #f28d79;
     --destructive-foreground: #2b0d07;
     --border: #2c4034;
-    --input: #587062;
+    --input: #5f786a;
     --ring: #86d197;
 
     --overlay: rgb(3 8 5 / 0.65);
@@ -369,6 +369,33 @@
 .gm-simple :is([role="dialog"], [role="alertdialog"]) :is(p, label, textarea) { font-size: 1.125rem; line-height: 1.5; }
 .gm-simple :is([role="dialog"], [role="alertdialog"]) button { min-height: 3rem; font-size: 1.125rem; }
 
+/*
+ * Wer im System "Kontrast erhöhen" einstellt, bekommt kräftigere Nebentexte und Feldränder.
+ * Steht hinter der einfachen Ansicht, sonst würden deren Werte gewinnen.
+ */
+@media screen and (prefers-contrast: more) {
+  :root {
+    --muted-foreground: #35473c;
+    --border: #7f9184;
+    --input: #5c7063;
+  }
+  .dark {
+    --muted-foreground: #c9d8cc;
+    --border: #6b8674;
+    --input: #8ba592;
+  }
+  .gm-simple {
+    --muted-foreground: #2c3d33;
+    --border: #5c7063;
+    --input: #43554a;
+  }
+  .dark .gm-simple {
+    --muted-foreground: #d5e2d8;
+    --border: #7d9786;
+    --input: #9bb4a4;
+  }
+}
+
 /* Startseite, "So funktioniert es": Ranke, die beim Scrollen (--p von 0 bis 1) von Schritt zu Schritt wächst */
 .vine::before {
   content: "";
@@ -394,6 +421,10 @@
   .auth-page {
     --garden: calc(100vw * 674 / 1250);
   }
+}
+/* "Konto erstellen" fragt mehr ab: Der Garten rückt so weit nach unten, dass die Felder frei bleiben. */
+.auth-page:has(fieldset) {
+  --garden-top: max(62rem, 100dvh - var(--garden));
 }
 @media (width < 64rem) {
   .auth-page {
@@ -454,6 +485,12 @@
   box-shadow: 0.09em 0.1em 0 var(--edge-shadow);
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
+}
+
+/* Dasselbe Schild in Butterblume: nur, wenn jemand etwas tun muss */
+.plate-sun > span {
+  background: var(--sun);
+  color: #16241b;
 }
 
 /* Wegweiser: zwei Bretter Rücken an Rücken an einem Pfosten */

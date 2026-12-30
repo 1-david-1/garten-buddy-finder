@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import type { TrustLevel } from "@/lib/trust";
 
 export interface MarketplaceHelper {
   id: string;
@@ -16,6 +17,8 @@ export interface MarketplaceHelper {
   serviceTypes: string[];
   /** Niedrigster Preis seiner aktiven Angebote in Cent; null, wenn keine Preise hinterlegt sind. */
   fromPriceCents: number | null;
+  /** Vertrauens-Schild (lib/trust.ts), null = keins */
+  trustLevel: TrustLevel | null;
 }
 
 /**
@@ -96,6 +99,9 @@ export const getAvailableHelpers = createServerFn({ method: "GET" })
       }
     }
 
+    const { fetchTrustLevels } = await import("@/lib/server/trust.server");
+    const trust = await fetchTrustLevels(profiles.map((p) => p.id));
+
     const helpers: MarketplaceHelper[] = profiles.map((p) => {
       const rating = ratingsByHelper.get(p.id);
       return {
@@ -111,6 +117,7 @@ export const getAvailableHelpers = createServerFn({ method: "GET" })
         availableToday: p.available_today ?? false,
         serviceTypes: [...(typesByHelper.get(p.id) ?? [])],
         fromPriceCents: fromPriceByHelper.get(p.id) ?? null,
+        trustLevel: trust.get(p.id) ?? null,
       };
     });
 

@@ -27,6 +27,8 @@ export function fillText(text: string, vars?: TextVars): string {
 }
 
 export const MESSAGES_EN: Record<string, string> = {
+  "Bitte keine Telefonnummern, E-Mail-Adressen, Links oder Adressen in die Rückmeldung schreiben.":
+    "Please don’t put phone numbers, email addresses, links or addresses in your feedback.",
   "Du kannst dein eigenes Konto nicht sperren.":
     "You can't suspend your own account.",
   "Auf diesen Auftrag kannst du zurzeit nicht bieten.":

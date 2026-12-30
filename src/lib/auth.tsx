@@ -3,6 +3,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
+import { addressOf } from "@/lib/address";
+import { useI18n } from "@/lib/i18n";
 
 type AuthCtx = {
   user: User | null;
@@ -33,6 +35,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const router = useRouter();
+  const { setAddress } = useI18n();
   const lastUserId = useRef<string | null>(null);
   const signingOut = useRef(false);
 
@@ -56,12 +59,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const previousId = lastUserId.current;
         lastUserId.current = nextId;
         if (previousId !== nextId) {
-          if (previousId) queryClient.clear();
+          if (previousId) {
+            queryClient.clear();
+            // Die Anrede gehört zur Person, nicht zum Gerät.
+            setAddress(null);
+          }
           // Auch beim Anmelden: Die zuletzt offene Seite wandert erst beim Verlassen in den Speicher des Routers.
           router.clearCache();
           // In einem anderen Tab abgemeldet: Der Seitenschutz läuft neu und schließt offene persönliche Seiten.
           if (previousId && !nextId && !signingOut.current) void router.invalidate();
         }
+        const address = addressOf(s?.user.user_metadata);
+        if (address) setAddress(address);
         setSession(s);
         setLoading(false);
       });
@@ -82,7 +91,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       console.warn("[Auth] Supabase auth initialization failed:", err);
       setLoading(false);
     }
-  }, [navigate, queryClient, router]);
+  }, [navigate, queryClient, router, setAddress]);
 
   const signOut = async () => {
     signingOut.current = true;

@@ -8,6 +8,7 @@ import { BERLIN_TIME_ZONE } from "@/lib/berlin-time";
 import { relativeDay } from "@/lib/customer-dashboard-data";
 import { serviceParts } from "@/lib/dashboard-format";
 import { isPaymentReleasable } from "@/lib/partners";
+import type { TrustLevel } from "@/lib/trust";
 
 export interface SimpleGig {
   id: string;
@@ -27,6 +28,8 @@ export interface SimpleBid {
   gigTitle: string;
   helperId: string;
   helperName: string;
+  /** Vertrauens-Schild (lib/trust.ts) */
+  trustLevel?: TrustLevel | null;
   priceCents: number;
   message: string | null;
   /** true: Ein Gegenangebot des Auftraggebers liegt beim Helfer - es ist nichts zu tun. */

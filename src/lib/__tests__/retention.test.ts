@@ -3,19 +3,20 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 type Row = { id: string; user_id: string; kind: string; status: string; created_at: string; documents: Record<string, unknown> };
 const DAY = 86_400_000;
 const ago = (d: number) => new Date(Date.now() - d * DAY).toISOString();
-const state = vi.hoisted(() => ({ rows: [] as unknown[], files: new Map<string, string>(), due: true, removed: [] as string[], mails: [] as string[] }));
+const state = vi.hoisted(() => ({ rows: [] as unknown[], files: new Map<string, string>(), due: true, removed: [] as string[], mails: [] as string[], deletedFrom: [] as string[] }));
 
 vi.mock("@/lib/server/email.server", () => ({ emailTemplate: () => "" }));
 vi.mock("@/lib/server/notifications.server", () => ({
   notifyUserByEmail: async (m: { userId: string }) => void state.mails.push(m.userId),
 }));
 vi.mock("@/integrations/supabase/client.server", () => {
-  const from = () => {
+  const from = (table: string) => {
     const filters: ((r: Row) => boolean)[] = [];
     let patch: Partial<Row> | null = null;
     const q = {
       select: () => q,
       limit: () => q,
+      delete: () => (state.deletedFrom.push(table), filters.push(() => false), q),
       update: (p: Partial<Row>) => ((patch = p), q),
       eq: (c: keyof Row, v: unknown) => (filters.push((r) => r[c] === v), q),
       neq: (c: keyof Row, v: unknown) => (filters.push((r) => r[c] !== v), q),
@@ -64,6 +65,7 @@ describe("Löschfristen für Ausweiskopien", () => {
     state.files.clear();
     state.removed.length = 0;
     state.mails.length = 0;
+    state.deletedFrom.length = 0;
     state.due = true;
     state.rows = [request("neu", "pending", 5), request("alt", "pending", 15), request("fertig", "approved", 1)];
     state.files.set("abbruch/sub/identity_id.jpg", ago(3));
@@ -79,6 +81,7 @@ describe("Löschfristen für Ausweiskopien", () => {
     expect(alt.documents).toMatchObject({ consent: { version: "v" } });
     expect(alt.documents.files).toBeUndefined();
     expect(state.mails).toEqual(["alt"]);
+    expect(state.deletedFrom).toEqual(["app_feedback"]);
   });
 
   it("macht nichts, solange der letzte Lauf keine 6 Stunden her ist", async () => {

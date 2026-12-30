@@ -446,13 +446,24 @@ export interface GuardianChildOverview {
 
 export async function getGuardianOverview(
   guardianUserId: string,
-): Promise<{ children: GuardianChildOverview[]; verification: GuardianVerification }> {
-  const verification = await getGuardianVerification(guardianUserId);
-  const { data: links } = await supabaseAdmin
-    .from("guardian_links")
-    .select("child_id, paused_at, accepted_at, consent_given_at")
-    .eq("guardian_user_id", guardianUserId)
-    .eq("status", "active");
+): Promise<{
+  children: GuardianChildOverview[];
+  verification: GuardianVerification;
+  /** Angemeldet ist das Konto eines Kindes (z. B. Mail-Link im Browser des Kindes geöffnet), nicht das der Eltern. */
+  isChildAccount: boolean;
+}> {
+  const [verification, { data: links, error: linksError }, { data: roles, error: rolesError }] = await Promise.all([
+    getGuardianVerification(guardianUserId),
+    supabaseAdmin
+      .from("guardian_links")
+      .select("child_id, paused_at, accepted_at, consent_given_at")
+      .eq("guardian_user_id", guardianUserId)
+      .eq("status", "active"),
+    supabaseAdmin.from("user_roles").select("role").eq("user_id", guardianUserId),
+  ]);
+  // Ein Datenbankfehler darf nicht wie „kein Kind verknüpft“ aussehen.
+  if (linksError) throw linksError;
+  if (rolesError) throw rolesError;
 
   const children: GuardianChildOverview[] = [];
   for (const link of links ?? []) {
@@ -524,7 +535,7 @@ export async function getGuardianOverview(
       standing: await listStandingApprovals(guardianUserId, link.child_id),
     });
   }
-  return { children, verification };
+  return { children, verification, isChildAccount: (roles ?? []).some((r) => r.role === "helper_youth") };
 }
 
 /** Prüft, dass guardianUserId das aktive Eltern-Konto von childId ist. */

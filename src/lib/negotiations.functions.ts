@@ -612,11 +612,15 @@ export const getNegotiationsForGig = createServerFn({ method: "GET" })
       supabase,
       (negotiations ?? []).map((negotiation) => negotiation.helper_id),
     );
+    const { fetchTrustLevels } = await import("@/lib/server/trust.server");
+    const trust = await fetchTrustLevels((negotiations ?? []).map((n) => n.helper_id));
     return {
       negotiations: (negotiations ?? []).map((negotiation) => {
         const profile = profiles.get(negotiation.helper_id);
         return {
           ...negotiation,
+          /** Vertrauens-Schild des Helfers für <TrustBadge level={…} /> */
+          trust_level: trust.get(negotiation.helper_id) ?? null,
           profiles: profile
             ? {
                 id: profile.id,

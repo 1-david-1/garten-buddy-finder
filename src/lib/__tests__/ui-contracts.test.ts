@@ -45,3 +45,25 @@ describe("Auszahlung läuft über die atomare Datenbank-Funktion", () => {
     expect(fn).not.toContain('"escrow_transactions"');
   });
 });
+
+describe("Auftrag erstellen: Die Karten rechts schieben sich nicht übereinander", () => {
+  it("läuft die Spalte mit, dann als Ganzes und nicht nur eine einzelne Karte", () => {
+    const page = read("src/routes/_authenticated/create-gig.tsx");
+    expect(page).not.toMatch(/<Card[^>]*\bsticky\b/);
+  });
+});
+
+describe("Meine Aufträge: Gelb nur, wenn der Kunde am Zug ist", () => {
+  it("zählt offene Gebote und nicht den Status, der auch nach einem Gegenangebot gilt", () => {
+    const server = read("src/lib/gigs.functions.ts");
+    const fn = server.slice(server.indexOf("export const getMyGigs"), server.indexOf("export const getMyGigs") + 4000);
+    expect(fn).toMatch(/from\("negotiations"\)[\s\S]*?eq\("status", "pending"\)/);
+    expect(read("src/routes/_authenticated/my-gigs.tsx")).toContain("pendingOffers: gig.pending_offers");
+  });
+});
+
+describe("Zugesagte Einsätze: Absagen fragt erst nach", () => {
+  it("ein Tipp auf Absagen öffnet das Fenster", () => {
+    expect(read("src/routes/_authenticated/gigs.tsx")).toMatch(/gig\.status === "assigned"\s*\? setCancelling\(gig\)/);
+  });
+});

@@ -231,7 +231,7 @@ export const getHelperProfile = createServerFn({ method: "GET" })
     const { data: profile, error } = await supabase
       .from("profiles")
       .select(
-        "id, display_name, city, bio, business_name, available_today, vacation_mode, trust_score, verified_at",
+        "id, display_name, city, bio, business_name, available_today, vacation_mode, verified_at",
       )
       .eq("id", data.helperId)
       .single();
@@ -268,6 +268,9 @@ export const getHelperProfile = createServerFn({ method: "GET" })
     const { fetchHelperRatings } = await import("@/lib/server/ratings.server");
     const rating = (await fetchHelperRatings([data.helperId])).get(data.helperId);
 
+    const { fetchTrustLevels } = await import("@/lib/server/trust.server");
+    const trust = await fetchTrustLevels([data.helperId]);
+
     const { data: listings } = await supabase
       .from("service_listings")
       .select(
@@ -284,6 +287,7 @@ export const getHelperProfile = createServerFn({ method: "GET" })
       reviews: reviewsWithProfiles,
       avgRating: rating?.average ?? null,
       reviewCount: rating?.count ?? 0,
+      trustLevel: trust.get(data.helperId) ?? null,
       activeListings: listings ?? [],
       canMessage: await canChat(userId, data.helperId),
     };

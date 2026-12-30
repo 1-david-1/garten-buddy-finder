@@ -5,12 +5,14 @@
 //  2. Kopien zu bereits entschiedenen Anfragen, bei denen das Löschen beim ersten Mal fehlschlug: nachholen.
 //  3. Verwaiste Dateien: Ausweiskopien ohne offene Anfrage (Formular abgebrochen, Konto gelöscht) nach 2 Tagen,
 //     Angebotsfotos, die in keinem Angebot mehr stehen.
-//  4. Abgelaufene Nachweise und Löschprotokolle (Datenbankfunktion purge_expired_legal_data).
+//  4. Rückmeldungen zur App nach 12 Monaten.
+//  5. Abgelaufene Nachweise und Löschprotokolle (Datenbankfunktion purge_expired_legal_data).
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { ID_COPY_MAX_DAYS } from "@/lib/id-check";
 
 const BUCKET = "verification-docs";
 const DAY = 86_400_000;
+const FEEDBACK_MAX_DAYS = 365;
 const RUN_EVERY_SECONDS = 6 * 3600;
 
 type StoredDocs = { files?: Record<string, string>; consent?: unknown; guardianName?: string };
@@ -92,6 +94,13 @@ async function removeOrphans() {
   }
 }
 
+/** Fehlt die Tabelle noch (Migration nicht eingespielt), gibt es auch nichts zu löschen. */
+async function removeOldFeedback(now: number) {
+  const limit = new Date(now - FEEDBACK_MAX_DAYS * DAY).toISOString().slice(0, 10);
+  const { error } = await supabaseAdmin.from("app_feedback").delete().lt("created_on", limit);
+  if (error && !["42P01", "PGRST205"].includes(error.code)) throw error;
+}
+
 /** Führt die Löschläufe aus, höchstens alle 6 Stunden über alle Serverinstanzen hinweg. Wirft nie. */
 export async function runRetentionIfDue(): Promise<void> {
   try {
@@ -102,7 +111,7 @@ export async function runRetentionIfDue(): Promise<void> {
     });
     if (error || due !== true) return;
     const now = Date.now();
-    for (const step of [() => expireOldRequests(now), removeLeftovers, removeOrphans]) {
+    for (const step of [() => expireOldRequests(now), removeLeftovers, removeOrphans, () => removeOldFeedback(now)]) {
       try {
         await step();
       } catch (e) {

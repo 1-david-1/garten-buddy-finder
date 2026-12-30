@@ -23,11 +23,17 @@ const FIELDS: (keyof JobSnapshot)[] = [
 ];
 
 /** Namen der wesentlichen Felder, die sich zwischen zwei Ständen unterscheiden. */
-export function changedJobFields(before: JobSnapshot, after: JobSnapshot): (keyof JobSnapshot)[] {
+export function changedJobFields(
+  before: JobSnapshot,
+  after: JobSnapshot,
+): (keyof JobSnapshot)[] {
   return FIELDS.filter((f) => (before[f] ?? null) !== (after[f] ?? null));
 }
 
-export function requiresNewApproval(before: JobSnapshot, after: JobSnapshot): boolean {
+export function requiresNewApproval(
+  before: JobSnapshot,
+  after: JobSnapshot,
+): boolean {
   return changedJobFields(before, after).length > 0;
 }
 
