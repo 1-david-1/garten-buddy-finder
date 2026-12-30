@@ -129,7 +129,16 @@ export function NotificationBell() {
           )}
         </div>
         <ScrollArea className="h-80">
-          {notifications.length === 0 ? (
+          {query.isLoading ? (
+            <p className="p-6 text-center text-sm text-muted-foreground">{t("app.common.loading2")}</p>
+          ) : query.isError && !query.data ? (
+            <div role="alert" className="space-y-3 p-6 text-center text-sm text-muted-foreground">
+              <p>{t("app.customerDashboard.thisCouldntBeLoadedRight")}</p>
+              <Button size="sm" variant="outline" onClick={() => void query.refetch()}>
+                {t("app.common.tryAgain")}
+              </Button>
+            </div>
+          ) : notifications.length === 0 ? (
             <p className="p-6 text-center text-sm text-muted-foreground">
               {t("app.notificationBell.noNotificationsYet")}
             </p>
@@ -147,7 +156,9 @@ export function NotificationBell() {
                   <div className="flex w-full items-start justify-between gap-2">
                     <span className="font-medium">{tm(n.title)}</span>
                     {!n.readAt && (
-                      <span className="mt-1 size-1.5 shrink-0 rounded-full bg-primary" />
+                      <span className="mt-1 size-1.5 shrink-0 rounded-full bg-primary">
+                        <span className="sr-only">{t("app.notificationBell.unread")}</span>
+                      </span>
                     )}
                   </div>
                   {n.body && (
@@ -155,7 +166,7 @@ export function NotificationBell() {
                       {tm(n.body)}
                     </span>
                   )}
-                  <span className="text-xs text-muted-foreground/70">
+                  <span className="text-xs text-muted-foreground">
                     {formatDistanceToNowStrict(new Date(n.createdAt), {
                       addSuffix: true,
                       locale: locale === "de" ? de : enGB,

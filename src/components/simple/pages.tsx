@@ -20,7 +20,9 @@ import {
   Initials,
   Section,
 } from "@/components/simple/simple-parts";
+import { FeedbackPrompt } from "@/components/feedback-prompt";
 import { TourStartButton } from "@/components/tour/app-tour";
+import { TrustBadge } from "@/components/trust-badge";
 import type { MarketplaceHelper } from "@/lib/marketplace.functions";
 import {
   allJobs,
@@ -134,6 +136,8 @@ export function StartPage({
         className="h-auto min-h-14 whitespace-normal rounded-xl px-6 text-lg font-semibold [&_svg]:size-6"
       />
 
+      <FeedbackPrompt calm={!loading && todos.length === 0} large />
+
       <Section title={t("app.pages.thisIsWaitingForYou")}>
         {todos.length > 0 ? (
           <ul className="space-y-3">
@@ -226,6 +230,11 @@ export function BookPage({
                 />
                 {starsText(h, { t, intl })}
               </p>
+              {h.trustLevel && (
+                <div className="py-1.5">
+                  <TrustBadge level={h.trustLevel} size="lg" />
+                </div>
+              )}
               <p className="text-lg text-muted-foreground">
                 {known.has(h.id) && t("app.pages.youAlreadyKnowThem")}
                 {h.fromPriceCents != null &&

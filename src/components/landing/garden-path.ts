@@ -133,6 +133,14 @@ export function helperAt(s: number) {
 /** Raster über dem Garten: 280 mal 220 Felder zu je 5 cm */
 export const GRID = { x0: -7, z0: -5.5, cell: 0.05, w: 280, h: 220 };
 
+/** Was im Garten für sich bearbeitet werden kann: Rasen, Laub auf der Terrasse, Beet, Hecke */
+export type Zone = "lawn" | "leaves" | "bed" | "hedge";
+export function zoneAt(x: number, z: number): Zone {
+  if (x > -5.7 && x < -1 && z < 0.35) return "leaves";
+  if (x > 5.25) return "hedge";
+  return x > -2.95 && z > 3.98 ? "bed" : "lawn";
+}
+
 /**
  * Für jedes Feld: nach wie vielen Metern Weg es gemäht oder geharkt ist, und in welche Richtung zuletzt gemäht wurde.
  * Felder, an die der Mäher nicht herankommt (unter dem Tisch, an Kanten), richten sich nach dem nächsten gemähten Feld.
@@ -168,15 +176,16 @@ export function workPlan() {
       const x = x0 + (i + 0.5) * cell;
       const z = z0 + (j + 0.5) * cell;
       const f = j * w + i;
-      if (x > -5.7 && x < -1 && z < 0.35) {
+      const zone = zoneAt(x, z);
+      if (zone === "leaves") {
         // An der Hauswand lehnt die Harke, bis der Helfer sie nimmt. Davor liegt Laub, das er Zug um Zug wegharkt.
         const side = z < -0.85 ? 0 : 1;
         const passed = ((begin - (x - 1.15)) / (begin - end)) * STROKES;
         const stroke = Math.min(STROKES - 2 + side, Math.max(side, side + 2 * Math.ceil((passed - 1 - side) / 2)));
         const wall = z < -1.75 || (z < -1.2 && x > -2.6 && x < -1.9);
         at[f] = STARTS.leaves + (wall ? -0.3 : ((stroke + 0.3) / STROKES) * (STARTS.load - STARTS.leaves));
-      } else if (x > 5.25) at[f] = STARTS.hedge + trimming * Math.min(1, Math.max(0, (HEDGE.front - z) / (HEDGE.front - HEDGE.back)));
-      else if (x > -2.95 && z > 3.98) at[f] = STARTS.rake + (STARTS.hedge - STARTS.rake) * Math.min(1, Math.max(0, (x - RAKE + 2.5) / 7));
+      } else if (zone === "hedge") at[f] = STARTS.hedge + trimming * Math.min(1, Math.max(0, (HEDGE.front - z) / (HEDGE.front - HEDGE.back)));
+      else if (zone === "bed") at[f] = STARTS.rake + (STARTS.hedge - STARTS.rake) * Math.min(1, Math.max(0, (x - RAKE + 2.5) / 7));
     }
   }
   // Übrige Felder vom Rand der bearbeiteten her auffüllen

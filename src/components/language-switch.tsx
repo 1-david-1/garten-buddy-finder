@@ -24,7 +24,7 @@ export function LanguageSwitch({ className }: { className?: string }) {
           aria-pressed={locale === value}
           onClick={() => setLocale(value)}
           className={cn(
-            "min-w-[1.9rem] rounded-full px-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring min-[430px]:min-w-[2.6rem]",
+            "relative min-w-[1.9rem] rounded-full px-1 pointer-coarse:after:absolute pointer-coarse:after:-inset-y-[7px] pointer-coarse:after:inset-x-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring min-[430px]:min-w-[2.6rem]",
             locale === value ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground",
           )}
         >

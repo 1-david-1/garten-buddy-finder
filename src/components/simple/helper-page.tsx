@@ -12,6 +12,7 @@ import {
 } from "@/components/booking/job-address-fields";
 import { SafetyAbortButton } from "@/components/safety-abort-button";
 import { SafetyActions } from "@/components/safety-actions";
+import { TrustBadge } from "@/components/trust-badge";
 import { BookingForm } from "@/components/simple/booking-form";
 import {
   JobCard,
@@ -112,6 +113,11 @@ export function HelperPage({
                   ? t("app.helperPage.of5Stars", { x: profile.rating.toLocaleString(intl, { minimumFractionDigits: 1, maximumFractionDigits: 1 }), reviewCount: profile.reviewCount, x2: profile.reviewCount === 1 ? t("app.common.rating") : t("app.common.reviews") })
                   : t("app.common.noReviewsYet")}
               </p>
+              {profile.trustLevel && (
+                <div className="py-1.5">
+                  <TrustBadge level={profile.trustLevel} size="lg" />
+                </div>
+              )}
             </>
           )}
           {profile?.bio && (

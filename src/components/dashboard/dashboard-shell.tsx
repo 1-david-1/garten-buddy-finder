@@ -29,6 +29,8 @@ import {
   SidebarTrigger,
   useSidebar,
 } from "@/components/ui/sidebar";
+import { GuestAccountButtons, GuestBar } from "@/components/guest/guest-bar";
+import { useGuest } from "@/components/guest/guest-context";
 import { NotificationBell } from "@/components/notification-bell";
 import { LanguageSwitch } from "@/components/language-switch";
 import { ThemeSwitch } from "@/components/theme-switch";
@@ -285,6 +287,7 @@ export function DashboardShell({
   children: ReactNode;
 }) {
   const isInsideShell = useContext(DashboardShellContext);
+  const guest = useGuest();
   const { t } = useI18n();
 
   if (isInsideShell) {
@@ -317,7 +320,7 @@ export function DashboardShell({
             </SidebarGroup>
             <SidebarGroup className="gap-1 border-t border-sidebar-border pt-3">
               {secondary.length > 0 && <NavList items={secondary} activeKey={activeKey} />}
-              <SignOutItem />
+              {!guest && <SignOutItem />}
             </SidebarGroup>
           </SidebarContent>
           <SidebarFooter className="px-4 pb-4 group-data-[collapsible=icon]:hidden">
@@ -332,12 +335,19 @@ export function DashboardShell({
               GreenMatch
             </Link>
             <div className="flex items-center gap-1 min-[430px]:gap-2 sm:gap-3">
-              <SimpleViewLink />
+              {!guest && <SimpleViewLink />}
               <LanguageSwitch />
-              <NotificationBell />
-              <AccountMenu />
+              {guest ? (
+                <GuestAccountButtons />
+              ) : (
+                <>
+                  <NotificationBell />
+                  <AccountMenu />
+                </>
+              )}
             </div>
           </header>
+          <GuestBar />
           <main className="mx-auto w-full max-w-6xl px-4 py-6 md:px-6 md:py-8">{children}</main>
           <footer className="mx-auto w-full max-w-6xl px-4 pb-tabbar text-sm text-muted-foreground md:px-6 md:pb-8">
             <p className="max-w-2xl border-t border-border pt-4">

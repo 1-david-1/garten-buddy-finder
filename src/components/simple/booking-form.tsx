@@ -117,7 +117,7 @@ export function BookingForm({
   if (!info.bookable) {
     return (
       <p className="text-xl">
-        {t("app.bookingForm.isntTakingAnyAppointmentsRight", { helperName, reason: info.reason })}
+        {t("app.bookingForm.isntTakingAnyAppointmentsRight", { helperName, reason: tm(info.reason) })}
       </p>
     );
   }

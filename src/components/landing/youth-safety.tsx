@@ -70,7 +70,7 @@ export function YouthSafety() {
         </div>
         <div className="mt-12 grid gap-6 rounded-3xl bg-black/15 p-5 sm:p-7 lg:grid-cols-[1fr_auto] lg:items-center lg:gap-12">
           <p className="max-w-3xl leading-relaxed">{t("lp.safety.note")}</p>
-          <Button asChild variant="outline" className="h-11 justify-self-start border-transparent px-5 text-foreground">
+          <Button asChild variant="outline" className="h-11 justify-self-start border-transparent px-5 text-foreground focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#16241b]">
             <Link to="/eltern-info">{t("lp.safety.parents")}</Link>
           </Button>
         </div>

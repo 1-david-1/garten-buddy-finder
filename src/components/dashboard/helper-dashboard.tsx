@@ -40,6 +40,7 @@ import {
   setVacationMode,
 } from "@/lib/helper-dashboard.functions";
 import { SafetyActions } from "@/components/safety-actions";
+import { FeedbackPrompt } from "@/components/feedback-prompt";
 import { SafetyAbortButton } from "@/components/safety-abort-button";
 import { cancelGig } from "@/lib/gigs.functions";
 import { respondToBooking } from "@/lib/service-listings.functions";
@@ -49,6 +50,7 @@ import { useI18n } from "@/lib/i18n";
 import { toast } from "sonner";
 import { GuardianConsentBanner } from "@/components/verification-card";
 import { publicLocationLabel } from "@/lib/gig-location";
+import { useReturnFocus } from "@/components/guest/use-return-focus";
 import { RecurringBlocksCard } from "@/components/booking/recurring-blocks-card";
 import { ServiceTile } from "@/components/service-icon";
 import { JourneyTrack } from "@/components/dashboard/dashboard-visuals";
@@ -166,6 +168,7 @@ export function HelperDashboard() {
       vacationFn({ data: input }),
     onSuccess: () =>
       queryClient.invalidateQueries({ queryKey: ["helper-dashboard"] }),
+    onError: () => toast.error(t("dashboard.helper.error.generic")),
   });
 
   const respondFn = useServerFn(respondToBooking);
@@ -299,6 +302,7 @@ export function HelperDashboard() {
       toast.error(err instanceof Error ? tm(err.message) : t("app.helperDashboard.cancellationFailed")),
   });
 
+  const detailFocus = useReturnFocus();
   const { navItems } = useAppNavItems();
 
   if (q.isError) {
@@ -343,7 +347,7 @@ export function HelperDashboard() {
     ? ageFromISO(profile.birthdate) < 18
     : false;
 
-  // Für die "Vor dem Einsatz"-Checkliste: bestätigte, noch nicht erledigte Einsätze, die nächsten zuerst
+  // Für die Erinnerungen („Nichts vergessen“): bestätigte, noch nicht erledigte Einsätze, die nächsten zuerst
   // (kein Termin = ans Ende). Kommt aus der Agenda, damit auch bei vielen Terminen die nächsten dabei sind.
   const upcomingJobs = agenda.slice(0, 5).map((g) => ({
     id: g.id,
@@ -462,8 +466,8 @@ export function HelperDashboard() {
     },
     {
       id: "pre-job",
-      title: t("app.common.beforeTheJob"),
-      description: t("app.helperDashboard.checklistForYourNextConfirmed"),
+      title: t("app.reminders.title"),
+      description: t("app.reminders.description"),
       essential: true,
       render: () => (
         <Card className="h-full overflow-hidden border-border bg-card">
@@ -591,6 +595,8 @@ export function HelperDashboard() {
               : t("app.helperDashboard.requestsAreWaitingForYour", { count: pendingBookings.length })}
         </p>
 
+        <FeedbackPrompt calm={pendingBookings.length === 0} className="mt-6" />
+
         {/* Wann bin ich buchbar? Alles dazu in einer Zeile, am Handy untereinander. */}
         <div data-tour="availability" className="mt-6 flex flex-col divide-y divide-border rounded-xl border border-border bg-card px-4 lg:flex-row lg:items-center lg:divide-x lg:divide-y-0 lg:px-0 [&>*]:min-h-14 lg:[&>*]:px-5">
           <label className="flex items-center justify-between gap-4 text-sm font-medium">
@@ -605,9 +611,9 @@ export function HelperDashboard() {
             />
           </label>
           <div className="flex flex-1 flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2 text-sm md:justify-start">
+            <label className="flex min-h-11 flex-1 items-center justify-between gap-4 md:flex-none">
             <span className="font-medium">{t("dashboard.helper.vacation.label")}</span>
             <Switch
-              className="md:order-none"
               checked={profile.vacationMode}
               disabled={vacationMutation.isPending}
               onCheckedChange={(checked) => {
@@ -622,6 +628,7 @@ export function HelperDashboard() {
               }}
               aria-label={t("dashboard.helper.vacation.label")}
             />
+            </label>
             {profile.vacationMode ? (
               <p className="text-muted-foreground">
                 {profile.vacationReturnDate
@@ -682,7 +689,7 @@ export function HelperDashboard() {
         open={selectedGig !== null}
         onOpenChange={(open) => !open && setSelectedGig(null)}
       >
-        <SheetContent>
+        <SheetContent {...detailFocus} className="w-full overflow-y-auto sm:max-w-md">
           {selectedGig && (
             <>
               <SheetHeader>
@@ -692,31 +699,31 @@ export function HelperDashboard() {
                 </SheetDescription>
               </SheetHeader>
               <div className="mt-6 space-y-4 px-1 text-sm">
-                <div className="flex items-center justify-between border-b border-border pb-3">
+                <div className="flex items-start justify-between gap-4 border-b border-border pb-3">
                   <span className="text-muted-foreground">
                     {t("dashboard.helper.detail.customer")}
                   </span>
-                  <span className="font-medium">{selectedGig.customerName}</span>
+                  <span className="min-w-0 break-words text-right font-medium">{selectedGig.customerName}</span>
                 </div>
-                <div className="flex items-center justify-between border-b border-border pb-3">
+                <div className="flex items-start justify-between gap-4 border-b border-border pb-3">
                   <span className="text-muted-foreground">
                     {t("dashboard.helper.detail.date")}
                   </span>
-                  <span className="font-medium">
+                  <span className="min-w-0 break-words text-right font-medium">
                     {selectedGig.scheduledAt
-                      ? new Date(selectedGig.scheduledAt).toLocaleString(intlLocale)
+                      ? new Date(selectedGig.scheduledAt).toLocaleString(intlLocale, { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Berlin" })
                       : "—"}
                   </span>
                 </div>
-                <div className="flex items-center justify-between border-b border-border pb-3">
+                <div className="flex items-start justify-between gap-4 border-b border-border pb-3">
                   <span className="text-muted-foreground">
                     {t("dashboard.helper.detail.address")}
                   </span>
-                  <span className="font-medium">
+                  <span className="min-w-0 break-words text-right font-medium">
                     {selectedGig.address ?? publicLocationLabel(selectedGig.district)}
                   </span>
                 </div>
-                <div className="flex items-center justify-between border-b border-border pb-3">
+                <div className="flex items-start justify-between gap-4 border-b border-border pb-3">
                   <span className="text-muted-foreground">
                     {t("dashboard.helper.detail.amount")}
                   </span>
@@ -740,8 +747,8 @@ export function HelperDashboard() {
                     <ContractNotice partner="customer" />
                   </div>
                 )}
-                {(selectedGig.status === "pending_helper" || selectedGig.status === "assigned") && (
-                  <div className="mt-3 flex gap-2">
+                {selectedGig.status === "pending_helper" && (
+                  <div className="mt-3 flex flex-wrap gap-2">
                     <Button
                       className="flex-1 gap-1.5"
                       size="sm"
@@ -860,17 +867,18 @@ export function HelperDashboard() {
                       <p className="text-xs text-muted-foreground">{t("app.helperDashboard.loading")}</p>
                     ) : (
                       <>
-                        <div className="flex gap-1">
+                        <div role="group" aria-label={t("app.common.rating")} className="flex">
                           {[1, 2, 3, 4, 5].map((star) => (
                             <button
                               key={star}
                               type="button"
                               onClick={() => setCustomerReviewRating(star)}
-                              className="p-0.5"
-                              aria-label={t("app.helperDashboard.stars", { star })}
+                              className="flex size-11 items-center justify-center rounded-md"
+                              aria-label={t("app.myGigs.of5Stars", { star })}
+                              aria-pressed={star === customerReviewRating}
                             >
                               <Star
-                                className={`size-5 ${
+                                className={`size-6 ${
                                   star <= customerReviewRating
                                     ? "fill-star text-star"
                                     : "text-muted-foreground"

@@ -30,6 +30,7 @@ export function OpenJobCard({ gig, offers }: { gig: MyGig; offers: number }) {
   const proposeFn = useServerFn(proposeGigDate);
   const [asking, setAsking] = useState(false);
   const [reason, setReason] = useState<string | null>(null);
+  const [reasonMissing, setReasonMissing] = useState(false);
   const [changing, setChanging] = useState(false);
   const [date, setDate] = useState("");
   const [time, setTime] = useState("10:00");
@@ -138,11 +139,13 @@ export function OpenJobCard({ gig, offers }: { gig: MyGig; offers: number }) {
         danger
         pending={cancel.isPending}
         onYes={() =>
-          reason
-            ? cancel.mutate(reason)
-            : notify({ tone: "bad", text: t("app.openJobCard.pleaseChooseAReasonFirst") })
+          // Der Hinweis steht im Fenster: Dahinter würde ihn niemand sehen.
+          reason ? cancel.mutate(reason) : setReasonMissing(true)
         }
-        onClose={() => setAsking(false)}
+        onClose={() => {
+          setAsking(false);
+          setReasonMissing(false);
+        }}
       >
         <div role="radiogroup" aria-label={t("app.common.reason")} className="grid gap-2">
           {CANCEL_REASONS.map((r) => (
@@ -154,13 +157,21 @@ export function OpenJobCard({ gig, offers }: { gig: MyGig; offers: number }) {
                 type="radio"
                 name={`open-reason-${gig.id}`}
                 checked={reason === r}
-                onChange={() => setReason(r)}
+                onChange={() => {
+                  setReason(r);
+                  setReasonMissing(false);
+                }}
                 className="size-6 shrink-0 accent-primary"
               />
               {tm(r)}
             </label>
           ))}
         </div>
+        {reasonMissing && (
+          <p role="alert" className="font-semibold text-destructive">
+            {t("app.openJobCard.pleaseChooseAReasonFirst")}
+          </p>
+        )}
       </AskFirst>
     </article>
   );

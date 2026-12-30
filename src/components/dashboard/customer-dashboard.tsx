@@ -13,6 +13,7 @@ import {
   Plus,
   RotateCcw,
   Search,
+  UserRound,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -34,6 +35,8 @@ import {
   useDashboardDensity,
   type DashboardWidget,
 } from "@/components/dashboard/customizable-dashboard";
+import { useGuest } from "@/components/guest/guest-context";
+import { useReturnFocus } from "@/components/guest/use-return-focus";
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
 import { getHelperBookingInfo } from "@/lib/booking.functions";
 import { BOOKING_WINDOW_DAYS, buildSchedule } from "@/lib/booking-slots";
@@ -76,6 +79,9 @@ import {
   ServiceBar,
 } from "@/components/dashboard/dashboard-visuals";
 import { euros, formatDayShort, GROUP_COLORS, tintFor } from "@/lib/dashboard-format";
+import { FeedbackPrompt } from "@/components/feedback-prompt";
+import { TrustBadge } from "@/components/trust-badge";
+import type { TrustLevel } from "@/lib/trust";
 
 type AgeBadge = "helper_youth" | "helper_adult" | "helper_pro";
 
@@ -93,6 +99,7 @@ interface DisplayHelper {
   fromPriceCents: number | null;
   bio: string | null;
   availableToday: boolean;
+  trustLevel: TrustLevel | null;
 }
 
 const ageBadgeLabel: Record<AgeBadge, string> = {
@@ -174,7 +181,7 @@ function Chip({
       aria-pressed={active}
       onClick={onClick}
       className={cn(
-        "inline-flex min-h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        "inline-flex min-h-10 pointer-coarse:min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         active
           ? "border-primary bg-secondary font-medium text-foreground"
           : "border-border bg-card text-muted-foreground hover:text-foreground",
@@ -826,6 +833,7 @@ function FindHelpersWidget({
 }) {
   const { t, tm } = useI18n();
   const { user } = useAuth();
+  const guest = useGuest(); // Gäste bekommen keine Postleitzahlen, also suchen sie nur nach dem Ort
   const compact = useDashboardDensity() === "compact";
   const pageSize = compact ? 9 : 6;
   const [filters, setFilters, resetFilters] = useStoredState<SearchFilters>(
@@ -893,11 +901,11 @@ function FindHelpersWidget({
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 [&>*:first-child]:col-span-2 lg:[&>*:first-child]:col-span-1 [&>*:last-child]:col-span-2 lg:[&>*:last-child]:col-span-1">
             <div>
               <Label htmlFor="helper-location" className="mb-1.5 block text-sm text-muted-foreground">
-                {t("app.customerDashboard.placeOrPostalCode")}
+                {t(guest ? "guest.place" : "app.customerDashboard.placeOrPostalCode")}
               </Label>
               <Input
                 id="helper-location"
-                placeholder={t("app.customerDashboard.eGFreiburgOr79100")}
+                placeholder={t(guest ? "guest.place.example" : "app.customerDashboard.eGFreiburgOr79100")}
                 value={filters.location}
                 onChange={(e) => patch({ location: e.target.value })}
               />
@@ -1013,13 +1021,24 @@ function HelperCard({
   onBook: () => void;
 }) {
   const { t, tm, intl } = useI18n();
+  const guest = useGuest();
   return (
-    <Card className="border-border bg-card transition hover:border-primary/60">
+    <Card
+      className={cn("border-border bg-card transition hover:border-primary/60", guest && "cursor-pointer")}
+      // Gäste tippen oft einfach auf die Person. Knöpfe und Links auf der Karte melden sich selbst.
+      onClick={guest ? (e) => {
+              const el = e.target as Element;
+              // Auch Klicks in Fenstern, die von hier aufgehen, kommen hier an: Sie zählen nicht.
+              if (e.currentTarget.contains(el) && !el.closest("a,button")) guest.ask("person");
+            } : undefined}
+    >
       <CardContent className="flex h-full flex-col gap-3 p-4">
         <div className="flex items-start gap-3">
           <Avatar className="size-12">
             {h.imageUrl && <AvatarImage src={h.imageUrl} alt={h.name} />}
-            <AvatarFallback style={tintFor(h.name)}>{h.name.slice(0, 2).toUpperCase()}</AvatarFallback>
+            <AvatarFallback style={tintFor(guest ? h.id : h.name)}>
+              {guest ? <UserRound className="size-6" aria-hidden /> : h.name.slice(0, 2).toUpperCase()}
+            </AvatarFallback>
           </Avatar>
           <div className="min-w-0 flex-1">
             <h3 className="truncate font-semibold">{h.name}</h3>
@@ -1055,6 +1074,12 @@ function HelperCard({
             <Heart className={cn("size-4", isFavorite && "fill-primary text-primary")} />
           </Button>
         </div>
+
+        {h.trustLevel && (
+          <div>
+            <TrustBadge level={h.trustLevel} />
+          </div>
+        )}
 
         <p className="flex flex-wrap gap-x-3 text-sm text-muted-foreground">
           {h.availableToday && (
@@ -1153,6 +1178,7 @@ export function CustomerDashboard({ view = "overview" }: { view?: "overview" | "
   const toggleFavoriteFn = useServerFn(toggleFavorite);
 
   const [selectedHelper, setSelectedHelper] = useState<DisplayHelper | null>(null);
+  const bookingFocus = useReturnFocus();
   const [bookingDayOffset, setBookingDayOffset] = useState(0);
 
   const bookingMutation = useMutation({
@@ -1219,6 +1245,7 @@ export function CustomerDashboard({ view = "overview" }: { view?: "overview" | "
         fromPriceCents: h.fromPriceCents,
         bio: h.bio,
         availableToday: h.availableToday,
+        trustLevel: h.trustLevel,
       })),
     [helpersQuery.data],
   );
@@ -1228,7 +1255,9 @@ export function CustomerDashboard({ view = "overview" }: { view?: "overview" | "
     [favoritesQuery.data],
   );
 
+  const guest = useGuest();
   const openBooking = (helper: DisplayHelper) => {
+    if (guest) return guest.ask("person");
     setBookingDayOffset(0);
     setSelectedHelper(helper);
   };
@@ -1356,7 +1385,7 @@ export function CustomerDashboard({ view = "overview" }: { view?: "overview" | "
                 ? openTasks === 1
                   ? t("app.customerDashboard.oneThingIsWaitingFor")
                   : t("app.customerDashboard.thingsAreWaitingForYou", { openTasks })
-                : t("app.customerDashboard.nothingIsOpenRightNow")}
+                : gigsQuery.isSuccess && t("app.customerDashboard.nothingIsOpenRightNow")}
           </p>
         </div>
         <div className="flex flex-wrap gap-2" data-tour="two-ways">
@@ -1375,6 +1404,8 @@ export function CustomerDashboard({ view = "overview" }: { view?: "overview" | "
         </div>
       </div>
 
+      <FeedbackPrompt calm={gigsQuery.isSuccess && conversationsQuery.isSuccess && openTasks === 0} className="mt-6" />
+
       <CustomizableDashboard scope="customer" widgets={widgets} />
         </>
       )}
@@ -1383,7 +1414,7 @@ export function CustomerDashboard({ view = "overview" }: { view?: "overview" | "
         open={!!selectedHelper}
         onOpenChange={(open) => !open && setSelectedHelper(null)}
       >
-        <DialogContent className="max-w-3xl overflow-y-auto p-0 sm:max-h-[90vh]">
+        <DialogContent {...bookingFocus} className="max-w-3xl overflow-y-auto p-0 sm:max-h-[90vh]">
           <DialogTitle className="sr-only">{t("app.customerDashboard.bookAnAppointment")}</DialogTitle>
           {selectedHelper && bookingInfoQuery.isLoading && (
             <p className="p-8 text-center text-sm text-muted-foreground">{t("app.customerDashboard.loadingAvailability")}</p>

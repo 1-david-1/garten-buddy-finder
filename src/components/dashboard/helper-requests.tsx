@@ -133,7 +133,7 @@ export function HelperRequests({ intlLocale }: { intlLocale: string }) {
     return (
       <Card key={`${r.source}-${r.id}`} className="border-border bg-card">
         <CardContent className="space-y-3 p-4">
-          <div className="flex items-start justify-between gap-2">
+          <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="min-w-0">
               <p className="text-sm font-semibold leading-tight">{tm(r.title)}</p>
               <p className="mt-0.5 text-xs text-muted-foreground">
@@ -177,9 +177,11 @@ export function HelperRequests({ intlLocale }: { intlLocale: string }) {
           {r.state === "countered" && r.counterBidCents != null && (
             <>
               {rebidId === r.id ? (
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <Input
                     type="number"
+                    aria-label={t("app.common.newBid")}
+                    className="min-w-0 basis-full"
                     min="1"
                     step="0.5"
                     placeholder={t("app.common.newBid")}
@@ -204,7 +206,10 @@ export function HelperRequests({ intlLocale }: { intlLocale: string }) {
                   <Button size="sm" disabled={accept.isPending} onClick={() => accept.mutate(r.id)}>
                     {t("app.helperRequests.accept", { counterBidCents: euro(r.counterBidCents, intlLocale) })}
                   </Button>
-                  <Button size="sm" variant="outline" onClick={() => setRebidId(r.id)}>
+                  <Button size="sm" variant="outline" onClick={() => {
+                    setRebidAmount("");
+                    setRebidId(r.id);
+                  }}>
                     {t("app.common.newBid2")}
                   </Button>
                   <Button

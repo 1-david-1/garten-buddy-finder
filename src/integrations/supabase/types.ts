@@ -135,6 +135,31 @@ export type Database = {
         Relationships: [
         ];
       };
+      app_feedback: {
+        Row: {
+          id: string;
+          mood: string;
+          comment: string | null;
+          side: string;
+          created_on: string;
+        };
+        Insert: {
+          id?: string;
+          mood: string;
+          comment?: string | null;
+          side: string;
+          created_on?: string;
+        };
+        Update: {
+          id?: string;
+          mood?: string;
+          comment?: string | null;
+          side?: string;
+          created_on?: string;
+        };
+        Relationships: [
+        ];
+      };
       auction_bids: {
         Row: {
           id: string;

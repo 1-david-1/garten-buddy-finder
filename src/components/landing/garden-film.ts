@@ -20,13 +20,19 @@ export const FILM = WAY;
 export const END = FILM + 4;
 
 export type Film = { images: Map<number, ImageBitmap>; sheet?: ImageBitmap; mask?: ImageBitmap };
+/**
+ * Eine eigene Geschichte im selben Garten, etwa für einen einzelnen Auftrag (lib/garden-work.ts): plan sagt wie workPlan() für jedes
+ * Feld, wann es bearbeitet ist, at was an einer Stelle der Geschichte zu sehen ist. trimmed: Anteil der geschnittenen Hecke.
+ * grown: Statt nach plan bearbeitet zu werden, ist der Garten gewachsen, je Bereich 0 (gepflegt) bis 1 (verwildert): Rasen, Laub, Beet, Hecke.
+ */
+export type View = { plan: Float32Array; at: (place: number) => { way: number; trimmed: number; figures: Figure[]; grown?: number[] } };
 export type Painter = { paint: (film: Film, place: number) => void; free: () => void };
 
 const SHEETS = { day, night };
 const VP = day.vp;
 /** Hier stand der Helfer, als seine Bilder berechnet wurden. */
-const REFERENCE: Point = { x: 1, z: 2.2 };
-const HOME: Point = { x: -1, z: 1.3 };
+export const REFERENCE: Point = { x: 1, z: 2.2 };
+export const HOME: Point = { x: -1, z: 1.3 };
 const BARROW: Point = { x: -5.3, z: -0.7 };
 const DOOR: Point = { x: -3.3, z: -1.75 };
 const GUEST: Point = { x: -3.3, z: -0.1 };
@@ -46,7 +52,7 @@ const EYE = [19.782, 18.656, 27.571];
 const NEAR = [0.581, 0.814];
 
 const clamp = (v: number) => Math.min(1, Math.max(0, v));
-const smooth = (a: number, b: number, v: number) => {
+export const smooth = (a: number, b: number, v: number) => {
   const u = clamp((v - a) / (b - a));
   return u * u * (3 - 2 * u);
 };
@@ -60,10 +66,10 @@ function project({ x, z }: Point) {
   return { x: (row(0) / w) * 0.5 + 0.5, y: 0.5 - (row(1) / w) * 0.5, w };
 }
 
-type Figure = { id: string; at: Point; reference: Point; alpha?: number; size?: number; tool?: Point };
+export type Figure = { id: string; at: Point; reference: Point; alpha?: number; size?: number; tool?: Point };
 
 /** Laubhaufen: wächst beim Harken und wird beim Aufladen kleiner */
-function pile(place: number): Figure[] {
+export function pile(place: number): Figure[] {
   if (place <= STARTS.leaves || place >= STARTS.back) return [];
   // Die ersten Züge liegen noch hinter den Blumentöpfen.
   const raked = clamp((place - STARTS.leaves) / (STARTS.load - STARTS.leaves) / 0.75 - 1 / 3);
@@ -76,7 +82,7 @@ function pile(place: number): Figure[] {
 }
 
 /** Was herumsteht: Mäher, Schubkarre mit Laub und die angelehnte Harke */
-function things(place: number): Figure[] {
+export function things(place: number): Figure[] {
   const all: Figure[] = [];
   if (place > STARTS.leave && place <= STARTS.again) all.push({ id: "waiting", at: WAITING, reference: WAITING });
   if (place > STARTS.fetch) all.push({ id: "mower", at: PARKED, reference: PARKED });
@@ -88,7 +94,7 @@ function things(place: number): Figure[] {
 }
 
 /** Zum Schluss geht die Haustür auf, der Kunde kommt heraus und freut sich. */
-function guest(place: number): Figure[] {
+export function guest(place: number): Figure[] {
   const u = (place - STARTS.home) / (FILM - STARTS.home);
   if (u <= 0.1) return [];
   const all: Figure[] = [{ id: `door${Math.min(3, Math.floor((u - 0.1) * 16))}`, at: DOOR, reference: DOOR }];
@@ -106,7 +112,7 @@ function guest(place: number): Figure[] {
   return all;
 }
 
-function helper(place: number): Figure[] {
+export function helper(place: number): Figure[] {
   const p = helperAt(place);
   const heading = (((Math.round(p.heading / 15) * 15) % 360) + 360) % 360;
   const step = p.steps / STRIDE;
@@ -132,10 +138,11 @@ function helper(place: number): Figure[] {
 /** Was ist an dieser Stelle der Geschichte zu sehen, und welches Bild davon? Hinten zuerst. */
 export function figuresAt(place: number): Figure[] {
   if (place <= 0) return [];
-  return [...things(place), ...pile(place), ...guest(place), ...helper(place)]
-    .filter((f) => (f.alpha ?? 1) > 0)
-    .sort((a, b) => nearness(a.at) - nearness(b.at));
+  return arrange([...things(place), ...pile(place), ...guest(place), ...helper(place)]);
 }
+/** Unsichtbare weglassen, Hinten zuerst */
+export const arrange = (figures: Figure[]) =>
+  figures.filter((f) => (f.alpha ?? 1) > 0).sort((a, b) => nearness(a.at) - nearness(b.at));
 /** Mehr Figuren sind nie gleichzeitig zu sehen. */
 export const MAX_FIGURES = 8;
 
@@ -147,10 +154,15 @@ const FRAGMENT = `#version 300 es
 precision highp float; precision highp int;
 in vec2 uv; in vec3 ground; out vec4 color;
 uniform sampler2D wild,mown,cut,done,mask,plan,sheet;
-uniform float way,hedge,finish,shade; uniform vec3 eye; uniform vec2 near; uniform vec4 grid;
+uniform float way,hedge,finish,shade,growing; uniform vec4 grown; uniform vec3 eye; uniform vec2 near; uniform vec4 grid;
 uniform int figures; uniform vec4 target[${MAX_FIGURES}],source[${MAX_FIGURES}],stand[${MAX_FIGURES}]; uniform vec3 behind[${MAX_FIGURES}]; uniform float sheetLod[${MAX_FIGURES}];
 
 float part(int i){ return texture(mask,(clamp(uv,.001,.999)+vec2(i%2,i/2))/vec2(2.,3.)).r; }
+float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+float noise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y); }
+// Dieselben Bereiche wie zoneAt() in garden-path.ts
+bool onTerrace(vec2 p){ return p.x>-5.7&&p.x<-1.&&p.y<.35; }
+float grownAt(vec2 p){ return onTerrace(p)?grown.y:p.x>-2.95&&p.x<=5.25&&p.y>3.98?grown.z:grown.x; }
 float due(vec2 p){ return texture(plan,(p-grid.xy)*grid.zw).r; }
 
 void main(){
@@ -158,21 +170,32 @@ void main(){
   vec2 g=ground.xy/ground.z;
   // Hohes Gras: Der sichtbare Halm wurzelt ein Stück näher am Betrachter. Alles dazwischen muss gemäht sein.
   float high=part(0)*1.28, tall=0., front=-99.;
-  if(high<.012) tall=1.-smoothstep(0.,.3,way-due(g));
+  if(growing>.5) {
+    // Wachsen statt mähen: Vom hohen Gras ist jeder Halm nur bis zu der Höhe zu sehen, die er schon erreicht hat.
+    vec2 foot=g+(eye.xz-g)*high/eye.y;
+    float k=grownAt(foot);
+    if(high<.012) { float n=noise(g*4.); tall=onTerrace(g)?smoothstep(n-.12,n+.12,k*1.24-.12):smoothstep(.3,1.,k); }
+    else tall=mix(smoothstep(-.02,.06,k*.62-high),1.,smoothstep(.9,1.,k))*smoothstep(0.,.04,k)*mix(1.,smoothstep(0.,.6,k),b.a);
+    // Über den hinteren Rand ragen nur Spitzen, dort fehlt die Höhe: erst zeigen, wenn alles hoch steht.
+    tall*=mix(smoothstep(.75,1.,k),1.,smoothstep(.3,.8,b.a));
+    if(tall>.5) front=dot(foot,near);
+  }
+  else if(high<.012) tall=1.-smoothstep(0.,.3,way-due(g));
   else {
     vec2 root=(eye.xz-g)*high/eye.y;
     for(int i=0;i<6;i++){ vec2 p=g+root*float(i)/5.; float t=smoothstep(-.06,.06,due(p)-way); tall=max(tall,t); if(t>.5) front=dot(p,near); }
   }
   // Am Rand wirft das hohe Gras Schatten auf den frischen Schnitt.
   float dark=0.;
-  if(tall<1.) for(int i=1;i<4;i++) dark=max(dark,smoothstep(0.,.3,due(g+vec2(.77,.64)*.11*float(i))-way)*(1.-.25*float(i)));
+  if(growing<.5&&tall<1.) for(int i=1;i<4;i++) dark=max(dark,smoothstep(0.,.3,due(g+vec2(.77,.64)*.11*float(i))-way)*(1.-.25*float(i)));
   vec4 base=mix(b*vec4(vec3(1.-shade*dark*step(.012,high)),1.),a,tall);
 
   // Hecke: von vorn nach hinten schon geschnitten oder noch nicht
   float full=part(1), low=part(2), leaf=full;
-  if(hedge>0.){
+  if(hedge>0.||growing>.5){
     bool isHedge=full>.06||low>.06;
     float trimmed=low>.06&&low<hedge?1.:full>.06?1.-smoothstep(hedge-.07,hedge-.05,full):low>.06?0.:smoothstep(.1,1.,hedge)*(1.-tall);
+    if(growing>.5) trimmed=isHedge?1.-grown.w:0.;
     base=mix(base,c,trimmed);
     if(isHedge) leaf=mix(full,low,trimmed);
   }
@@ -194,9 +217,11 @@ void main(){
 }`;
 
 /** Zeichnet den Garten an einem beliebigen Ort der Geschichte. Ohne WebGL wechseln nur die vier Bilder. */
-export function createPainter(canvas: HTMLCanvasElement, time: Time): Painter | undefined {
+export function createPainter(canvas: HTMLCanvasElement, time: Time, view?: View): Painter | undefined {
   const gl = canvas.getContext("webgl2", { alpha: true, antialias: false, depth: false });
-  return gl ? createFilm(gl, canvas, time) : createStills(canvas);
+  if (gl) return createFilm(gl, canvas, time, view);
+  // Die vier fertigen Bilder zeigen immer die ganze Gartenpflege, zu einer eigenen Geschichte passen sie nicht.
+  return view ? undefined : createStills(canvas);
 }
 
 function createStills(canvas: HTMLCanvasElement): Painter | undefined {
@@ -223,7 +248,7 @@ function toGround() {
   return columns.flat();
 }
 
-function createFilm(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, time: Time): Painter | undefined {
+function createFilm(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, time: Time, view?: View): Painter | undefined {
   const program = gl.createProgram();
   const shaders = [
     [gl.VERTEX_SHADER, VERTEX],
@@ -255,7 +280,7 @@ function createFilm(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, time:
     textures.set(key, texture);
   };
   create("empty", () => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)));
-  create("plan", () => gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, GRID.w, GRID.h, 0, gl.RED, gl.FLOAT, workPlan().at));
+  create("plan", () => gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, GRID.w, GRID.h, 0, gl.RED, gl.FLOAT, view?.plan ?? workPlan().at));
 
   ["wild", "mown", "cut", "done", "mask", "plan", "sheet"].forEach((name, i) => gl.uniform1i(at(name), i));
   gl.uniformMatrix3fv(at("toGround"), false, toGround());
@@ -266,6 +291,8 @@ function createFilm(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, time:
   const u = {
     way: at("way"),
     hedge: at("hedge"),
+    growing: at("growing"),
+    grown: at("grown"),
     finish: at("finish"),
     figures: at("figures"),
     target: at("target"),
@@ -285,10 +312,11 @@ function createFilm(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, time:
     const start = wild ?? last;
     if (!start || gl.isContextLost()) return;
     // Solange Bilder fehlen, geht der wilde Garten einfach in den fertigen über.
-    const ready = images.has(1) && images.has(2) && mask && people;
-    const way = ready ? where : 0;
+    const ready = images.has(1) && images.has(2) && mask && (people || view);
+    const own = view?.at(where);
+    const way = own ? (ready ? own.way : -1e3) : ready ? where : 0;
     const arrive = ready ? smooth(END - 0.6, END, where) : smooth(FILM * 0.3, FILM, where);
-    const finish = !last ? 0 : !wild || where >= END ? 1 : arrive;
+    const finish = !last || own ? 0 : !wild || where >= END ? 1 : arrive;
 
     gl.viewport(0, 0, canvas.width, canvas.height);
     const inputs = [start, images.get(1) ?? start, images.get(2) ?? start, last ?? start, mask, "plan" as const, people];
@@ -307,11 +335,14 @@ function createFilm(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, time:
 
     gl.uniform1f(u.way, way);
     // Die Maske zählt die Hecke von vorn (0,1) nach hinten (1).
-    const trimmed = clamp((way - STARTS.hedge) / (STARTS.home - STARTS.hedge));
+    const trimmed = own ? (ready ? own.trimmed : 0) : clamp((way - STARTS.hedge) / (STARTS.home - STARTS.hedge));
     gl.uniform1f(u.hedge, trimmed ? 0.1 + 1.02 * trimmed : 0);
+    const grown = ready ? own?.grown : undefined;
+    gl.uniform1f(u.growing, grown ? 1 : 0);
+    if (grown) gl.uniform4fv(u.grown, grown);
     gl.uniform1f(u.finish, finish);
 
-    const shown = ready ? figuresAt(where) : [];
+    const shown = ready && people ? (own?.figures ?? figuresAt(where)) : [];
     gl.uniform1i(u.figures, shown.length);
     if (shown.length) {
       const placed = shown.map((figure) => {

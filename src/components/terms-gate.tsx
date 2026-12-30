@@ -20,7 +20,7 @@ const KEY = ["my-consents"] as const;
  * Lässt sich der Stand nicht laden, blockiert die Abfrage nicht.
  */
 export function TermsGate({ children }: { children: ReactNode }) {
-  const { t } = useI18n();
+  const { t, tm } = useI18n();
   const { signOut } = useAuth();
   const queryClient = useQueryClient();
   const getFn = useServerFn(getMyConsents);
@@ -40,8 +40,8 @@ export function TermsGate({ children }: { children: ReactNode }) {
     <main className="flex min-h-screen items-center justify-center bg-background px-4 py-10 text-foreground">
       <div className="w-full max-w-lg space-y-5">
         <h1 className="font-brand text-3xl">{t("app.termsGate.beforeYouStart")}</h1>
-        <p className="text-sm leading-relaxed">Das Wichtigste aus unseren Nutzungsbedingungen:</p>
-        <ul className="list-disc space-y-2 pl-5 text-sm leading-relaxed">
+        <p lang="de" className="text-sm leading-relaxed">Das Wichtigste aus unseren Nutzungsbedingungen:</p>
+        <ul lang="de" className="list-disc space-y-2 pl-5 text-sm leading-relaxed">
           <li>Den Auftrag schließt ihr direkt miteinander. GreenMatch ist nicht Arbeitgeber und nicht Vertragspartner.</li>
           <li>Bezahlt wird direkt untereinander. GreenMatch verwahrt kein Geld.</li>
           <li>Für Helfer unter 18 gelten feste Grenzen, auch wenn alle Beteiligten einverstanden sind.</li>
@@ -54,7 +54,7 @@ export function TermsGate({ children }: { children: ReactNode }) {
             onCheckedChange={(v) => setChecked(v === true)}
             className="mt-0.5"
           />
-          <Label htmlFor="terms-accept" className="text-sm font-normal leading-relaxed">
+          <Label lang="de" htmlFor="terms-accept" className="text-sm font-normal leading-relaxed">
             Ich stimme den{" "}
             <Link to="/nutzungsbedingungen" target="_blank" className="text-primary underline">
               Nutzungsbedingungen
@@ -63,15 +63,15 @@ export function TermsGate({ children }: { children: ReactNode }) {
           </Label>
         </div>
         <p className="text-xs text-muted-foreground">
-          Wie wir mit deinen Daten umgehen, steht in der{" "}
+          {tm("Wie wir mit deinen Daten umgehen, steht in der")}{" "}
           <Link to="/datenschutz" target="_blank" className="underline">
             {t("app.common.privacyPolicy")}
           </Link>
-          . Du möchtest nicht zustimmen? Schreib an{" "}
+          {tm(". Du möchtest nicht zustimmen? Schreib an")}{" "}
           <a href={`mailto:${OPERATOR.email}`} className="underline">
             {OPERATOR.email}
           </a>
-          , wir schließen laufende Aufträge mit dir ab oder löschen dein Konto.
+          {tm(", wir schließen laufende Aufträge mit dir ab oder löschen dein Konto.")}
         </p>
         <div className="flex flex-wrap gap-2">
           <Button disabled={!checked || accept.isPending} onClick={() => accept.mutate()}>

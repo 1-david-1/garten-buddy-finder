@@ -11,7 +11,7 @@ export function PublicPage({ title, children }: { title: string; children: React
   return (
     <div className="min-h-screen bg-background text-foreground">
       <SiteNav />
-      <main className="mx-auto max-w-3xl space-y-5 px-4 py-10 text-[1.0625rem] leading-relaxed md:py-14">
+      <main lang="de" className="mx-auto hyphens-auto break-words max-w-3xl space-y-5 px-4 py-10 text-[1.0625rem] leading-relaxed md:py-14">
         <h1 className="font-brand text-[2rem] leading-tight [text-wrap:balance] sm:text-4xl">{title}</h1>
         {children}
       </main>

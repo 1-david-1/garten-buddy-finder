@@ -1,7 +1,7 @@
 import { serviceParts } from "@/lib/dashboard-format";
 import { useState } from "react";
 import { ClipboardCheck, MapPin } from "lucide-react";
-import { useChecklist } from "@/lib/use-checklist";
+import { JobReminders, useWalkMessages } from "@/components/dashboard/job-reminders";
 import { useI18n } from "@/lib/i18n";
 
 export interface UpcomingJob {
@@ -12,28 +12,6 @@ export interface UpcomingJob {
   scheduledAt: string | null;
   customerName: string;
 }
-
-const PACKING_ITEMS = [
-  {
-    id: "details",
-    label: "app.preJobChecklistWidget.readTheJobDetailsAgain",
-  },
-  {
-    id: "tools",
-    label: "app.preJobChecklistWidget.packedTheRightToolsE",
-  },
-  { id: "safety", label: "app.preJobChecklistWidget.glovesProtectiveEquipmentWithMe" },
-  { id: "water", label: "app.preJobChecklistWidget.packedWaterAndFoodFor" },
-  {
-    id: "photo-before",
-    label: "app.preJobChecklistWidget.takeABeforePhotoAs",
-  },
-  {
-    id: "contact",
-    label: "app.preJobChecklistWidget.chatWithTheCustomerOpen",
-  },
-  { id: "invoice", label: "app.preJobChecklistWidget.receiptOrProofOfPayment" },
-];
 
 function formatWhen(iso: string | null, intlLocale: string) {
   if (!iso) return "—";
@@ -54,19 +32,17 @@ export function PreJobChecklistWidget({
   intlLocale: string;
 }) {
   const { t, tm } = useI18n();
-  const [activeIndex, setActiveIndex] = useState(0);
-  const job = jobs[activeIndex];
-  const { checked, toggle } = useChecklist(
-    job ? `pre-job-checklist:${job.id}` : "pre-job-checklist:none",
-  );
-  const doneCount = PACKING_ITEMS.filter((item) => checked[item.id]).length;
+  // Die Kennung statt der Stelle in der Liste: Fällt ein Einsatz weg, springt die Ansicht nicht zum falschen Kunden.
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const job = jobs.find((j) => j.id === activeId) ?? jobs[0];
+  const walks = useWalkMessages();
 
   if (!job) {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-2 p-6 text-center">
         <ClipboardCheck className="size-6 text-muted-foreground/40" />
         <p className="text-sm text-muted-foreground">
-          {t("app.preJobChecklistWidget.asSoonAsAJob")}
+          {t("app.reminders.empty")}
         </p>
       </div>
     );
@@ -74,22 +50,18 @@ export function PreJobChecklistWidget({
 
   return (
     <div className="flex h-full flex-col p-4 sm:p-6">
-      <div className="flex items-start justify-between gap-2">
-        <h3 className="font-brand text-xl leading-none">{t("app.common.beforeTheJob")}</h3>
-        <span className="shrink-0 text-sm tabular-nums text-muted-foreground">
-          {doneCount}/{PACKING_ITEMS.length}
-        </span>
-      </div>
+      <h3 className="font-brand text-xl leading-none">{t("app.reminders.title")}</h3>
 
       {jobs.length > 1 && (
         <div className="no-scrollbar mt-3 flex gap-1.5 overflow-x-auto">
-          {jobs.map((j, i) => (
+          {jobs.map((j) => (
             <button
               key={j.id}
               type="button"
-              onClick={() => setActiveIndex(i)}
-              className={`shrink-0 rounded-full px-3 py-1.5 text-sm font-medium ${
-                i === activeIndex
+              aria-pressed={j.id === job.id}
+              onClick={() => setActiveId(j.id)}
+              className={`min-h-9 shrink-0 rounded-full px-3 py-1.5 text-sm font-medium pointer-coarse:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${
+                j.id === job.id
                   ? "bg-primary text-primary-foreground"
                   : "bg-muted text-muted-foreground hover:bg-muted/70"
               }`}
@@ -126,29 +98,8 @@ export function PreJobChecklistWidget({
         </p>
       </div>
 
-      <div className="-mx-2 mt-3">
-        {PACKING_ITEMS.map((item) => (
-          <label
-            key={item.id}
-            className="flex cursor-pointer min-h-10 items-start gap-3 rounded-lg px-2 py-2 text-sm hover:bg-muted"
-          >
-            <input
-              type="checkbox"
-              checked={!!checked[item.id]}
-              onChange={() => toggle(item.id)}
-              className="mt-0.5 size-4 shrink-0 rounded border-border accent-primary"
-            />
-            <span
-              className={
-                checked[item.id]
-                  ? "text-muted-foreground line-through"
-                  : "text-foreground"
-              }
-            >
-              {t(item.label)}
-            </span>
-          </label>
-        ))}
+      <div className="-mx-2 mt-4">
+        <JobReminders key={job.id} job={job} walks={walks} />
       </div>
     </div>
   );

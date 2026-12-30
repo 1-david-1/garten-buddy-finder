@@ -231,7 +231,7 @@ export function MiniCalendar({ days }: { days: CalendarDay[] }) {
             className={cn(
               "flex h-9 flex-col items-center justify-center gap-0.5 rounded-lg text-xs tabular-nums",
               d.today && "bg-primary/15 font-semibold text-foreground ring-1 ring-primary",
-              !d.today && d.past && "text-muted-foreground/75",
+              !d.today && d.past && "text-muted-foreground",
               !d.today && !d.past && "text-foreground",
             )}
           >

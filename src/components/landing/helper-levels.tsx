@@ -53,7 +53,7 @@ export function HelperLevels() {
                       type="button"
                       aria-pressed={active === i}
                       onClick={() => jump(i)}
-                      className={`min-h-10 rounded-full border-2 border-[#16241b] px-3 text-sm font-semibold text-[#16241b] transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ring sm:px-4 ${
+                      className={`min-h-11 rounded-full border-2 border-[#16241b] px-2.5 text-sm font-semibold text-[#16241b] transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ring sm:px-4 ${
                         active === i ? "bg-[#ffd84d]" : "bg-white"
                       }`}
                     >

@@ -80,7 +80,7 @@ export function HelperStats({ stats, locale }: { stats: HelperStatsData; locale:
             }
             note={
               stats.ratingCount > 0
-                ? `${stats.ratingCount} ${t("dashboard.helper.stat.ratingSub")}`
+                ? `${stats.ratingCount} ${t(stats.ratingCount === 1 ? "dashboard.helper.stat.ratingSubOne" : "dashboard.helper.stat.ratingSub")}`
                 : t("dashboard.helper.stat.noRatings")
             }
           />
@@ -127,7 +127,7 @@ export function EarningsWidget({
             key: `${c.label}-${i}`,
             label: c.label,
             title: c.label,
-            paidCents: c.euros * 100,
+            paidCents: Math.round(c.euros * 100),
             plannedCents: 0,
             current: i === chart.length - 1,
           }))
@@ -294,7 +294,7 @@ export function ScheduleWidget({ agenda, requests }: { agenda: AgendaJob[]; requ
       </CardHeader>
       <CardContent>
         <div className="@container">
-          <div className="grid gap-x-10 gap-y-6 @2xl:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
+          <div className="grid grid-cols-1 gap-x-10 gap-y-6 @2xl:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
             <div className="min-w-0 space-y-4">
               {!job ? (
                 <div className="text-muted-foreground">
@@ -343,7 +343,7 @@ export function ScheduleWidget({ agenda, requests }: { agenda: AgendaJob[]; requ
             {job && later.length > 0 && (
               <div className="border-t border-border pt-4 @2xl:col-span-2">
                 <p className="mb-3 text-sm text-muted-foreground">{t("app.common.afterThat")}</p>
-                <ul className="grid gap-x-10 gap-y-3 @xl:grid-cols-2">
+                <ul className="grid grid-cols-1 gap-x-10 gap-y-3 @xl:grid-cols-2">
                   {later.map((g) => {
                     const s = g.source as AgendaJob;
                     return (

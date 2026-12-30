@@ -21,7 +21,7 @@ export function ThemeSwitch({ className }: { className?: string }) {
           aria-pressed={theme === value}
           onClick={() => setTheme(value)}
           className={cn(
-            "flex min-h-10 flex-1 items-center justify-center gap-2 rounded-md px-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-9",
+            "flex min-h-10 flex-1 items-center justify-center gap-2 rounded-md px-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-9 pointer-coarse:min-h-11",
             theme === value ? "bg-card font-medium text-foreground shadow-sm dark:bg-primary/25" : "text-muted-foreground hover:text-foreground",
           )}
         >
@@ -45,7 +45,7 @@ export function ThemeButton() {
       aria-label={t(`theme.to.${next}`)}
       title={t(`theme.to.${next}`)}
       onClick={() => setTheme(next)}
-      className="flex size-10 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="flex size-10 pointer-coarse:size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <Icon className="size-5" />
     </button>

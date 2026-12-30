@@ -12,7 +12,7 @@ export function ContractNotice({
 }: {
   partner: "helper" | "customer";
 }) {
-  const { t } = useI18n();
+  const { t, tm } = useI18n();
   return (
     <p
       className="flex items-start gap-2 rounded-lg border border-primary/40 bg-primary/10 p-3 text-sm leading-snug"
@@ -24,12 +24,15 @@ export function ContractNotice({
       />
       <span>
         <strong>
-          Dein Vertragspartner ist{" "}
-          {partner === "helper" ? "der Helfer" : "der Auftraggeber"}, nicht
-          GreenMatch.
+          {tm(
+            partner === "helper"
+              ? "Dein Vertragspartner ist der Helfer, nicht GreenMatch."
+              : "Dein Vertragspartner ist der Auftraggeber, nicht GreenMatch.",
+          )}
         </strong>{" "}
-        Wir vermitteln nur den Kontakt. Für Arbeit, Sicherheit vor Ort und
-        Bezahlung seid ihr beide verantwortlich.{" "}
+        {tm(
+          "Wir vermitteln nur den Kontakt. Für Arbeit, Sicherheit vor Ort und Bezahlung seid ihr beide verantwortlich.",
+        )}{" "}
         <Link
           to="/arbeit-und-versicherung"
           target="_blank"

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { EDGE, useReached } from "@/components/landing/scroll";
+import { GuestLine } from "@/components/guest/guest-entry";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth";
 import { useI18n } from "@/lib/i18n";
@@ -46,7 +47,7 @@ export function HowItWorks() {
                 aria-pressed={side === r}
                 onClick={() => setSide(r)}
                 className={`min-h-14 px-3 py-2 font-semibold leading-tight [text-wrap:balance] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-ring sm:px-5 ${
-                  side === r ? "bg-sun text-[#16241b]" : "text-muted-foreground hover:text-foreground"
+                  side === r ? "bg-sun text-[#16241b] focus-visible:ring-[#16241b]" : "text-muted-foreground hover:text-foreground"
                 }`}
               >
                 {t(`lp.paths.${r}.title`)}
@@ -62,6 +63,7 @@ export function HowItWorks() {
               </Link>
             )}
           </Button>
+          <GuestLine side={side} className="mt-4 hidden lg:block" />
         </div>
 
         <div className="relative">
@@ -86,6 +88,7 @@ export function HowItWorks() {
               </Link>
             )}
           </Button>
+          <GuestLine side={side} className="mt-4 lg:hidden" />
         </div>
       </div>
     </section>

@@ -23,6 +23,7 @@ import {
   useNotice,
 } from "@/components/simple/simple-parts";
 import { TimePicker, useBookingInfo } from "@/components/simple/time-picker";
+import { TrustBadge } from "@/components/trust-badge";
 import {
   cancelGig,
   completeGig,
@@ -495,6 +496,11 @@ export function OfferCard({ bid }: { bid: SimpleBid }) {
             : t("app.jobCards.wouldDoItFor", { helperName: bid.helperName, price })}
         </h3>
       </div>
+      {bid.trustLevel && (
+        <div>
+          <TrustBadge level={bid.trustLevel} size="lg" />
+        </div>
+      )}
       <p className="text-xl">
         {t("app.jobCards.yourWork")}{" "}<strong>{title}</strong>
         {bid.waiting && t("app.jobCards.noAnswerYetYouDont")}

@@ -38,9 +38,11 @@ export function MaintenanceGate({ children }: { children: ReactNode }) {
           <Button onClick={() => status.refetch()} disabled={status.isFetching}>
             {t("app.maintenanceGate.checkAgain")}
           </Button>
-          <Button variant="outline" onClick={() => signOut()}>
-            {t("app.common.signOut")}
-          </Button>
+          {user && (
+            <Button variant="outline" onClick={() => signOut()}>
+              {t("app.common.signOut")}
+            </Button>
+          )}
         </div>
       </div>
     </main>

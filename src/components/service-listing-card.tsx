@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { BadgeCheck, Clock } from "lucide-react";
 import { ServicePicture } from "@/components/service-icon";
+import { TrustBadge } from "@/components/trust-badge";
 import type { ServiceListing } from "@/lib/service-listings.functions";
 import { postalCodeProximity } from "@/lib/service-listings.functions";
 import { formatEuros } from "@/lib/utils";
@@ -78,7 +79,7 @@ export function ServiceListingCard({
           </p>
         )}
         {listing.helperName && (
-          <p className="flex items-center gap-1.5 border-t border-border pt-3 text-sm">
+          <p className="flex flex-wrap items-center gap-x-1.5 gap-y-2 border-t border-border pt-3 text-sm">
             <span className="min-w-0 truncate">
               {listing.helperName} ({listing.helperIsBusiness ? t("app.serviceListingCard.business") : t("app.serviceListingCard.private")})
             </span>
@@ -88,6 +89,8 @@ export function ServiceListingCard({
                 {t("app.serviceListingCard.verified")}
               </span>
             )}
+            {/* Die ganze Karte ist schon ein Link, die Erklärung gibt es auf der nächsten Seite */}
+            <TrustBadge level={listing.helperTrust} explain={false} />
           </p>
         )}
       </div>

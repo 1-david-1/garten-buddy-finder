@@ -152,6 +152,7 @@ export function SimpleView({
         gigTitle: g.title,
         helperId: n.helper_id,
         helperName: n.profiles?.display_name || t("app.common.helper"),
+        trustLevel: n.trust_level,
         priceCents:
           n.status === "countered"
             ? (n.counter_bid_cents ?? n.bid_cents)

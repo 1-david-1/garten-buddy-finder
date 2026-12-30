@@ -1,9 +1,11 @@
 import { ChevronDown } from "lucide-react";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { END, FILM, LAST_FRAME, createPainter, type Film } from "@/components/landing/garden-film";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { END, FILM } from "@/components/landing/garden-film";
 import { STARTS } from "@/components/landing/garden-path";
+import { GardenImage } from "@/components/landing/garden-image";
+import { useGardenCanvas } from "@/components/landing/use-garden-canvas";
 import { onScroll } from "@/components/landing/scroll";
-import { useDaytime, type Daytime } from "@/lib/daytime";
+import { useDaytime } from "@/lib/daytime";
 import { useI18n } from "@/lib/i18n";
 import { flyLogo, flyLogoToNextPage, measureWordmark, takeLogo } from "@/lib/logo-flight";
 import { useTheme } from "@/lib/theme";
@@ -15,37 +17,6 @@ import { useTheme } from "@/lib/theme";
  * Zuerst lädt nur das erste Bild, der Rest danach. Nacht ist es im dunklen Design und wenn es in Freiburg dunkel ist.
  * Bei "Bewegung reduzieren" bleibt nichts stehen: Man sieht den fertigen Garten und darunter die vier Schritte als Liste.
  */
-
-const FILES = import.meta.glob<string>("../../assets/garten/{day,night,maske}-*.webp", {
-  eager: true,
-  query: "?url",
-  import: "default",
-});
-const file = (name: string) => FILES[`../../assets/garten/${name}.webp`];
-const gardenUrl = (time: Daytime, frame: number, size: "s" | "l" | "xl") => file(`${time}-${frame}-${size}`);
-
-/**
- * Ein Gartenbild, das zum Ambiente passt: Nacht im dunklen Design, sonst je nachdem, ob es draußen hell oder dunkel ist.
- * Das Design kennt nur der Browser. Darum stehen am Tag beide Bilder bereit, und dank "lazy" lädt nur das sichtbare.
- */
-export function GardenImage({ frame, sizes, className, priority }: { frame: number; sizes: string; className: string; priority?: boolean }) {
-  const times: Daytime[] = useDaytime() === "night" ? ["night"] : ["day", "night"];
-  return times.map((time) => (
-    <img
-      key={time}
-      src={gardenUrl(time, frame, "l")}
-      srcSet={`${gardenUrl(time, frame, "s")} 800w, ${gardenUrl(time, frame, "l")} 1400w, ${gardenUrl(time, frame, "xl")} 2240w`}
-      sizes={sizes}
-      width={2240}
-      height={1600}
-      alt=""
-      loading="lazy"
-      fetchPriority={priority ? "high" : undefined}
-      draggable={false}
-      className={`${className} ${times.length === 1 ? "" : time === "day" ? "dark:hidden" : "hidden dark:block"}`}
-    />
-  ));
-}
 
 const STEPS = [1, 2, 3, 4];
 
@@ -98,103 +69,6 @@ const TAGS = [
   { key: "lawn", left: 57, top: 50, tilt: 3, look: "bg-sun" },
   { key: "bed", left: 40, top: 70, tilt: -2, look: "bg-[#d9f0dc]" },
 ] as const;
-
-/** Lädt die Bilder und lässt den Garten dem Scrollen weich folgen. goTo sagt, wohin. */
-function useGardenCanvas(time: Daytime, active: boolean) {
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const target = useRef(0);
-  const wake = useRef<() => void>(() => undefined);
-  const [drawn, setDrawn] = useState<Daytime | null>(null);
-
-  useEffect(() => {
-    const el = canvas.current;
-    const painter = active && el ? createPainter(el, time) : undefined;
-    if (!el || !painter) return;
-    const stop = new AbortController();
-    const film: Film = { images: new Map() };
-    let at = target.current;
-    let raf = 0;
-    let before = 0;
-
-    const draw = (now: number) => {
-      raf = 0;
-      if (!film.images.size) return;
-      const dt = Math.min(50, now - before || 16);
-      before = now;
-      // Dem Ziel weich folgen: So wird aus den Rucken des Mausrads eine gleichmäßige Bewegung.
-      const rest = target.current - at;
-      at = Math.abs(rest) < 0.004 ? target.current : at + rest * (1 - Math.exp(-dt / 130));
-      painter.paint(film, at);
-      setDrawn(time);
-      if (at !== target.current) raf = requestAnimationFrame(draw);
-      else before = 0;
-    };
-    const ask = () => {
-      if (!raf) raf = requestAnimationFrame(draw);
-    };
-    wake.current = ask;
-
-    const size = () => {
-      const w = Math.round(Math.min(2240, el.clientWidth * Math.min(3, window.devicePixelRatio || 1)));
-      if (!w || w === el.width) return;
-      el.width = w;
-      el.height = Math.round((w * 5) / 7);
-      ask();
-    };
-    size();
-    const watch = new ResizeObserver(size);
-    watch.observe(el);
-
-    const load = async (url: string, keep: (image: ImageBitmap) => void) => {
-      try {
-        const res = await fetch(url, { signal: stop.signal });
-        const image = await createImageBitmap(await res.blob(), { premultiplyAlpha: "premultiply" });
-        if (stop.signal.aborted) return image.close();
-        keep(image);
-        ask();
-      } catch {
-        // Fehlt ein Bild, springt das nächstgelegene ein.
-      }
-    };
-    const quality = el.width > 1500 ? "xl" : el.width > 900 ? "l" : "s";
-    const frame = (f: number) => () => load(gardenUrl(time, f, quality), (image) => film.images.set(f, image));
-    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
-    const queue = calm
-      ? [frame(LAST_FRAME)]
-      : saveData
-        ? [frame(0), frame(LAST_FRAME)]
-        : [
-            frame(0),
-            frame(1),
-            () => load(file("maske-garten"), (image) => (film.mask = image)),
-            () => load(file(`${time}-helfer`), (image) => (film.sheet = image)),
-            frame(2),
-            frame(LAST_FRAME),
-          ];
-    const worker = async () => {
-      for (let job = queue.shift(); job; job = queue.shift()) await job();
-    };
-    for (let i = 0; i < 4; i++) void worker();
-
-    return () => {
-      stop.abort();
-      cancelAnimationFrame(raf);
-      watch.disconnect();
-      wake.current = () => undefined;
-      painter.free();
-      [...film.images.values(), film.mask, film.sheet].forEach((image) => image?.close());
-      setDrawn(null);
-    };
-  }, [time, active]);
-
-  const goTo = useCallback((place: number) => {
-    if (target.current === place) return;
-    target.current = place;
-    wake.current();
-  }, []);
-  return { canvas, drawn: drawn === time, goTo };
-}
 
 /** onLogo: Soll die Kopfleiste ihr kleines Logo zeigen? Solange der große Schriftzug steht, nicht. */
 export function GardenStage({
