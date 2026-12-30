@@ -34,7 +34,7 @@ DO $$ BEGIN
   BEGIN DELETE FROM public.helper_recurring_blocks; IF FOUND THEN RAISE EXCEPTION 'FAIL: fremdes Delete'; END IF; END;
   RAISE NOTICE 'PASS 2b: fremder Helfer kann Sperrzeiten weder lesen noch ändern';
 END $$; COMMIT;
-BEGIN; SET LOCAL ROLE authenticated; SELECT set_config('request.jwt.claim.sub', :'adm', true);
+BEGIN; SET LOCAL ROLE authenticated; SELECT set_config('request.jwt.claim.sub', :'adm', true); SELECT set_config('request.jwt.claim.aal', 'aal2', true);
 DO $$ BEGIN
   IF (SELECT count(*) FROM public.helper_recurring_blocks) <> 5 THEN RAISE EXCEPTION 'FAIL: Admin sieht Sperrzeiten nicht'; END IF;
   RAISE NOTICE 'PASS 2c: Admin darf lesen';

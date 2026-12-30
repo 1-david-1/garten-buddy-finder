@@ -58,7 +58,7 @@ DO $$ BEGIN
   IF (SELECT count(*) FROM public.gig_locations) <> 0 THEN RAISE EXCEPTION 'FAIL: dritter Helfer sieht Adresse'; END IF;
   RAISE NOTICE 'PASS 2e: unbeteiligter Helfer sieht sie weiterhin nicht';
 END $$; COMMIT;
-BEGIN; SET LOCAL ROLE authenticated; SELECT set_config('request.jwt.claim.sub', :'adm', true);
+BEGIN; SET LOCAL ROLE authenticated; SELECT set_config('request.jwt.claim.sub', :'adm', true); SELECT set_config('request.jwt.claim.aal', 'aal2', true);
 DO $$ BEGIN
   IF (SELECT count(*) FROM public.gig_locations) <> 1 THEN RAISE EXCEPTION 'FAIL: Admin sieht Adresse nicht'; END IF;
   RAISE NOTICE 'PASS 2f: Admin sieht die Adresse';

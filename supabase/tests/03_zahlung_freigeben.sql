@@ -91,7 +91,7 @@ COMMIT;
 SELECT tt.ok(:'r6'::jsonb->>'payout' = 'none' AND (SELECT status FROM public.gigs WHERE id = :'g_noesc') = 'completed', '6: Auftrag ohne Treuhand-Eintrag wird abgeschlossen, keine Zahlung');
 
 -- 7. Admin darf
-BEGIN; SET LOCAL ROLE authenticated; SELECT set_config('request.jwt.claim.sub', :'adm', true);
+BEGIN; SET LOCAL ROLE authenticated; SELECT set_config('request.jwt.claim.sub', :'adm', true); SELECT set_config('request.jwt.claim.aal', 'aal2', true);
 SELECT public.complete_gig_and_release(:'g_adm') AS r7 \gset
 COMMIT;
 SELECT tt.ok(:'r7'::jsonb->>'payout' = 'released', '7: Admin kann abschließen');
