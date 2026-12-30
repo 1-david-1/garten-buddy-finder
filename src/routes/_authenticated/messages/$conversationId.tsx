@@ -57,6 +57,8 @@ function ConversationDetail() {
   const [messages, setMessages] = useState<MessageItem[]>([]);
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [isSending, setIsSending] = useState(false);
   const [dateProposal, setDateProposal] = useState("");
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -102,21 +104,19 @@ function ConversationDetail() {
   useEffect(() => {
     let active = true;
     setMessages([]);
+    setLoadFailed(false);
     setIsLoading(true);
     getMessages({ data: { conversationId } })
       .then(({ messages: loadedMessages }) => {
         if (active) setMessages(loadedMessages);
       })
-      .catch(
-        () =>
-          active && toast.error(t("app.chat.messagesCouldntBeLoaded")),
-      )
+      .catch(() => active && setLoadFailed(true))
       .finally(() => active && setIsLoading(false));
     void markRead({ data: { conversationId } });
     return () => {
       active = false;
     };
-  }, [conversationId, getMessages, markRead, t]);
+  }, [conversationId, getMessages, markRead, attempt]);
 
   useEffect(() => {
     const channel = supabase
@@ -232,9 +232,10 @@ function ConversationDetail() {
                 {userId === gigQuery.data?.gig?.customer_id &&
                 gigQuery.data?.gig?.status === "pending_helper" &&
                 !gigQuery.data?.gig?.scheduled_at && (
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2">
                     <Input
                       type="datetime-local"
+                      aria-label={t("app.chat.arrangeAnAppointment")}
                       value={dateProposal}
                       onChange={(e) => setDateProposal(e.target.value)}
                       className="w-52"
@@ -294,11 +295,18 @@ function ConversationDetail() {
             </div>
           )}
         </header>
-        <main className="flex-1 space-y-3 overflow-y-auto p-4">
+        <div role="log" aria-label={t("app.common.messages")} aria-busy={isLoading} className="flex-1 space-y-3 overflow-y-auto p-4">
           {isLoading ? (
             <p className="py-8 text-center text-sm text-muted-foreground">
               {t("app.chat.loadingMessages")}
             </p>
+          ) : loadFailed ? (
+            <div role="alert" className="space-y-3 py-8 text-center text-sm">
+              <p className="text-muted-foreground">{t("app.chat.messagesCouldntBeLoaded")}</p>
+              <Button variant="outline" onClick={() => setAttempt((n) => n + 1)}>
+                {t("app.common.tryAgain")}
+              </Button>
+            </div>
           ) : messages.length ? (
             messages.map((message) => {
               const fromOtherUser =
@@ -311,6 +319,9 @@ function ConversationDetail() {
                   <div
                     className={`max-w-[80%] rounded-2xl px-4 py-2.5 ${fromOtherUser ? "rounded-bl-md bg-secondary" : "rounded-br-md bg-primary text-primary-foreground"}`}
                   >
+                    <span className="sr-only">
+                      {fromOtherUser ? conversation.otherUser.displayName : t("app.simpleChat.you")}:
+                    </span>
                     <p className="whitespace-pre-wrap break-words">
                       {message.body}
                     </p>
@@ -332,7 +343,7 @@ function ConversationDetail() {
             </p>
           )}
           <div ref={messagesEndRef} />
-        </main>
+        </div>
         {containsPrivateContact(input) ? (
           <p className="border-t border-destructive/40 bg-destructive/10 px-4 py-2 text-xs text-destructive">
             {tm(CONTACT_WARNING)}
@@ -349,6 +360,7 @@ function ConversationDetail() {
           <Textarea
             value={input}
             onChange={(event) => setInput(event.target.value)}
+            aria-label={t("app.chat.writeAMessage")}
             placeholder={t("app.chat.writeAMessage")}
             className="min-h-11 max-h-32 resize-none"
             disabled={isSending}
@@ -357,6 +369,7 @@ function ConversationDetail() {
           <Button
             type="submit"
             size="icon"
+            className="size-11 shrink-0"
             disabled={isSending || !input.trim()}
             aria-label={t("app.chat.sendMessage")}
           >

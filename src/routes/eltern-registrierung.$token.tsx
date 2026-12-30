@@ -151,7 +151,7 @@ function GuardianRegistrationPage() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-2xl space-y-6 px-4 py-12">
+      <main lang="de" className="mx-auto max-w-2xl space-y-6 px-4 py-12">
         {query.isLoading && <p className="text-muted-foreground">Lädt…</p>}
 
         {(query.isError || data?.state === "invalid") && (
@@ -205,7 +205,7 @@ function GuardianRegistrationPage() {
               </div>
 
               {info && (
-                <p className="rounded-lg border border-primary/30 bg-primary/10 p-3 text-sm">{info}</p>
+                <p role="status" className="rounded-lg border border-primary/30 bg-primary/10 p-3 text-sm">{info}</p>
               )}
 
               {/* Variante A: neues Konto */}
@@ -277,7 +277,7 @@ function GuardianRegistrationPage() {
                     </span>
                   </label>
 
-                  {error && <p className="text-sm text-destructive">{error}</p>}
+                  {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
 
                   <Button type="submit" size="lg" className="w-full" disabled={!canRegister}>
                     {register.isPending ? (
@@ -336,7 +336,7 @@ function GuardianRegistrationPage() {
                       möchte mein Konto als Eltern-Konto mit diesem Kind verknüpfen.
                     </span>
                   </label>
-                  {error && <p className="text-sm text-destructive">{error}</p>}
+                  {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
                   <Button
                     type="submit"
                     size="lg"
@@ -379,7 +379,7 @@ function GuardianRegistrationPage() {
                       möchte mein Konto als Eltern-Konto mit diesem Kind verknüpfen.
                     </span>
                   </label>
-                  {error && <p className="text-sm text-destructive">{error}</p>}
+                  {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
                   <Button
                     size="lg"
                     className="w-full"

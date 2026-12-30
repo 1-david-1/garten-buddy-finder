@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { checkName } from "@/lib/sanitize";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, MailCheck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useQuery } from "@tanstack/react-query";
@@ -8,7 +8,10 @@ import { useServerFn } from "@tanstack/react-start";
 import { getAppStatus } from "@/lib/app-status.functions";
 import { authErrorText, MIN_PASSWORD_LENGTH } from "@/lib/auth-errors";
 import { useAuth } from "@/lib/auth";
+import { guardianReturnPath } from "@/lib/guardian-return-path";
 import { useI18n } from "@/lib/i18n";
+import { GuestButton } from "@/components/guest/guest-entry";
+import { AddressChoice } from "@/components/address-choice";
 import { AuthLayout } from "@/components/auth/auth-layout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -23,6 +26,7 @@ export const Route = createFileRoute("/auth")({
     mode?: "signin" | "signup" | "reset";
     role?: "helper" | "customer" | "guardian";
     invite?: string;
+    next?: string;
   } => ({
     mode: search.mode === "signup" || search.mode === "reset" ? search.mode : undefined,
     role:
@@ -34,15 +38,18 @@ export const Route = createFileRoute("/auth")({
       typeof search.invite === "string" && /^[a-f0-9]{64}$/.test(search.invite)
         ? search.invite
         : undefined,
+    // Zurück zum Eltern-Dashboard, wenn die Anmeldung von dort (oder aus einer Eltern-Mail) kam.
+    next: guardianReturnPath(search.next),
   }),
   component: AuthPage,
 });
 
 function AuthPage() {
-  const { t, tm } = useI18n();
+  // Die Anrede gilt schon beim Ausfüllen: So hört man gleich, wie es klingt.
+  const { t, tm, locale, address, setAddress } = useI18n();
   const { user } = useAuth();
   const navigate = useNavigate();
-  const { mode: initialMode, role: initialRole, invite } = Route.useSearch();
+  const { mode: initialMode, role: initialRole, invite, next } = Route.useSearch();
   // Kommt jemand von der Startseite mit vorgewählter Rolle, geht es direkt zur Registrierung.
   const [mode, setMode] = useState<"signin" | "signup" | "reset">(
     initialMode === "reset" ? "reset" : initialMode === "signup" || initialRole ? "signup" : "signin",
@@ -54,7 +61,7 @@ function AuthPage() {
   const [fullName, setFullName] = useState("");
   const [role, setRole] = useState<"helper" | "customer" | "guardian" | null>(initialRole ?? null);
   const isGuardianSignup = role === "guardian";
-  const afterAuthUrl = invite ? `/eltern-einladung/${invite}` : "/dashboard";
+  const afterAuthUrl = invite ? `/eltern-einladung/${invite}` : (next ?? "/dashboard");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -62,12 +69,18 @@ function AuthPage() {
   // Nach dem Absenden zählt nur noch das Postfach: Das Formular weicht einer Seite mit dem nächsten Schritt.
   const [sent, setSent] = useState(false);
   const [sentAgain, setSentAgain] = useState(false);
+  // Das Formular ist weg, also geht es für Tastatur und Screenreader bei der neuen Überschrift weiter.
+  const sentTitle = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (sent) sentTitle.current?.focus();
+  }, [sent]);
 
   useEffect(() => {
     if (!user) return;
     if (invite) navigate({ to: "/eltern-einladung/$token", params: { token: invite } });
+    else if (next) navigate({ href: next });
     else navigate({ to: "/dashboard" });
-  }, [user, navigate, invite]);
+  }, [user, navigate, invite, next]);
 
   // Kommt jemand von Google oder aus einer E-Mail mit einem Fehler zurück, steht der Grund hinter dem #.
   useEffect(() => {
@@ -131,12 +144,16 @@ function AuthPage() {
           return;
         }
         if (!role) throw new Error("Bitte wähle, ob du helfen oder Hilfe finden möchtest.");
+        if (locale === "de" && !address) {
+          setError(t("address.missing"));
+          return;
+        }
         const { data, error } = await supabase.auth.signUp({
           email,
           password,
           options: {
             emailRedirectTo: window.location.origin + afterAuthUrl,
-            data: { full_name: nameCheck.value, signup_role: role },
+            data: { full_name: nameCheck.value, signup_role: role, ...(address && { address }) },
           },
         });
         if (error) throw error;
@@ -179,7 +196,7 @@ function AuthPage() {
     return (
       <AuthLayout progress={1}>
           <MailCheck className="size-10 text-primary" strokeWidth={1.5} />
-          <h1 className="mt-4 font-brand text-4xl">{t("auth.sent.title")}</h1>
+          <h1 ref={sentTitle} tabIndex={-1} className="mt-4 font-brand text-4xl outline-none">{t("auth.sent.title")}</h1>
           <p className="mt-3" role="status">
             {mode === "reset" ? t("auth.reset.sent") : t("auth.sent.signup")}
           </p>
@@ -187,7 +204,7 @@ function AuthPage() {
             {t("auth.sent.to")} <strong className="break-all text-foreground">{email}</strong>
           </p>
           {mode === "signup" && <p className="mt-2 text-sm text-muted-foreground">{t("auth.sent.spam")}</p>}
-          {sentAgain && <p className="mt-4 text-sm font-medium text-success">{t("auth.sent.againDone")}</p>}
+          {sentAgain && <p role="status" className="mt-4 text-sm font-medium text-success">{t("auth.sent.againDone")}</p>}
           {error && (
             <p role="alert" className="mt-4 text-sm text-destructive">
               {tm(error)}
@@ -212,7 +229,7 @@ function AuthPage() {
       ? [email]
       : mode === "signin"
         ? [email, password]
-        : [...(isGuardianSignup ? [] : [role]), fullName, email, password];
+        : [...(locale === "de" ? [address] : []), ...(isGuardianSignup ? [] : [role]), fullName, email, password];
   const progress = steps.filter(Boolean).length / steps.length;
 
   return (
@@ -221,7 +238,7 @@ function AuthPage() {
           <button
             type="button"
             onClick={() => switchMode("signin")}
-            className="-ml-1 mb-3 inline-flex min-h-10 items-center gap-1.5 rounded-md px-1 text-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="-ml-1 mb-3 inline-flex min-h-11 items-center gap-1.5 rounded-md px-1 text-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <ArrowLeft className="size-4" />
             {t("auth.back")}
@@ -238,6 +255,7 @@ function AuthPage() {
               {t("auth.closed")}
             </p>
           )}
+          {mode === "signup" && <AddressChoice value={address} onChange={setAddress} />}
           {mode === "signup" && isGuardianSignup && (
             <p className="rounded-lg border border-primary/30 bg-card/70 p-3 text-sm">{t("auth.guardianHint")}</p>
           )}
@@ -307,7 +325,7 @@ function AuthPage() {
                 <button
                   type="button"
                   onClick={() => switchMode("reset")}
-                  className="-mb-2 inline-flex min-h-10 items-center text-sm text-primary underline underline-offset-4 hover:no-underline"
+                  className="-mb-2 inline-flex min-h-11 items-center text-sm text-primary underline underline-offset-4 hover:no-underline"
                 >
                   {t("auth.forgot")}
                 </button>
@@ -328,7 +346,8 @@ function AuthPage() {
                   ? t("auth.signin")
                   : t("auth.signup")}
           </Button>
-          {mode !== "reset" && !(mode === "signup" && signupClosed) && (
+          {/* Ein neues Eltern-Konto über Google wüsste nichts von den Eltern und fragte nach Helfer oder Kunde. */}
+          {mode !== "reset" && !(mode === "signup" && (signupClosed || isGuardianSignup)) && (
             <>
               {/* Am Handy kann hier schon der Baum dahinter stehen: statt Linien ein kleiner Fleck Himmel hinter dem Wort. */}
               <div className="flex items-center justify-center gap-3 text-sm text-muted-foreground lg:before:h-px lg:before:flex-1 lg:before:bg-current lg:before:opacity-40 lg:after:h-px lg:after:flex-1 lg:after:bg-current lg:after:opacity-40">
@@ -341,6 +360,10 @@ function AuthPage() {
             </>
           )}
         </form>
+        {/* Eltern kommen mit einem festen Anliegen aus einer Einladung oder Mail, für sie ist das nichts. */}
+        {mode !== "reset" && !invite && !next && !isGuardianSignup && (
+          <GuestButton side={role === "helper" ? "helper" : "customer"} className="mt-4" />
+        )}
     </AuthLayout>
   );
 }

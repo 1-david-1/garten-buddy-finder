@@ -3,13 +3,15 @@ import { createFileRoute } from "@tanstack/react-router";
 import { SiteNav } from "@/components/site-nav";
 import { SiteFooter } from "@/components/site-footer";
 import { LAST_FRAME } from "@/components/landing/garden-film";
-import { GardenImage, GardenStage } from "@/components/landing/garden-timeline";
+import { GardenImage } from "@/components/landing/garden-image";
+import { GardenStage } from "@/components/landing/garden-timeline";
 import { TwoWays } from "@/components/landing/price-cards";
 import { FoldCards } from "@/components/landing/fold-cards";
 import { HelperLevels } from "@/components/landing/helper-levels";
 import { HowItWorks } from "@/components/landing/how-it-works";
 import { GardenJobs } from "@/components/landing/garden-jobs";
 import { EDGE } from "@/components/landing/scroll";
+import { GuestLine } from "@/components/guest/guest-entry";
 import { Signpost } from "@/components/landing/signpost";
 import { YouthSafety } from "@/components/landing/youth-safety";
 import { useI18n } from "@/lib/i18n";
@@ -136,6 +138,7 @@ function Finale() {
           <h2 className="font-brand text-3xl leading-tight [text-wrap:balance] md:text-5xl">{t("lp.end.title")}</h2>
           <p className="mb-7 mt-3 text-lg text-muted-foreground">{t("lp.end.body")}</p>
           <Signpost />
+          <GuestLine className="mt-12" />
         </div>
         <div className="pb-6">
           <GardenImage

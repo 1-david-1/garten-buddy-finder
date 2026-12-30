@@ -277,7 +277,7 @@ function SellDashboard() {
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                        <div className="flex min-w-0 flex-wrap items-center gap-2">
                           {auctionEnded && (
                             <Button
                               size="sm"

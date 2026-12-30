@@ -44,7 +44,7 @@ function JobApprovalPage() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-2xl px-4 py-12">
+      <main lang="de" className="mx-auto max-w-2xl px-4 py-12">
         {query.isLoading && <p className="text-muted-foreground">Lädt…</p>}
 
         {(query.isError || data?.state === "invalid") && (

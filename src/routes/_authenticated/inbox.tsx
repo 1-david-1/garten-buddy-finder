@@ -1,9 +1,12 @@
+import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, redirect, Link } from "@tanstack/react-router";
 import { createServerFn, useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
 import { useAppNavItems } from "@/lib/use-app-nav";
+import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Bell, Calendar, MessageSquare, Tag, Info, Check, Circle } from "lucide-react";
 import { toast } from "sonner";
@@ -103,11 +106,15 @@ function InboxPage() {
   const { t, tm, intl } = useI18n();
   const respondFn = useServerFn(respondToBooking);
   const markReadFn = useServerFn(markNotificationsRead);
+  const queryClient = useQueryClient();
+  const [busy, setBusy] = useState(false);
   const respond = async (gigId: string, accept: boolean, expectedScheduledAt?: string | null) => {
+    setBusy(true);
     try {
       await respondFn({ data: { gigId, accept, expectedScheduledAt } });
       window.location.reload();
     } catch (e) {
+      setBusy(false);
       toast.error(tm((e as Error).message));
     }
   };
@@ -170,7 +177,7 @@ function InboxPage() {
           >
             {t("app.inbox.requests")}
             {loaderData.bookingRequests.length > 0 && (
-              <span className="ml-2 flex h-5 w-5 items-center justify-center rounded-full bg-destructive text-xs text-destructive-foreground">
+              <span className="ml-2 flex h-5 w-5 items-center justify-center rounded-full bg-sun text-xs font-semibold text-[#16241b]">
                 {loaderData.bookingRequests.length}
               </span>
             )}
@@ -178,21 +185,27 @@ function InboxPage() {
         </TabsList>
 
         <TabsContent value="notifications" className="space-y-4">
+          {unreadCount > 0 && (
           <div className="flex justify-end mb-4">
-            <button 
-              className="text-sm text-muted-foreground hover:text-foreground flex items-center gap-1 transition-colors"
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={busy}
               onClick={async () => {
+                setBusy(true);
                 try {
                   await markReadFn({ data: { all: true } });
                   window.location.reload();
                 } catch (e) {
+                  setBusy(false);
                   toast.error(tm((e as Error).message));
                 }
               }}
             >
               <Check className="w-4 h-4" />{" "}{t("app.inbox.markAllAsRead")}
-            </button>
+            </Button>
           </div>
+          )}
 
           {loaderData.notifications.length === 0 ? (
             <div className="text-center py-12 bg-muted/30 rounded-lg border border-dashed border-border/50">
@@ -213,7 +226,9 @@ function InboxPage() {
                       if (!notification.link) e.preventDefault();
                       if (isUnread) {
                         // nicht warten: Die Seite öffnet sich auch, wenn das Markieren scheitert
-                        markReadFn({ data: { notificationId: notification.id } }).catch(() => {});
+                        markReadFn({ data: { notificationId: notification.id } })
+                          .then(() => queryClient.invalidateQueries({ queryKey: ["notifications"] }))
+                          .catch(() => {});
                       }
                     }}
                     className={cn(
@@ -242,7 +257,8 @@ function InboxPage() {
                       </div>
                       {isUnread && (
                         <div className="flex items-center">
-                          <Circle className="w-3 h-3 fill-primary text-primary" />
+                          <Circle aria-hidden className="w-3 h-3 fill-primary text-primary" />
+                          <span className="sr-only">{t("app.notificationBell.unread")}</span>
                         </div>
                       )}
                     </div>
@@ -282,38 +298,38 @@ function InboxPage() {
                   </div>
 
                   <div className="bg-muted/30 rounded-lg p-4 space-y-2 text-sm">
-                    <div className="flex justify-between">
+                    <div className="flex justify-between gap-4 [&>:last-child]:min-w-0 [&>:last-child]:break-words [&>:last-child]:text-right">
                       <span className="text-muted-foreground">{t("app.common.service")}</span>
                       <span className="font-medium">
                         {tm(SERVICE_TYPES.find((s) => s.value === booking.service_type)?.label) ?? booking.service_type}
                       </span>
                     </div>
                     {booking.description && (
-                      <div className="flex justify-between">
+                      <div className="flex justify-between gap-4 [&>:last-child]:min-w-0 [&>:last-child]:break-words [&>:last-child]:text-right">
                         <span className="text-muted-foreground">{t("app.inbox.description")}</span>
                         <span className="font-medium">{tm(booking.description)}</span>
                       </div>
                     )}
                     {booking.scheduled_at && (
                       <>
-                        <div className="flex justify-between">
+                        <div className="flex justify-between gap-4 [&>:last-child]:min-w-0 [&>:last-child]:break-words [&>:last-child]:text-right">
                           <span className="text-muted-foreground">{t("app.inbox.date")}</span>
                           <span className="font-medium">{formatDate(booking.scheduled_at)}</span>
                         </div>
-                        <div className="flex justify-between">
+                        <div className="flex justify-between gap-4 [&>:last-child]:min-w-0 [&>:last-child]:break-words [&>:last-child]:text-right">
                           <span className="text-muted-foreground">{t("app.inbox.time")}</span>
                           <span className="font-medium">{formatTime(booking.scheduled_at)}</span>
                         </div>
                       </>
                     )}
                     {booking.address ? (
-                      <div className="flex justify-between">
+                      <div className="flex justify-between gap-4 [&>:last-child]:min-w-0 [&>:last-child]:break-words [&>:last-child]:text-right">
                         <span className="text-muted-foreground">{t("app.common.address")}</span>
                         <span className="font-medium">{booking.address}</span>
                       </div>
                     ) : (
                       <div>
-                        <div className="flex justify-between">
+                        <div className="flex justify-between gap-4 [&>:last-child]:min-w-0 [&>:last-child]:break-words [&>:last-child]:text-right">
                           <span className="text-muted-foreground">{t("app.inbox.location")}</span>
                           <span className="font-medium">{publicLocationLabel(booking.district)}</span>
                         </div>
@@ -330,22 +346,25 @@ function InboxPage() {
 
                   <ContractNotice partner="customer" />
                   <div className="flex gap-3 pt-2">
-                    <button
-                      className="flex-1 py-2 px-4 rounded-lg bg-secondary text-secondary-foreground hover:bg-secondary/80 transition-colors font-medium border border-border/50"
+                    <Button
+                      variant="outline"
+                      className="flex-1"
+                      disabled={busy}
                       onClick={async () => {
                         await respond(booking.id, false);
                       }}
                     >
                       {t("app.common.decline")}
-                    </button>
-                    <button
-                      className="flex-1 py-2 px-4 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 transition-colors font-medium"
+                    </Button>
+                    <Button
+                      className="flex-1"
+                      disabled={busy}
                       onClick={async () => {
                         await respond(booking.id, true, booking.scheduled_at);
                       }}
                     >
                       {t("app.common.accept")}
-                    </button>
+                    </Button>
                   </div>
                 </div>
               ))}

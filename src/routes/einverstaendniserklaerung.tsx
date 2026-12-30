@@ -45,7 +45,7 @@ function ConsentTemplatePage() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-3xl space-y-6 px-4 py-10 print:py-0">
+      <main lang="de" className="mx-auto max-w-3xl space-y-6 px-4 py-10 print:py-0">
         <h1 className="font-brand text-3xl print:text-2xl">
           Einverständniserklärung der Eltern
         </h1>

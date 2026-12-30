@@ -11,6 +11,8 @@ import {
   Clock,
   Send,
 } from "lucide-react";
+import { useGuest } from "@/components/guest/guest-context";
+import { useReturnFocus } from "@/components/guest/use-return-focus";
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
 import { useAppNavItems } from "@/lib/use-app-nav";
 import { Card, CardContent } from "@/components/ui/card";
@@ -82,6 +84,7 @@ function timeAgo(dateStr: string, t: ReturnType<typeof useI18n>["t"]): string {
 function MarketplacePage() {
   const { t, tm, intl } = useI18n();
   const queryClient = useQueryClient();
+  const guest = useGuest();
   const [locationFilter, setLocationFilter] = useState("");
   const [serviceFilter, setServiceFilter] = useState("all");
   const [selectedGig, setSelectedGig] = useState<any | null>(null);
@@ -184,6 +187,7 @@ function MarketplacePage() {
     },
   });
 
+  const bidFocus = useReturnFocus();
   const { navItems } = useAppNavItems();
 
   const gigs = gigsQuery.data?.gigs ?? [];
@@ -215,6 +219,7 @@ function MarketplacePage() {
       {/* Tabs */}
       <div className="flex gap-2 mb-6">
         <button
+          aria-pressed={activeTab === "browse"}
           onClick={() => setActiveTab("browse")}
           className={`min-h-11 rounded-full border px-4 text-sm ${
             activeTab === "browse"
@@ -230,6 +235,7 @@ function MarketplacePage() {
           )}
         </button>
         <button
+          aria-pressed={activeTab === "my-bids"}
           onClick={() => setActiveTab("my-bids")}
           className={`min-h-11 rounded-full border px-4 text-sm ${
             activeTab === "my-bids"
@@ -246,11 +252,11 @@ function MarketplacePage() {
           {/* Filter */}
           <div data-tour="job-search" className="mb-6 grid gap-3 sm:grid-cols-2">
               <div>
-                <Label className="mb-1.5 block">
+                <Label htmlFor="market-service" className="mb-1.5 block">
                   {t("app.common.typeOfWork2")}
                 </Label>
                 <Select value={serviceFilter} onValueChange={setServiceFilter}>
-                  <SelectTrigger >
+                  <SelectTrigger id="market-service">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -264,12 +270,13 @@ function MarketplacePage() {
                 </Select>
               </div>
               <div>
-                <Label className="mb-1.5 block">
+                <Label htmlFor="market-place" className="mb-1.5 block">
                   {t("app.marketplace.placePostalCode")}
                 </Label>
                 <div className="relative">
                   <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground" />
                   <Input
+                    id="market-place"
                     className="pl-8"
                     placeholder={t("app.marketplace.eGWiehreOrHerdern")}
                     value={locationFilter}
@@ -302,6 +309,7 @@ function MarketplacePage() {
                   key={gig.id}
                   className="border-border bg-card cursor-pointer transition hover:border-primary/50"
                   onClick={() => {
+                    if (guest) return guest.ask("customer");
                     setSelectedGig(gig);
                     setBidAmount(String(gig.budget_cents / 100));
                   }}
@@ -312,9 +320,15 @@ function MarketplacePage() {
 
                       <div className="flex-1 min-w-0">
                         <div className="flex items-start justify-between gap-2">
-                          <div>
-                            <h3 className="font-semibold leading-snug">
-                              {tm(gig.title)}
+                          <div className="min-w-0">
+                            <h3 className="hyphens-auto [hyphenate-limit-chars:12_4_4] break-words font-semibold leading-snug">
+                              {/* Der Klick läuft zur Karte weiter. So ist sie auch mit Tastatur und Screenreader erreichbar. */}
+                              <button
+                                type="button"
+                                className="max-w-full rounded-sm text-left [overflow-wrap:anywhere] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                              >
+                                {tm(gig.title)}
+                              </button>
                             </h3>
                             <p className="text-xs text-muted-foreground mt-0.5">
                               {tm(SERVICE_LABELS[gig.service_type]) ??
@@ -468,9 +482,11 @@ function MarketplacePage() {
                         {t("app.marketplace.yourBidCounteroffer", { bidcents: formatEuros(neg.bid_cents, intl), counterbidcents: formatEuros(neg.counter_bid_cents, intl) })}
                       </p>
                       {rebidId === neg.id ? (
-                        <div className="flex gap-2">
+                        <div className="flex flex-wrap gap-2">
                           <Input
                             type="number"
+                            aria-label={t("app.common.newBid")}
+                            className="min-w-0 basis-full"
                             min="1"
                             step="0.5"
                             placeholder={t("app.common.newBid")}
@@ -503,7 +519,10 @@ function MarketplacePage() {
                           >
                             {t("app.marketplace.acceptCounteroffer", { counterbidcents: formatEuros(neg.counter_bid_cents, intl) })}
                           </Button>
-                          <Button size="sm" variant="outline" onClick={() => setRebidId(neg.id)}>
+                          <Button size="sm" variant="outline" onClick={() => {
+                            setRebidAmount("");
+                            setRebidId(neg.id);
+                          }}>
                             {t("app.common.newBid2")}
                           </Button>
                           <Button
@@ -544,7 +563,7 @@ function MarketplacePage() {
         open={!!selectedGig}
         onOpenChange={(open) => !open && setSelectedGig(null)}
       >
-        <DialogContent className="max-w-lg">
+        <DialogContent {...bidFocus} className="max-w-lg">
           <DialogHeader>
             <DialogTitle>{t("app.marketplace.makeAnOffer")}</DialogTitle>
             <DialogDescription>{tm(selectedGig?.title)}</DialogDescription>
@@ -561,7 +580,7 @@ function MarketplacePage() {
                   </div>
                   <div className="flex items-center gap-1.5">
                     <Clock className="size-3.5" />
-                    {t("app.marketplace.hrsPlanned", { x: selectedGig.duration_minutes / 60 })}
+                    {t("app.marketplace.hrsPlanned", { x: (selectedGig.duration_minutes / 60).toLocaleString(intl) })}
                   </div>
                   {selectedGig.scheduled_at && (
                     <div className="flex items-center gap-1.5">
@@ -627,20 +646,20 @@ function MarketplacePage() {
                   <div className="rounded-lg border border-border bg-muted/50 p-3 text-xs space-y-1">
                     <div className="flex justify-between text-muted-foreground">
                       <span>{t("app.marketplace.yourOffer2")}</span>
-                      <span>{bidEuros.toFixed(2)} €</span>
+                      <span>{formatEuros(bidEuros * 100, intl)}</span>
                     </div>
                     <div className="flex justify-between text-muted-foreground">
                       <span>
                         {t("app.marketplace.platformFee", { x: Math.round(PLATFORM_FEE_HELPER_RATE * 100) })}
                       </span>
                       <span>
-                        -{(bidEuros * PLATFORM_FEE_HELPER_RATE).toFixed(2)} €
+                        {formatEuros(-bidEuros * PLATFORM_FEE_HELPER_RATE * 100, intl)}
                       </span>
                     </div>
                     <div className="flex justify-between font-semibold text-primary border-t border-border pt-1">
                       <span>{t("app.marketplace.youReceive")}</span>
                       <span>
-                        {(bidEuros * (1 - PLATFORM_FEE_HELPER_RATE)).toFixed(2)} €
+                        {formatEuros(bidEuros * (1 - PLATFORM_FEE_HELPER_RATE) * 100, intl)}
                       </span>
                     </div>
                   </div>
@@ -648,7 +667,7 @@ function MarketplacePage() {
                   <div className="rounded-lg border border-border bg-muted/50 p-3 text-xs">
                     <div className="flex justify-between font-semibold text-primary">
                       <span>{t("app.marketplace.youReceive")}</span>
-                      <span>{bidEuros.toFixed(2)} €</span>
+                      <span>{formatEuros(bidEuros * 100, intl)}</span>
                     </div>
                     <p className="mt-1 text-muted-foreground">
                       {t("app.marketplace.noPlatformFeeGreenmatchIs")}

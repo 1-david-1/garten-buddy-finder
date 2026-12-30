@@ -16,6 +16,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { QueryErrorCard } from "@/components/query-error-card";
 import { SafetyActions } from "@/components/safety-actions";
+import { TrustBadge } from "@/components/trust-badge";
 import { useAuth } from "@/lib/auth";
 import { getHelperProfile } from "@/lib/profile.functions";
 import { startConversation } from "@/lib/messaging.functions";
@@ -39,8 +40,13 @@ const ROLE_LABELS: Record<string, string> = {
 };
 
 function StarRating({ value }: { value: number }) {
+  const { t, intl } = useI18n();
   return (
-    <div className="flex items-center gap-0.5">
+    <div
+      role="img"
+      aria-label={t("app.common.of5Stars", { x: value.toLocaleString(intl, { maximumFractionDigits: 1 }) })}
+      className="flex shrink-0 items-center gap-0.5"
+    >
       {[1, 2, 3, 4, 5].map((n) => (
         <Star
           key={n}
@@ -116,7 +122,7 @@ function HelperProfilePage() {
     );
   }
 
-  const { profile, roles, reviews, avgRating, reviewCount, activeListings, canMessage } =
+  const { profile, roles, reviews, avgRating, reviewCount, trustLevel, activeListings, canMessage } =
     data;
   const isOwnProfile = user?.id === helperId;
   const visibleReviews = showAllReviews ? reviews : reviews.slice(0, 3);
@@ -127,14 +133,14 @@ function HelperProfilePage() {
       navItems={navItems}
       activeKey="find-helpers"
     >
-      <div className="grid gap-6 lg:grid-cols-3">
-        <div className="lg:col-span-2 space-y-4">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <div className="min-w-0 space-y-4 lg:col-span-2">
           <Card className="border-border bg-card">
             <CardContent className="pt-[var(--card-pad)] space-y-3">
               <div className="flex items-start justify-between gap-3 flex-wrap">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h1 className="font-brand text-3xl">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h1 className="min-w-0 break-words font-brand text-3xl">
                       {profile.display_name}
                     </h1>
                     {profile.verified_at && (
@@ -158,17 +164,22 @@ function HelperProfilePage() {
                       </span>
                     )}
                   </div>
+                  {trustLevel && (
+                    <div className="mt-4">
+                      <TrustBadge level={trustLevel} size="lg" />
+                    </div>
+                  )}
                 </div>
                 {avgRating !== null && (
                   <div className="text-right">
                     <div className="flex items-center gap-1.5 justify-end">
                       <StarRating value={avgRating} />
                       <span className="text-sm font-semibold">
-                        {avgRating.toFixed(1)}
+                        {avgRating.toLocaleString(intl, { maximumFractionDigits: 1 })}
                       </span>
                     </div>
                     <p className="text-xs text-muted-foreground">
-                      {t("app.helperProfile.reviews", { reviewCount })}
+                      {t(reviewCount === 1 ? "app.helperProfile.oneReview" : "app.helperProfile.reviews", { reviewCount })}
                     </p>
                   </div>
                 )}
@@ -191,7 +202,7 @@ function HelperProfilePage() {
             <Card className="border-border bg-card">
               <CardContent className="pt-[var(--card-pad)]">
                 <h3 className="font-semibold mb-3">{t("app.helperProfile.activeListings")}</h3>
-                <div className="grid gap-3 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   {activeListings.map((listing) => (
                     <Link
                       key={listing.id}
@@ -277,16 +288,8 @@ function HelperProfilePage() {
         </div>
 
         <div>
-          <Card className="border-border bg-card sticky top-4">
+          <Card className="border-border bg-card lg:sticky lg:top-20">
             <CardContent className="pt-[var(--card-pad)] space-y-4">
-              <div>
-                <p className="text-xs text-muted-foreground">
-                  {t("app.helperProfile.trustScore")}
-                </p>
-                <p className="text-2xl font-bold text-primary">
-                  {profile.trust_score}
-                </p>
-              </div>
               {!isOwnProfile && !canMessage && (
                 <p className="text-xs text-muted-foreground">
                   {t("app.helperProfile.toProtectTeensTheChat")}
@@ -303,7 +306,7 @@ function HelperProfilePage() {
                 </Button>
               )}
               {!isOwnProfile && (
-                <div className="border-t border-border pt-3">
+                <div className="border-t border-border pt-3 first:border-t-0 first:pt-0">
                   <p className="mb-2 text-xs text-muted-foreground">{t("app.common.safety")}</p>
                   <SafetyActions userId={helperId} userName={profile.display_name || t("app.common.helper")} />
                 </div>

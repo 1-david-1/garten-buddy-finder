@@ -1,7 +1,7 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { BadgeCheck, Clock, Loader2, PauseCircle, PlayCircle, ShieldAlert } from "lucide-react";
 import { toast } from "sonner";
 import { SiteNav } from "@/components/site-nav";
@@ -29,9 +29,11 @@ import {
 } from "@/lib/guardian.functions";
 import { VERIFICATION_STATUS_LABEL } from "@/lib/verification-status";
 import { useAuth } from "@/lib/auth";
+import { guardianReturnPath } from "@/lib/guardian-return-path";
 import { acceptGuardianInviteFn, decideOfferAsGuardianFn } from "@/lib/guardian.functions";
 import type { GuardianApprovalItem, GuardianChildOverview } from "@/lib/server/guardian.server";
 import type { GuardianOfferItem } from "@/lib/server/youth-offers.server";
+import { AddressCard } from "@/components/address-choice";
 import { useI18n } from "@/lib/i18n";
 
 /**
@@ -78,7 +80,7 @@ function decisionError(e: unknown, t: (key: string) => string): string {
 }
 
 function GuardianPage() {
-  const { t } = useI18n();
+  const { t, tm } = useI18n();
   useEffect(() => {
     document.title = t("app.parents.pageTitle");
   }, [t]);
@@ -110,21 +112,28 @@ function GuardianPage() {
           <p className="mt-2 text-muted-foreground">
             {t("app.parents.hereYouSeeAllJob")}
           </p>
-          {query.data && <TourStartButton tour="guardian" className="mt-4" />}
+          {query.data && !query.data.isChildAccount && <TourStartButton tour="guardian" className="mt-4" />}
         </div>
 
         {query.isLoading && <p className="text-sm text-muted-foreground">{t("app.common.loading2")}</p>}
         {query.isError && <QueryErrorCard error={query.error} />}
 
-        {query.data && <GuardianVerificationBlock verification={query.data.verification} onChanged={() => query.refetch()} />}
+        {query.data && !query.data.isChildAccount && (
+          <GuardianVerificationBlock verification={query.data.verification} onChanged={() => query.refetch()} />
+        )}
 
         {query.data && query.data.children.length === 0 && (
           <Card data-tour="guardian-no-child" className="border-border bg-card">
             <CardContent className="space-y-2 py-8 text-center text-sm text-muted-foreground">
-              <p>{t("app.parents.noChildIsLinkedTo")}</p>
-              <p>
-                {t("app.parents.toLinkOneOpenYour")}
-              </p>
+              {query.data.isChildAccount ? (
+                <p>{t("app.parents.childAccountSignedIn")}</p>
+              ) : (
+                <>
+                  <p>{t("app.parents.noChildIsLinkedTo")}</p>
+                  <p>{t("app.parents.toLinkOneOpenYour")}</p>
+                </>
+              )}
+              <SwitchAccount email={user?.email} />
             </CardContent>
           </Card>
         )}
@@ -135,11 +144,34 @@ function GuardianPage() {
 
         <YouthProtectionRules />
         <p className="text-xs text-muted-foreground">
-          Höchstarbeitszeit und Uhrzeit prüft die Plattform automatisch; den Schulunterricht und die
-          Eignung der Tätigkeit prüfen Sie bei jeder Freigabe. Bei akuter Gefahr: Notruf 112. Beratung für
-          Kinder und Jugendliche: „Nummer gegen Kummer“, 116 111.
+          {tm("Höchstarbeitszeit und Uhrzeit prüft die Plattform automatisch; den Schulunterricht und die Eignung der Tätigkeit prüfen Sie bei jeder Freigabe. Bei akuter Gefahr: Notruf 112. Beratung für Kinder und Jugendliche: „Nummer gegen Kummer“, 116 111.")}
         </p>
+        {query.data && !query.data.isChildAccount && <AddressCard />}
       </main>
+    </div>
+  );
+}
+
+/** Zeigt, welches Konto angemeldet ist, und führt nach dem Wechsel zurück zur selben Freigabe. */
+function SwitchAccount({ email }: { email: string | undefined }) {
+  const { t } = useI18n();
+  const { signOut } = useAuth();
+  const navigate = useNavigate();
+  const href = useRouterState({ select: (s) => s.location.href });
+  const switchAccount = useMutation({
+    mutationFn: async () => {
+      const next = guardianReturnPath(href) ?? "/eltern";
+      await signOut();
+      await navigate({ to: "/auth", search: { next } });
+    },
+  });
+  return (
+    <div className="space-y-3 pt-2">
+      {email && <p className="break-words">{t("app.parents.signedInAs", { email })}</p>}
+      <Button className="h-auto min-h-11 whitespace-normal" disabled={switchAccount.isPending} onClick={() => switchAccount.mutate()}>
+        {switchAccount.isPending && <Loader2 className="mr-2 size-4 animate-spin" />}
+        {t("app.parents.switchAccount")}
+      </Button>
     </div>
   );
 }
@@ -438,6 +470,7 @@ function ApprovalCard({
   const decideFn = useServerFn(decideJobAsGuardian);
   const { request: focusId, aktion } = Route.useSearch();
   const focused = focusId === item.requestId;
+  const card = useScrollTo(focused);
   const standingFn = useServerFn(setStandingApprovalFn);
   const [confirmed, setConfirmed] = useState(false);
   const [remember, setRemember] = useState<RememberValue>("none");
@@ -480,8 +513,9 @@ function ApprovalCard({
 
   return (
     <Card
+      ref={card}
       id={`request-${item.requestId}`}
-      className={`bg-card ${focused ? "border-primary ring-2 ring-primary/40" : "border-border"}`}
+      className={`scroll-mt-20 bg-card ${focused ? "border-primary ring-2 ring-primary/40" : "border-border"}`}
     >
       <CardContent className="space-y-4 pt-[var(--card-pad)]">
         {focused && aktion && (
@@ -519,9 +553,7 @@ function ApprovalCard({
           <Row label={t("app.parents.identifiableRisks")} value={job.risks} />
         </dl>
         <p className="text-xs text-muted-foreground">
-          Keine Reaktion gilt nicht als Zustimmung. Ändern sich Ort, Zeit, Tätigkeit, Auftraggeber oder andere
-          wesentliche Bedingungen, ist eine neue Zustimmung nötig. Ihr Kind kann den Auftrag jederzeit abbrechen.
-          Bei akuter Gefahr: Notruf 112.
+          {tm("Keine Reaktion gilt nicht als Zustimmung. Ändern sich Ort, Zeit, Tätigkeit, Auftraggeber oder andere wesentliche Bedingungen, ist eine neue Zustimmung nötig. Ihr Kind kann den Auftrag jederzeit abbrechen. Bei akuter Gefahr: Notruf 112.")}
         </p>
 
         {item.status === "pending" && (
@@ -577,10 +609,9 @@ function ApprovalCard({
         )}
         {item.status === "approved" && !hasCustomerStanding && (
           <div className="rounded-lg border border-border p-3 text-sm">
-            <p className="font-medium">Müssen Sie bei {job.customerName} jedes Mal neu freigeben?</p>
+            <p className="font-medium">{tm(`Müssen Sie bei ${job.customerName} jedes Mal neu freigeben?`)}</p>
             <p className="mb-2 text-xs text-muted-foreground">
-              Sie können {job.customerName} dauerhaft erlauben, Aufträge für {child.childName} zu vergeben. Sie werden dann nur noch
-              per E-Mail informiert und können es jederzeit widerrufen.
+              {tm(`Sie können ${job.customerName} dauerhaft erlauben, Aufträge für ${child.childName} zu vergeben. Sie werden dann nur noch per E-Mail informiert und können es jederzeit widerrufen.`)}
               {needsAck ? " Gilt auch für Tätigkeiten mit erhöhtem Risiko wie diese, unter denselben Bedingungen." : ""}
             </p>
             <Button size="sm" variant="outline" className="h-auto min-h-9 max-w-full whitespace-normal py-2 text-left" disabled={alwaysAllow.isPending} onClick={() => alwaysAllow.mutate()}>
@@ -613,11 +644,21 @@ const OFFER_STATUS_LABEL: Record<GuardianOfferItem["status"], string> = {
   expired: "app.common.expired",
 };
 
+/** Aus einer E-Mail geöffnet: Die gemeinte Karte kann weit unten stehen. */
+function useScrollTo(focused: boolean) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (focused) ref.current?.scrollIntoView({ block: "start" });
+  }, [focused]);
+  return ref;
+}
+
 function OfferCard({ item, onDone }: { item: GuardianOfferItem; onDone: () => void }) {
   const { t, tm } = useI18n();
   const decideFn = useServerFn(decideOfferAsGuardianFn);
   const { angebot } = Route.useSearch();
   const focused = angebot === item.approvalId;
+  const card = useScrollTo(focused);
   const [confirmed, setConfirmed] = useState(false);
   const [remember, setRemember] = useState<RememberValue>("none");
   const needsAck = requiresParentAcknowledgement(item.serviceType);
@@ -652,8 +693,9 @@ function OfferCard({ item, onDone }: { item: GuardianOfferItem; onDone: () => vo
 
   return (
     <Card
+      ref={card}
       id={`offer-${item.approvalId}`}
-      className={`bg-card ${focused ? "border-primary ring-2 ring-primary/40" : "border-border"}`}
+      className={`scroll-mt-20 bg-card ${focused ? "border-primary ring-2 ring-primary/40" : "border-border"}`}
     >
       <CardContent className="space-y-4 pt-[var(--card-pad)]">
         <div className="flex flex-wrap items-start justify-between gap-2">
@@ -741,7 +783,7 @@ function OfferCard({ item, onDone }: { item: GuardianOfferItem; onDone: () => vo
 
 /** Dauerfreigaben: bei diesen Aufträgen/Auftraggebern wird nicht mehr nachgefragt. Jederzeit widerrufbar. */
 function StandingApprovals({ child, onDone }: { child: GuardianChildOverview; onDone: () => void }) {
-  const { t, intl } = useI18n();
+  const { t, tm, intl } = useI18n();
   const revokeFn = useServerFn(revokeStandingApprovalFn);
   const setFn = useServerFn(setStandingApprovalFn);
   const revoke = useMutation({
@@ -762,13 +804,11 @@ function StandingApprovals({ child, onDone }: { child: GuardianChildOverview; on
     <div className="space-y-3">
       <h3 className="font-brand text-lg">{t("app.parents.standingApprovals")}</h3>
       <p className="text-xs text-muted-foreground">
-        Hier legen Sie fest, wo Sie nicht mehr gefragt werden möchten. Sie bekommen dann nur eine Info-Mail. Uhrzeit-
-        und Dauer-Regeln (08:00–18:00 Uhr, höchstens 2 Stunden) sowie gesperrte Tätigkeiten gelten immer weiter.
+        {tm("Hier legen Sie fest, wo Sie nicht mehr gefragt werden möchten. Sie bekommen dann nur eine Info-Mail. Uhrzeit- und Dauer-Regeln (08:00–18:00 Uhr, höchstens 2 Stunden) sowie gesperrte Tätigkeiten gelten immer weiter.")}
       </p>
       {child.standing.length === 0 ? (
         <p className="text-sm text-muted-foreground">
-          Keine Dauerfreigaben. Sie können sie bei einer Freigabe wählen („Wie soll es weitergehen?“) oder bei einem
-          freigegebenen Auftrag („Für diesen Auftraggeber immer erlauben“).
+          {tm("Keine Dauerfreigaben. Sie können sie bei einer Freigabe wählen („Wie soll es weitergehen?“) oder bei einem freigegebenen Auftrag („Für diesen Auftraggeber immer erlauben“).")}
         </p>
       ) : (
         child.standing.map((st) => (

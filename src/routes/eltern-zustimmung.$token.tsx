@@ -27,7 +27,7 @@ function LegacyConsentNotice() {
           </Link>
         </div>
       </header>
-      <main className="mx-auto max-w-2xl px-4 py-12">
+      <main lang="de" className="mx-auto max-w-2xl px-4 py-12">
         <div className="flex items-start gap-4 rounded-xl border border-border bg-card p-5 sm:p-6">
           <Info className="mt-0.5 size-6 shrink-0 text-primary" />
           <div>

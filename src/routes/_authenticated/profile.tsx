@@ -48,9 +48,11 @@ import {
 } from "@/lib/profile.functions";
 import { toast } from "sonner";
 import { TourStartButton, useAppTour } from "@/components/tour/app-tour";
+import { OwnTrustCard } from "@/components/trust-badge";
 import { VerificationCard } from "@/components/verification-card";
 import { RecurringBlocksCard } from "@/components/booking/recurring-blocks-card";
 import { FREIBURG_AREA_ERROR, isWithinFreiburgArea } from "@/lib/freiburg-area";
+import { AddressCard } from "@/components/address-choice";
 import { useI18n } from "@/lib/i18n";
 
 export const Route = createFileRoute("/_authenticated/profile")({
@@ -235,9 +237,10 @@ function ProfilePage() {
                     ) : (
                       <div className="space-y-3">
                         <div>
-                          <Label className="text-xs">{t("app.profile.displayName")}</Label>
+                          <Label htmlFor="profile-name" className="text-xs">{t("app.profile.displayName")}</Label>
                           <Input
-                            value={form.displayName ?? ""}
+                            id="profile-name"
+                          value={form.displayName ?? ""}
                             maxLength={60}
                             autoComplete="nickname"
                             onChange={(e) =>
@@ -298,8 +301,9 @@ function ProfilePage() {
                   <div className="space-y-3">
                     <div className="grid grid-cols-2 gap-3">
                       <div>
-                        <Label className="text-xs">{t("app.profile.city")}</Label>
+                        <Label htmlFor="profile-city" className="text-xs">{t("app.profile.city")}</Label>
                         <Input
+                          id="profile-city"
                           value={form.city ?? ""}
                           onChange={(e) =>
                             setForm({ ...form, city: e.target.value })
@@ -309,8 +313,9 @@ function ProfilePage() {
                         />
                       </div>
                       <div>
-                        <Label className="text-xs">{t("app.common.postalCode")}</Label>
+                        <Label htmlFor="profile-postal" className="text-xs">{t("app.common.postalCode")}</Label>
                         <Input
+                          id="profile-postal"
                           value={form.postalCode ?? ""}
                           onChange={(e) =>
                             setForm({ ...form, postalCode: e.target.value })
@@ -329,9 +334,10 @@ function ProfilePage() {
                     {isPro && (
                       <div className="grid grid-cols-2 gap-3">
                         <div>
-                          <Label className="text-xs">{t("app.profile.businessName")}</Label>
+                          <Label htmlFor="profile-business" className="text-xs">{t("app.profile.businessName")}</Label>
                           <Input
-                            value={form.businessName ?? ""}
+                            id="profile-business"
+                          value={form.businessName ?? ""}
                             onChange={(e) =>
                               setForm({ ...form, businessName: e.target.value })
                             }
@@ -339,9 +345,10 @@ function ProfilePage() {
                           />
                         </div>
                         <div>
-                          <Label className="text-xs">{t("app.profile.vatId")}</Label>
+                          <Label htmlFor="profile-vat" className="text-xs">{t("app.profile.vatId")}</Label>
                           <Input
-                            value={form.ustId ?? ""}
+                            id="profile-vat"
+                          value={form.ustId ?? ""}
                             onChange={(e) =>
                               setForm({ ...form, ustId: e.target.value })
                             }
@@ -353,9 +360,10 @@ function ProfilePage() {
                     )}
 
                     <div>
-                      <Label className="text-xs">{t("app.profile.aboutMeBio")}</Label>
+                      <Label htmlFor="profile-bio" className="text-xs">{t("app.profile.aboutMeBio")}</Label>
                       <Textarea
-                        value={form.bio ?? ""}
+                        id="profile-bio"
+                          value={form.bio ?? ""}
                         onChange={(e) =>
                           setForm({ ...form, bio: e.target.value })
                         }
@@ -452,6 +460,8 @@ function ProfilePage() {
                   {t("app.profile.account")}
                 </p>
 
+                {/* Helfer sehen stattdessen ihr Schild mit den Zahlen dahinter (OwnTrustCard) */}
+                {!isHelper && (<>
                 <div className="space-y-2">
                   <div className="flex items-center justify-between text-sm">
                     <span className="flex items-center gap-2 text-muted-foreground">
@@ -474,6 +484,7 @@ function ProfilePage() {
                 </div>
 
                 <Separator className="bg-border" />
+                </>)}
 
                 <p className="text-xs text-muted-foreground">
                   {t("app.profile.memberSince", { x: new Date(profile.created_at).toLocaleDateString(intl, {
@@ -484,7 +495,11 @@ function ProfilePage() {
               </CardContent>
             </Card>
 
+            {isHelper && <OwnTrustCard />}
+
             <VerificationCard />
+
+            <AddressCard />
 
             {tour && (
               <Card className="border-border bg-card">
@@ -503,7 +518,7 @@ function ProfilePage() {
                   {t("app.common.notifications")}
                 </p>
 
-                <div className="flex items-center justify-between text-sm">
+                <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3 text-sm">
                   <span className="font-medium">{t("app.profile.emailNotifications")}</span>
                   <Switch
                     checked={notificationPrefs.enabled}
@@ -512,12 +527,12 @@ function ProfilePage() {
                       notificationPrefsMutation.mutate({ enabled: checked })
                     }
                   />
-                </div>
+                </label>
 
                 {notificationPrefs.enabled && (
                   <div className="space-y-2 pl-0.5">
                     {!isHelper && (
-                      <div className="flex items-center justify-between text-sm">
+                      <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3 text-sm">
                         <span className="text-muted-foreground">
                           {t("app.profile.newBidsOnMyJobs")}
                         </span>
@@ -530,10 +545,10 @@ function ProfilePage() {
                             })
                           }
                         />
-                      </div>
+                      </label>
                     )}
                     {isHelper && (
-                      <div className="flex items-center justify-between text-sm">
+                      <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3 text-sm">
                         <span className="text-muted-foreground">
                           {t("app.profile.responsesToMyBids")}
                         </span>
@@ -546,9 +561,9 @@ function ProfilePage() {
                             })
                           }
                         />
-                      </div>
+                      </label>
                     )}
-                    <div className="flex items-center justify-between text-sm">
+                    <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3 text-sm">
                       <span className="text-muted-foreground">
                         {t("app.profile.jobStatusUpdates")}
                       </span>
@@ -561,7 +576,7 @@ function ProfilePage() {
                           })
                         }
                       />
-                    </div>
+                    </label>
                   </div>
                 )}
               </CardContent>
@@ -635,7 +650,7 @@ function ProfilePage() {
                           maxLength={500}
                         />
                         <p className="text-xs text-muted-foreground">
-                          Name, E-Mail und Grund der Löschung speichern wir 3 Jahre lang als Nachweis.
+                          {t("app.profile.deletionRecord")}
                         </p>
                       </div>
                       <AlertDialogFooter>

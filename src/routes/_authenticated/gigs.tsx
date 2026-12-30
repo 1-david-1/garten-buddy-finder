@@ -1,4 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ClipboardList, MessageSquare } from "lucide-react";
@@ -7,8 +8,20 @@ import { Badge } from "@/components/ui/badge";
 import { RescheduleBox } from "@/components/booking/reschedule-box";
 import { ContractNotice } from "@/components/contract-notice";
 import { ServiceTile } from "@/components/service-icon";
-import { Button } from "@/components/ui/button";
+import { useReturnFocus } from "@/components/guest/use-return-focus";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
+import { JobRemindersFold, useWalkMessages } from "@/components/dashboard/job-reminders";
 import { HelperRequests } from "@/components/dashboard/helper-requests";
 import { useAppNavItems } from "@/lib/use-app-nav";
 import {
@@ -18,6 +31,7 @@ import {
 import { respondToBooking } from "@/lib/service-listings.functions";
 import { startConversation } from "@/lib/messaging.functions";
 import { useI18n } from "@/lib/i18n";
+import { isPaymentReleasable } from "@/lib/partners";
 import { toast } from "sonner";
 import { describeGigStatus, describePayment, TONE_CLASSES, type PaymentState } from "@/lib/gig-status";
 
@@ -57,6 +71,9 @@ function GigsPage() {
     queryFn: () => getGigsFn(),
   });
 
+  // Zugesagter Auftrag, der gerade abgesagt werden soll
+  const [cancelling, setCancelling] = useState<{ id: string; title: string; customerId: string; customerName: string } | null>(null);
+  const cancelFocus = useReturnFocus();
   const { navItems } = useAppNavItems();
   const intlLocale = locale === "de" ? "de-DE" : "en-GB";
 
@@ -84,6 +101,8 @@ function GigsPage() {
       accept: boolean;
       customerId: string;
       expectedScheduledAt?: string | null;
+      /** Der Auftrag war schon zugesagt */
+      promised?: boolean;
     }) => {
       await respondFn({
         data: { gigId: input.gigId, accept: input.accept, expectedScheduledAt: input.expectedScheduledAt },
@@ -125,7 +144,7 @@ function GigsPage() {
           params: { conversationId: result.conversationId },
         });
       } else {
-        toast.success(t("app.common.bookingRequestDeclined"));
+        toast.success(t(variables.promised ? "app.gigs.cancelled" : "app.common.bookingRequestDeclined"));
       }
     },
     onError: (err) => toast.error(tm((err as Error).message)),
@@ -134,6 +153,11 @@ function GigsPage() {
   const pendingBookings: PendingBooking[] = qDashboard.data?.pendingBookings ?? [];
   // Was oben schon als Anfrage steht, erscheint unten nicht noch einmal
   const recentGigs = (qGigs.data ?? []).filter((g) => !pendingBookings.some((b) => b.id === g.id));
+
+  const walks = useWalkMessages();
+  const isPlanned = (status: string) => status === "assigned" || status === "in_progress";
+  // Die Liste ist nach Termin sortiert: Beim nächsten Auftrag steht alles gleich offen da.
+  const nextId = recentGigs.find((g) => isPlanned(g.status))?.id;
 
   return (
     <DashboardShell
@@ -217,7 +241,7 @@ function GigsPage() {
       <Card className="mt-6 border-border bg-card">
         <CardHeader>
           <CardTitle className="font-brand text-xl">
-            {t("app.common.allJobs")}
+            <h2>{t("app.common.allJobs")}</h2>
           </CardTitle>
         </CardHeader>
         <CardContent>
@@ -252,7 +276,7 @@ function GigsPage() {
                     <div className="min-w-0 flex-1 space-y-2">
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
-                          <p className="font-medium leading-snug">{tm(gig.title)}</p>
+                          <h3 className="font-medium leading-snug">{tm(gig.title)}</h3>
                           <p className="mt-0.5 text-sm text-muted-foreground">
                             {gig.customerName}
                             {gig.scheduledAt &&
@@ -275,6 +299,15 @@ function GigsPage() {
                       {/* Offene Anfragen haben das Kästchen schon in der Karte darüber */}
                       {gig.status === "assigned" && (
                         <RescheduleBox gigId={gig.id} status={gig.status} scheduledAt={gig.scheduledAt} />
+                      )}
+                      {(isPlanned(gig.status) ||
+                        (gig.status === "completed" && isPaymentReleasable(gig.paymentState))) && (
+                        <JobRemindersFold
+                          job={gig}
+                          walks={walks}
+                          startOpen={gig.id === nextId}
+                          finished={gig.status === "completed"}
+                        />
                       )}
                       <div className="flex flex-wrap gap-2 pt-1">
                         {/* Annehmen gibt es nur bei einer offenen Anfrage - bei einem bestätigten Auftrag wäre der Knopf wirkungslos.
@@ -313,7 +346,10 @@ function GigsPage() {
                             className="text-destructive hover:bg-destructive/10 hover:text-destructive"
                             disabled={respondMutation.isPending}
                             onClick={() =>
-                              respondMutation.mutate({ gigId: gig.id, accept: false, customerId: gig.customerId })
+                              // Eine Zusage zurückzunehmen trifft den Kunden: erst nachfragen.
+                              gig.status === "assigned"
+                                ? setCancelling(gig)
+                                : respondMutation.mutate({ gigId: gig.id, accept: false, customerId: gig.customerId })
                             }
                           >
                             {gig.status === "assigned" ? t("app.common.cancel2") : t("app.common.decline")}
@@ -328,6 +364,35 @@ function GigsPage() {
           )}
         </CardContent>
       </Card>
+
+      <AlertDialog open={!!cancelling} onOpenChange={(open) => !open && setCancelling(null)}>
+        <AlertDialogContent {...cancelFocus}>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("app.gigs.cancelTitle")}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {cancelling &&
+                t("app.gigs.cancelBody", { title: tm(cancelling.title), customerName: cancelling.customerName })}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t("app.gigs.cancelKeep")}</AlertDialogCancel>
+            <AlertDialogAction
+              className={buttonVariants({ variant: "destructive" })}
+              onClick={() =>
+                cancelling &&
+                respondMutation.mutate({
+                  gigId: cancelling.id,
+                  accept: false,
+                  customerId: cancelling.customerId,
+                  promised: true,
+                })
+              }
+            >
+              {t("app.gigs.cancelConfirm")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </DashboardShell>
   );
 }

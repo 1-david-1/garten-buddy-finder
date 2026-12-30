@@ -42,6 +42,9 @@ import { toast } from "sonner";
 import { useI18n } from "@/lib/i18n";
 
 export const Route = createFileRoute("/_authenticated/create-gig")({
+  // Aus der Gartenübersicht kommt die Leistung schon mit.
+  validateSearch: (search: Record<string, unknown>): { service?: string } =>
+    SERVICE_TYPES.some((s) => s.value === search.service) ? { service: search.service as string } : {},
   component: CreateGigPage,
 });
 
@@ -90,7 +93,8 @@ function CreateGigPage() {
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
-  const [serviceType, setServiceType] = useState("");
+  const { service } = Route.useSearch();
+  const [serviceType, setServiceType] = useState(service ?? "");
   const [budgetEuros, setBudgetEuros] = useState("");
   const [address, setAddress] = useState("");
   const [postalCode, setPostalCode] = useState("");
@@ -145,9 +149,7 @@ function CreateGigPage() {
           address,
           postalCode,
           district,
-          scheduledAt: scheduledDate
-            ? new Date(`${scheduledDate}T${scheduledTime}`).toISOString()
-            : null,
+          scheduledAt: scheduledIso,
           durationMinutes,
           allowedAgeGroups,
           safetyConfirmed,
@@ -193,7 +195,7 @@ function CreateGigPage() {
         </div>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         {/* Hauptformular */}
         <div className="lg:col-span-2 space-y-6">
           <Card data-tour="job-form" className="border-border bg-card">
@@ -228,7 +230,7 @@ function CreateGigPage() {
                   {t("app.common.typeOfWork")}
                 </Label>
                 <Select value={serviceType} onValueChange={setServiceType}>
-                  <SelectTrigger className="mt-1">
+                  <SelectTrigger id="serviceType" className="mt-1">
                     <SelectValue placeholder={t("app.createGig.chooseACategory")} />
                   </SelectTrigger>
                   <SelectContent>
@@ -241,16 +243,12 @@ function CreateGigPage() {
                 </Select>
                 {["heckenschnitt", "gartendesign", "bewässerung"].includes(serviceType) && (
                   <p className="mt-2 rounded-lg border border-warning-line bg-warning-soft p-3 text-xs leading-relaxed">
-                    <strong>Hinweis für Jugendliche als Helfer:</strong> Diese Tätigkeit ist mit ausdrücklicher Zustimmung
-                    der Eltern möglich – nur bei leichter Handarbeit (bei Heckenschnitt: niedrige Hecke ohne Leiter, ca.
-                    bis 1,5 m, Handschere oder leichte Akku-/Elektro-Heckenschere). Nennst du in Titel oder Beschreibung ein
-                    sehr gefährliches Gerät (z. B. Motor-/Kettensäge, Bagger) oder eine Leiter, wird der Auftrag
-                    Jugendlichen nicht angezeigt.
+                    <strong>{t("app.createGig.youthNoteTitle")}</strong> {t("app.createGig.youthNote")}
                   </p>
                 )}
                 {serviceType === "baumpflege" && (
                   <p className="mt-2 rounded-lg border border-warning-line bg-warning-soft p-3 text-xs leading-relaxed">
-                    Baumpflege (Klettern, Sägen, Arbeiten in der Höhe) wird Jugendlichen nicht vermittelt.
+                    {t("app.createGig.treeNote")}
                   </p>
                 )}
               </div>
@@ -407,7 +405,7 @@ function CreateGigPage() {
                   <Clock className="size-3" />{" "}{t("app.createGig.expectedDurationHours")}
                 </Label>
                 <Select value={durationHours} onValueChange={setDurationHours}>
-                  <SelectTrigger className="mt-1">
+                  <SelectTrigger id="durationHours" className="mt-1">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -490,8 +488,9 @@ function CreateGigPage() {
         </div>
 
         {/* Seitenleiste */}
-        <div className="space-y-4">
-          <Card className="border-primary/30 bg-primary/5 sticky top-24">
+        {/* Die Spalte läuft als Ganzes mit. Klebte nur die obere Karte, schöbe sie sich beim Scrollen über die untere. */}
+        <div className="space-y-4 lg:sticky lg:top-20 lg:self-start">
+          <Card className="border-primary/30 bg-primary/5">
             <CardContent className="pt-[var(--card-pad)] space-y-4">
               <h3 className="font-semibold text-sm">{t("app.createGig.summary")}</h3>
 
@@ -551,6 +550,11 @@ function CreateGigPage() {
                   setSubmitted(true);
                   if (!check.ok) {
                     toast.error(t("app.createGig.pleaseCheckTheHighlightedDetails"));
+                    return;
+                  }
+                  // Ein geleertes Uhrzeitfeld ergibt keinen Termin: lieber nachfragen, als ihn still wegzulassen.
+                  if (scheduledDate && !scheduledIso) {
+                    toast.error(t("app.rescheduleBox.pleaseChooseADayAnd"));
                     return;
                   }
                   mutation.mutate();

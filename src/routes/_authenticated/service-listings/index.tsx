@@ -3,6 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { Search, MapPin } from "lucide-react";
+import { useGuest } from "@/components/guest/guest-context";
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
 import { useAppNavItems } from "@/lib/use-app-nav";
 import { Input } from "@/components/ui/input";
@@ -36,6 +37,7 @@ const LISTING_TYPE_FILTERS = [
 function ServiceListingsPage() {
   const { t, tm } = useI18n();
   const { navItems } = useAppNavItems();
+  const guest = useGuest();
   const [search, setSearch] = useState("");
   const [serviceType, setServiceType] = useState<string>("all");
   const [listingType, setListingType] =
@@ -95,6 +97,7 @@ function ServiceListingsPage() {
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
           <Input
+            aria-label={t("app.serviceListings.searchListings")}
             placeholder={t("app.serviceListings.searchListings")}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -102,7 +105,7 @@ function ServiceListingsPage() {
           />
         </div>
         <Select value={serviceType} onValueChange={setServiceType}>
-          <SelectTrigger className="sm:w-56">
+          <SelectTrigger aria-label={t("app.common.typeOfWork2")} className="sm:w-56">
             <SelectValue placeholder={t("app.common.typeOfWork2")} />
           </SelectTrigger>
           <SelectContent>
@@ -120,8 +123,10 @@ function ServiceListingsPage() {
         {LISTING_TYPE_FILTERS.map((f) => (
           <button
             key={f.value}
+            type="button"
+            aria-pressed={listingType === f.value}
             onClick={() => setListingType(f.value)}
-            className={`min-h-10 rounded-full border px-3.5 text-sm ${
+            className={`min-h-10 pointer-coarse:min-h-11 rounded-full border px-3.5 text-sm ${
               listingType === f.value
                 ? "border-primary bg-secondary font-medium text-foreground"
                 : "border-border text-muted-foreground bg-card hover:border-primary"
@@ -132,8 +137,11 @@ function ServiceListingsPage() {
         ))}
 
         <button
-          onClick={() => setSortByProximity((v) => !v)}
-          className={`flex items-center gap-1.5 min-h-10 rounded-full border px-3.5 text-sm ${
+          type="button"
+          aria-pressed={sortByProximity}
+          // Gäste haben keine Postleitzahl hinterlegt und bekommen auch keine zu sehen
+          onClick={() => (guest ? guest.ask("nearby") : setSortByProximity((v) => !v))}
+          className={`flex items-center gap-1.5 min-h-10 pointer-coarse:min-h-11 rounded-full border px-3.5 text-sm ${
             sortByProximity
               ? "border-primary bg-secondary font-medium text-foreground"
               : "border-border text-muted-foreground bg-card hover:border-primary"
@@ -144,6 +152,7 @@ function ServiceListingsPage() {
         </button>
         {sortByProximity && (
           <Input
+            aria-label={t("app.serviceListings.postcode")}
             placeholder={ownPostalCode || t("app.serviceListings.postcode")}
             value={nearPostalCode}
             onChange={(e) => setNearPostalCode(e.target.value)}

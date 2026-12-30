@@ -9,6 +9,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { ContractNotice } from "@/components/contract-notice";
 import { ServiceTile } from "@/components/service-icon";
+import { TrustBadge } from "@/components/trust-badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -279,8 +280,8 @@ function ServiceListingDetailPage() {
         </Link>
       </Button>
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <div className="lg:col-span-2 space-y-4">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <div className="min-w-0 space-y-4 lg:col-span-2">
           {listing.photos.length > 0 && (
             <div className="space-y-2">
               <div className="aspect-video overflow-hidden rounded-2xl border border-border">
@@ -291,11 +292,13 @@ function ServiceListingDetailPage() {
                 />
               </div>
               {listing.photos.length > 1 && (
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   {listing.photos.map((url, i) => (
                     <button
                       key={url}
                       type="button"
+                      aria-label={t("app.listingDetail.photoNumber", { n: i + 1, count: listing.photos.length })}
+                      aria-pressed={i === activePhoto}
                       onClick={() => setActivePhoto(i)}
                       className={`h-16 w-16 shrink-0 overflow-hidden rounded-lg border transition ${
                         i === activePhoto
@@ -318,7 +321,7 @@ function ServiceListingDetailPage() {
             <CardContent className="pt-[var(--card-pad)] space-y-3">
               <div className="flex items-start gap-4">
                 <ServiceTile type={listing.serviceType} className="size-14" />
-                <h1 className="min-w-0 flex-1 font-brand text-2xl leading-tight sm:text-3xl">{listing.title}</h1>
+                <h1 className="min-w-0 flex-1 hyphens-auto break-words font-brand text-2xl leading-tight sm:text-3xl">{listing.title}</h1>
               </div>
               <div>
                 <Badge variant="outline">
@@ -350,12 +353,15 @@ function ServiceListingDetailPage() {
                     )}
                   </Link>
                 )}
+                <TrustBadge level={listing.helperTrust} />
               </div>
               {!isOwner && (
                 <p className="text-xs text-muted-foreground">
-                  {listing.helperIsBusiness
-                    ? "Gewerblicher Anbieter (eigene Angabe). Für den Vertrag gelten die Verbraucherschutzvorschriften, zum Beispiel das Widerrufsrecht. Den Vertrag schließt du mit dem Anbieter, nicht mit GreenMatch."
-                    : "Privater Anbieter (eigene Angabe). Die Vorschriften zum Verbraucherschutz, zum Beispiel das Widerrufsrecht, gelten für den Vertrag nicht. Den Vertrag schließt du mit dem Anbieter, nicht mit GreenMatch."}
+                  {tm(
+                    listing.helperIsBusiness
+                      ? "Gewerblicher Anbieter (eigene Angabe). Für den Vertrag gelten die Verbraucherschutzvorschriften, zum Beispiel das Widerrufsrecht. Den Vertrag schließt du mit dem Anbieter, nicht mit GreenMatch."
+                      : "Privater Anbieter (eigene Angabe). Die Vorschriften zum Verbraucherschutz, zum Beispiel das Widerrufsrecht, gelten für den Vertrag nicht. Den Vertrag schließt du mit dem Anbieter, nicht mit GreenMatch.",
+                  )}
                 </p>
               )}
               {listing.description && (
@@ -375,6 +381,8 @@ function ServiceListingDetailPage() {
                 </h3>
                 {bidsQuery.isLoading ? (
                   <p className="text-sm text-muted-foreground">{t("app.common.loading2")}</p>
+                ) : bidsQuery.isError && !bidsQuery.data ? (
+                  <QueryErrorCard error={bidsQuery.error} />
                 ) : !bidsQuery.data || bidsQuery.data.length === 0 ? (
                   <p className="text-sm text-muted-foreground">
                     {t("app.listingDetail.noBidsYet")}
@@ -402,7 +410,7 @@ function ServiceListingDetailPage() {
         </div>
 
         <div>
-          <Card className="border-border bg-card sticky top-4">
+          <Card className="border-border bg-card lg:sticky lg:top-20">
             <CardContent className="pt-[var(--card-pad)] space-y-4">
               {listing.status !== "active" ? (
                 <div>

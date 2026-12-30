@@ -1,14 +1,16 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { checkName } from "@/lib/sanitize";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useId, useState } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useEffect, useId, useRef, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronRight } from "lucide-react";
 import { completeOnboarding, getMyRoles } from "@/lib/roles.functions";
 import { FREIBURG_AREA_ERROR, isWithinFreiburgArea } from "@/lib/freiburg-area";
 import { useAuth } from "@/lib/auth";
 import { writeTourState } from "@/lib/app-tour";
 import { useI18n } from "@/lib/i18n";
+import { addressOf } from "@/lib/address";
+import { AddressChoice, saveAddress } from "@/components/address-choice";
 import { SiteNav } from "@/components/site-nav";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -28,8 +30,9 @@ function shortName(name: string): string {
 }
 
 function Onboarding() {
-  const { t, locale } = useI18n();
+  const { t, tm, locale, address, setAddress } = useI18n();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { user } = useAuth();
   const submit = useServerFn(completeOnboarding);
   const getRoles = useServerFn(getMyRoles);
@@ -51,6 +54,13 @@ function Onboarding() {
   }, [rolesQuery.data, navigate, signupRole]);
 
   const [role, setRole] = useState<Role | null>(null);
+  // Nach der Wahl wechselt der ganze Inhalt: Tastatur und Screenreader machen bei der Überschrift weiter.
+  const title = useRef<HTMLHeadingElement>(null);
+  const shownRole = useRef<Role | null>(null);
+  useEffect(() => {
+    if (shownRole.current !== role) title.current?.focus();
+    shownRole.current = role;
+  }, [role]);
   // "Zurück" zeigt alle Möglichkeiten: Wer sich bei der Registrierung vertan hat, kann es hier noch richtigstellen.
   const [chooseAgain, setChooseAgain] = useState(false);
 
@@ -85,12 +95,18 @@ function Onboarding() {
     guardianEmail: "",
   });
   const [error, setError] = useState<string | null>(null);
+  // Über Google angemeldet: Dort wurde noch nicht nach der Anrede gefragt.
+  const askAddress = locale === "de" && !addressOf(user?.user_metadata);
 
   const mut = useMutation({
     mutationFn: (payload: Parameters<typeof submit>[0]) => submit(payload),
-    onSuccess: () => {
+    onSuccess: async () => {
+      // Scheitert nur das, soll niemand hier festhängen: Die Anrede steht auch im Profil.
+      if (askAddress && address) void saveAddress(address).catch((e) => console.warn("[address]", e));
       // Auf der Übersicht fragen wir einmal, ob jemand durch die App geführt werden möchte.
       if (user) writeTourState(user.id, "offer");
+      // Sonst kennt die Übersicht die neue Rolle noch nicht und schickt wieder hierher.
+      await queryClient.invalidateQueries({ queryKey: ["my-roles"] });
       navigate({ to: "/dashboard" });
     },
     onError: (e) => setError((e as Error).message),
@@ -115,7 +131,7 @@ function Onboarding() {
     <div className="min-h-screen bg-background text-foreground">
       <SiteNav />
       <main className="mx-auto max-w-xl px-4 py-10 sm:py-12">
-        <h1 className="font-brand text-3xl">{role ? t("onboarding.titleForm") : t("onboarding.title")}</h1>
+        <h1 ref={title} tabIndex={-1} className="font-brand text-3xl outline-none">{role ? t("onboarding.titleForm") : t("onboarding.title")}</h1>
         {!rolesQuery.isLoading && (
           <p className="mt-2 text-muted-foreground">
             {role ? t(`onboarding.role.${role}`) : t("onboarding.once")}
@@ -148,6 +164,7 @@ function Onboarding() {
             onSubmit={(e) => {
               e.preventDefault();
               setError(null);
+              if (askAddress && !address) return setError(t("address.missing"));
               // Namen streng prüfen (Positivliste), damit kein Code im Anzeigenamen landet.
               const name = checkName(form.displayName, "displayName");
               if (!name.ok) return setError(name.error);
@@ -178,6 +195,7 @@ function Onboarding() {
               });
             }}
           >
+            {askAddress && <AddressChoice value={address} onChange={setAddress} />}
             <Field
               label={t("onboarding.displayName")}
               value={form.displayName}
@@ -245,7 +263,7 @@ function Onboarding() {
             )}
             {error && (
               <p role="alert" className="text-sm text-destructive">
-                {error}
+                {tm(error)}
               </p>
             )}
             <div className="flex justify-between gap-3">

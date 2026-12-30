@@ -3,26 +3,42 @@ import { SafetyActions } from "@/components/safety-actions";
 import { CancelGigSection } from "@/components/cancel-gig-section";
 import { SafetyAbortButton } from "@/components/safety-abort-button";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
+  ChevronDown,
   Plus,
   MapPin,
-  Calendar,
-  Euro,
-  CheckCircle2,
   XCircle,
-  Clock,
   Users,
   Star,
 } from "lucide-react";
+import { JobSteps } from "@/components/dashboard/job-stage";
+import {
+  TimeNotes,
+  WalkStop,
+  WalkSummary,
+  walkRoute,
+  walkSigns,
+} from "@/components/dashboard/job-walk";
+import { WalkScene } from "@/components/dashboard/walk-scene";
+import { TrustBadge } from "@/components/trust-badge";
+import { GardenOverview } from "@/components/dashboard/garden-overview";
+import { JobList } from "@/components/dashboard/job-overview";
+import { sortJobs } from "@/lib/job-overview";
+import { isUrgent, jobAction, jobHeadline } from "@/lib/job-scene";
+import { openPoints, openText, sentToHelper, shownWork, visitMode, type CheckId } from "@/lib/job-walk";
+import { objectOf } from "@/lib/garden-scenes";
+import { lightAt } from "@/lib/sunlight";
+import { useTheme } from "@/lib/theme";
+import { useReturnFocus } from "@/components/guest/use-return-focus";
+import { useVisits } from "@/lib/use-visits";
+import { useRescheduleProposals } from "@/lib/use-reschedule";
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
 import { useAppNavItems } from "@/lib/use-app-nav";
-import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { ContractNotice } from "@/components/contract-notice";
-import { ServiceTile } from "@/components/service-icon";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -57,10 +73,10 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { describeGigStatus, describePayment, TONE_CLASSES, type PaymentState } from "@/lib/gig-status";
+import { describeGigStatus } from "@/lib/gig-status";
 import { isPaymentReleasable } from "@/lib/partners";
 import { publicLocationLabel } from "@/lib/gig-location";
-import { berlinDateTimeLocalValue, formatBerlinDate } from "@/lib/berlin-time";
+import { berlinDateTimeLocalValue, formatBerlinDateTime } from "@/lib/berlin-time";
 import { parseEuroToCents } from "@/lib/money";
 import { toastForPayout } from "@/lib/payout-toast";
 import { useI18n } from "@/lib/i18n";
@@ -69,6 +85,7 @@ import { useI18n } from "@/lib/i18n";
 type MyGig = Omit<Tables<"gigs">, "cancelled_at" | "cancelled_by" | "cancellation_reason"> & {
   payment_state?: string | null;
   helper_name?: string | null;
+  pending_offers: number;
   reviews?: GigReviewRef[] | null;
 };
 
@@ -82,6 +99,8 @@ export const Route = createFileRoute("/_authenticated/my-gigs")({
     ...(search.tab === "past" || search.tab === "active" ? { tab: search.tab } : {}),
   }),
 });
+
+const NIGHT = lightAt(new Date("2027-01-01T00:00:00Z"));
 
 function formatEuros(cents: number, intl: string) {
   return (cents / 100).toLocaleString(intl, {
@@ -345,6 +364,102 @@ function MyGigsPage() {
     onError: (err) => toast.error(tm((err as Error).message)),
   });
 
+  const proposals = useRescheduleProposals().data?.proposals;
+  /** Der Helfer hat einen anderen Termin vorgeschlagen und wartet auf Antwort. */
+  const isMoved = (gigId: string) => !!proposals?.some((p) => p.gigId === gigId && !p.mine);
+
+  // Was die Auftragsansicht zeigt: Überschrift, Satz, Preisschild und die eine Hauptaktion
+  const view = (() => {
+    const gig = selectedGigData;
+    if (!gig) return null;
+    const now = new Date();
+    const offers = (negotiationsQuery.data?.negotiations ?? []).filter((n) => n.status === "pending").length;
+    const state = { status: gig.status, paymentState: gig.payment_state, scheduledAt: gig.scheduled_at, moved: isMoved(gig.id) };
+    const headline = jobHeadline({ ...state, pendingOffers: offers }, now);
+    const next = (status: string) => {
+      const info = describeGigStatus(status, "customer", { hasScheduledDate: !!gig.scheduled_at });
+      return info.next ? tm(info.next) : null;
+    };
+    const sentence = {
+      offers: next("open"),
+      choose: t("app.jobView.chooseSentence"),
+      waitAccept: next("pending_helper"),
+      ready: t("app.jobView.readySentence"),
+      working: next("in_progress"),
+      check: t("app.myGigs.payTheHelperDirectlyThen"),
+      pay: t("app.myGigs.theJobIsCompletedPay"),
+      moved: null,
+      date: null,
+      clarify: null,
+      done: null,
+      cancelled: null,
+    }[headline];
+    const tag = gig.helper_name
+      ? headline === "waitAccept"
+        ? t("app.jobView.asked", { name: gig.helper_name })
+        : gig.helper_name
+      : offers > 0
+        ? t("app.jobView.offerCount", { count: offers })
+        : t("app.jobView.yourPrice");
+    return {
+      headline,
+      sentence,
+      tag,
+      urgent: isUrgent(headline),
+      action: jobAction({ ...state, hasHelper: !!gig.assigned_helper_id }, now),
+    };
+  })();
+  const messageHelper = () =>
+    messageMutation.mutate({ helperId: selectedGigData!.assigned_helper_id!, gigId: selectedGigData!.id });
+
+  // Der Rundgang: Station, an der man gerade steht. null: Er läuft nicht.
+  const visits = useVisits(gigsQuery.data?.gigs ?? []);
+  const [stop, setStop] = useState<CheckId | null>(null);
+  useEffect(() => {
+    setStop(null);
+    setDateProposal("");
+  }, [selectedGig]);
+  const jobFocus = useReturnFocus();
+  const confirmFocus = useReturnFocus();
+  const reviewFocus = useReturnFocus();
+  const { theme } = useTheme();
+  // Licht wie zur gewählten Uhrzeit, sonst wie zum Termin, sonst wie jetzt.
+  const planned = dateProposal || selectedGigData?.scheduled_at || "";
+  const plannedAt = planned ? new Date(planned).getTime() : NaN;
+  const light = useMemo(() => {
+    if (plannedAt > Date.now()) return lightAt(new Date(plannedAt));
+    return theme === "dark" ? NIGHT : lightAt(new Date());
+  }, [plannedAt, theme]);
+  const walk = (() => {
+    const gig = selectedGigData;
+    if (!gig || !view) return null;
+    const visit = sentToHelper(visits.of(gig.id), gig.assigned_helper_id);
+    const mode = visitMode(view.headline);
+    const at = mode === "look" ? null : stop;
+    const ids = mode === "look" ? [] : walkRoute(gig.service_type, visit, mode);
+    return {
+      visit,
+      mode,
+      at,
+      ids,
+      shown: shownWork(gig.service_type, visit, view.headline, at),
+      brief: visits.brief(gig),
+      open: visits.open(gig),
+      // Steht der Helfer fest, ist das Schicken des Rundgangs die wichtigere Nachricht.
+      unsent: mode === "brief" && !!gig.assigned_helper_id && !!visits.brief(gig) && visits.brief(gig) !== visit.sent,
+    };
+  })();
+  const walkSignsNow = useMemo(
+    () => (selectedGigData && walk ? walkSigns(selectedGigData.service_type, walk.visit, walk.mode, t) : []),
+    // Nur bei neuen Angaben neu, sonst würden die Schilder bei jedem Tastendruck neu gesetzt.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [selectedGigData?.id, selectedGigData?.service_type, walk?.visit, walk?.mode, t],
+  );
+  const goToStop = (step: number) => {
+    if (!walk?.at) return;
+    setStop(walk.ids[walk.ids.indexOf(walk.at) + step] ?? null);
+  };
+
   const { navItems } = useAppNavItems();
 
   const gigs = gigsQuery.data?.gigs ?? [];
@@ -356,7 +471,27 @@ function MyGigsPage() {
   const pastGigs = gigs.filter(
     (g) => ["completed", "cancelled"].includes(g.status) && !awaitsPayment(g),
   );
+  const toJob = (gig: MyGig) => {
+    const headline = jobHeadline(
+      {
+        status: gig.status,
+        paymentState: gig.payment_state,
+        scheduledAt: gig.scheduled_at,
+        // Nur Gebote, über die du entscheiden musst: Nach deinem Gegenangebot ist der Helfer dran.
+        pendingOffers: gig.pending_offers,
+        moved: isMoved(gig.id),
+      },
+      new Date(),
+    );
+    return { ...gig, headline, urgent: isUrgent(headline) };
+  };
+  const activeJobs = sortJobs(activeGigs.map(toJob));
+  const pastJobs = pastGigs.map(toJob);
   const confirmGig = gigs.find((g) => g.id === confirmGigId) ?? null;
+  // Bezahlt bestätigen lässt sich nicht zurücknehmen: Was beim Rundgang fehlte, steht deshalb hier noch einmal.
+  const confirmOpen = confirmGig
+    ? openPoints(confirmGig.service_type, visits.of(confirmGig.id)).map((id) => openText(id, confirmGig.service_type, visits.of(confirmGig.id), t))
+    : [];
 
   return (
     <DashboardShell
@@ -364,147 +499,193 @@ function MyGigsPage() {
       navItems={navItems}
       activeKey="my-gigs"
     >
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
-        <div>
-          <h1 className="font-brand text-3xl">{t("app.common.myJobs")}</h1>
-          <p className="text-sm text-muted-foreground mt-0.5">
-            {t("app.myGigs.hereYouSeeWhatsIn")}
-          </p>
-        </div>
-        <Button asChild>
-          <Link to="/create-gig">
-            <Plus className="size-4" />
-            {t("app.myGigs.newJob")}
-          </Link>
-        </Button>
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+        <h1 className="font-brand text-3xl">{t("app.common.myJobs")}</h1>
+        {gigs.length > 0 && (
+          // Am Handy steht derselbe Knopf schon in der Leiste unten.
+          <Button asChild className="max-md:hidden">
+            <Link to="/create-gig">
+              <Plus className="size-4" />
+              {t("app.myGigs.newJob")}
+            </Link>
+          </Button>
+        )}
       </div>
 
       {gigsQuery.isLoading ? (
-        <p className="text-sm text-muted-foreground">{t("app.common.loading2")}</p>
-      ) : gigs.length === 0 ? (
-        <Card className="border-border bg-card">
-          <CardContent className="flex flex-col items-center gap-3 py-16 text-center">
-            <ServiceTile type="blumenbeete" className="size-20" />
-            <h3 className="font-semibold">{t("app.myGigs.noJobsYet")}</h3>
-            <p className="text-sm text-muted-foreground max-w-sm">
-              {t("app.myGigs.postYourFirstJobAnd")}
-            </p>
-            <Button asChild className="mt-2">
-              <Link to="/create-gig">
-                <Plus className="size-4" />
-                {t("app.common.postYourFirstJob")}
-              </Link>
-            </Button>
-          </CardContent>
-        </Card>
+        <p className="mt-6 text-sm text-muted-foreground">{t("app.common.loading2")}</p>
+      ) : !gigsQuery.data ? (
+        <div role="alert" className="mt-6 space-y-3">
+          <p className="text-muted-foreground">{t("app.customerDashboard.thisCouldntBeLoadedRight")}</p>
+          <Button variant="outline" onClick={() => void gigsQuery.refetch()}>
+            {t("app.customerDashboard.tryAgain")}
+          </Button>
+        </div>
       ) : (
-        <Tabs value={activeTab} onValueChange={setActiveTab}>
-          <TabsList className="mb-4">
-            <TabsTrigger value="active">
-              {t("app.common.active")}{" "}
-              {activeGigs.length > 0 && (
-                <span className="ml-1.5 rounded-full bg-primary/15 px-1.5 py-0.5 text-xs text-primary font-semibold">
-                  {activeGigs.length}
-                </span>
-              )}
-            </TabsTrigger>
-            <TabsTrigger value="past">{t("app.myGigs.past")}</TabsTrigger>
-          </TabsList>
+        <div className="mt-2 grid items-start gap-x-10 gap-y-6 lg:grid-cols-[1.15fr_1fr]">
+          <div className="min-w-0 lg:sticky lg:top-20">
+            <GardenOverview jobs={gigs.map(toJob)} active={activeJobs} onSelect={setSelectedGig} />
+          </div>
 
-          <TabsContent value="active">
-            <div className="space-y-3">
-              {activeGigs.length === 0 ? (
-                <p className="text-sm text-muted-foreground py-4 text-center">
-                  {t("app.myGigs.noActiveJobs")}
-                </p>
-              ) : (
-                activeGigs.map((gig) => (
-                  <GigCard
-                    key={gig.id}
-                    gig={gig}
-                    onSelect={setSelectedGig}
-                    onComplete={() => setConfirmGigId(gig.id)}
-                    isCompleting={completeMutation.isPending}
-                    onReview={(helperId, helperName) =>
-                      handleReview(helperId, helperName, gig.id, gig.title)
-                    }
-                  />
-                ))
-              )}
+          {gigs.length === 0 ? (
+            <div className="space-y-4 lg:self-center">
+              <p className="leading-relaxed text-muted-foreground">{t("app.myGigs.postYourFirstJobAnd")}</p>
+              <Button asChild size="lg" className="max-sm:w-full">
+                <Link to="/create-gig">
+                  <Plus className="size-4" />
+                  {t("app.common.postYourFirstJob")}
+                </Link>
+              </Button>
             </div>
-          </TabsContent>
-
-          <TabsContent value="past">
-            <div className="space-y-3">
-              {pastGigs.length === 0 ? (
-                <p className="text-sm text-muted-foreground py-4 text-center">
-                  {t("app.common.noCompletedJobsYet")}
-                </p>
-              ) : (
-                pastGigs.map((gig) => (
-                  <GigCard
-                    key={gig.id}
-                    gig={gig}
-                    onSelect={setSelectedGig}
-                    onComplete={() => {}}
-                    isCompleting={false}
-                    onReview={(helperId, helperName) =>
-                      handleReview(helperId, helperName, gig.id, gig.title)
-                    }
-                  />
-                ))
-              )}
-            </div>
-          </TabsContent>
-        </Tabs>
+          ) : (
+            <Tabs value={activeTab} onValueChange={setActiveTab} className="min-w-0">
+              <TabsList className="mb-4">
+                <TabsTrigger value="active">{t("app.common.active")}</TabsTrigger>
+                <TabsTrigger value="past">{t("app.myGigs.past")}</TabsTrigger>
+              </TabsList>
+              <TabsContent value="active">
+                {activeJobs.length === 0 ? (
+                  <p className="py-4 text-sm text-muted-foreground">{t("app.myGigs.noActiveJobs")}</p>
+                ) : (
+                  <JobList jobs={activeJobs} onSelect={setSelectedGig} />
+                )}
+              </TabsContent>
+              <TabsContent value="past">
+                {pastJobs.length === 0 ? (
+                  <p className="py-4 text-sm text-muted-foreground">{t("app.common.noCompletedJobsYet")}</p>
+                ) : (
+                  <JobList jobs={pastJobs} onSelect={setSelectedGig} />
+                )}
+              </TabsContent>
+            </Tabs>
+          )}
+        </div>
       )}
 
-      {/* Gig Details + Negotiations Dialog */}
+      {/* Auftragsansicht: Man steht im Garten vor dem, was gemacht wird. Darunter (breit: daneben) nur, was jetzt zählt */}
       <Dialog
         open={!!selectedGig}
         onOpenChange={(open) => !open && setSelectedGig(null)}
       >
-        <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>
-              {selectedGigData?.title ?? t("app.common.jobDetails")}
+        <DialogContent
+          {...jobFocus}
+          onEscapeKeyDown={(e) => {
+            if (!walk?.at) return;
+            e.preventDefault();
+            setStop(null);
+          }}
+          className="flex flex-col gap-0 overflow-x-hidden bg-background p-0 sm:max-w-lg sm:p-0 lg:h-[min(48rem,calc(100%-3rem))] lg:max-w-5xl lg:flex-row lg:overflow-hidden max-sm:h-dvh max-sm:max-h-dvh max-sm:w-full max-sm:rounded-none max-sm:border-0 [&>button:last-child]:z-20 [&>button:last-child]:size-11 [&>button:last-child]:rounded-full [&>button:last-child]:border-2 [&>button:last-child]:border-[#16241b] [&>button:last-child]:bg-white [&>button:last-child]:text-[#16241b] [&>button:last-child_svg]:opacity-100"
+        >
+          <DialogHeader
+            className={
+              view && view.headline !== "cancelled"
+                ? "pointer-events-none absolute left-4 top-3 z-10 max-w-[calc(100%-5.5rem)] pr-0 lg:max-w-[calc(56%-2rem)]"
+                : "px-5 pr-16 pt-4 lg:hidden"
+            }
+          >
+            <DialogTitle
+              className={
+                view && view.headline !== "cancelled"
+                  ? "w-fit rounded-xl border-2 border-[#16241b] bg-white px-3 py-1.5 font-brand text-xl leading-tight text-[#16241b] shadow-[3px_3px_0_#16241b]"
+                  : "font-brand text-xl"
+              }
+            >
+              {selectedGigData ? tm(selectedGigData.title) : t("app.common.jobDetails")}
             </DialogTitle>
-            <DialogDescription>
+            <DialogDescription className="sr-only">
               {t("app.myGigs.manageOffersAndCompleteThe")}
             </DialogDescription>
           </DialogHeader>
 
-          {selectedGigData && (
-            <div className="space-y-4">
-              {/* Gig-Info */}
-              <div className="grid grid-cols-2 gap-3 text-sm">
-                <div className="flex items-center gap-2 text-muted-foreground">
-                  <MapPin className="size-3.5" />
-                  {selectedGigData.address
-                    ? `${selectedGigData.address}, ${selectedGigData.postal_code ?? ""}`
-                    : publicLocationLabel(selectedGigData.district)}
-                </div>
-                <div className="flex items-center gap-2 text-muted-foreground">
-                  <Calendar className="size-3.5" />
-                  {selectedGigData.scheduled_at
-                    ? formatBerlinDate(selectedGigData.scheduled_at, intl)
-                    : t("app.common.flexible")}
-                </div>
-                <div className="flex items-center gap-2 text-muted-foreground">
-                  <Euro className="size-3.5" />
-                  {t("app.common.budget", { budgetcents: formatEuros(selectedGigData.budget_cents, intl) })}
-                </div>
-                <div className="flex items-center gap-2 text-muted-foreground">
-                  <Clock className="size-3.5" />
-                  {t("app.myGigs.hours", { x: selectedGigData.duration_minutes / 60 })}
-                </div>
-              </div>
-
-              {selectedGigData.description && (
-                <p className="text-sm text-muted-foreground rounded-lg border border-border bg-muted/50 p-3">
-                  {tm(selectedGigData.description)}
-                </p>
+          {selectedGigData && view && walk && (
+            <>
+              {view.headline !== "cancelled" && (
+                <WalkScene
+                  key={selectedGigData.id}
+                  id={selectedGigData.id}
+                  service={selectedGigData.service_type}
+                  at={walk.at ?? objectOf(selectedGigData.service_type)}
+                  active={!!walk.at}
+                  signs={walkSignsNow}
+                  light={light}
+                  look={walk.shown.look}
+                  onPick={setStop}
+                  className="h-[46svh] max-h-[27rem] min-h-64 w-full shrink-0 lg:h-full lg:max-h-none lg:w-[56%]"
+                >
+                  {walk.at ? (
+                    (walk.shown.preview || walk.at === walk.ids[0]) && (
+                      <p className="pointer-events-none absolute bottom-3 left-4 rounded-lg bg-[#16241b]/85 px-2.5 py-1 text-xs font-medium text-white">
+                        {t(walk.shown.preview ? "app.walk.preview" : "app.walk.lookHint")}
+                      </p>
+                    )
+                  ) : (
+                    <p className="pointer-events-none absolute bottom-9 right-4 rotate-2 lg:bottom-4 max-w-[70%] break-words rounded-xl border-2 border-[#16241b] bg-white px-3 py-1 text-xs font-medium leading-tight text-[#16241b] shadow-[3px_3px_0_#16241b]">
+                      {view.tag}
+                      <span className="block font-brand text-xl leading-tight">{formatEuros(selectedGigData.budget_cents, intl)}</span>
+                    </p>
+                  )}
+                </WalkScene>
               )}
+
+              <div className="flex min-w-0 grow flex-col lg:overflow-y-auto">
+              {walk.at && walk.mode !== "look" ? (
+                <>
+                  <div className="px-5 pb-6 pt-5 lg:pt-16">
+                    <WalkStop
+                      service={selectedGigData.service_type}
+                      mode={walk.mode}
+                      at={walk.at}
+                      visit={walk.visit}
+                      onChange={(next) => visits.change(selectedGigData.id, next)}
+                    />
+                  </div>
+                  <div className="sticky bottom-0 mt-auto flex gap-3 border-t border-border bg-background px-5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+                    <Button size="lg" variant="outline" className="flex-1" onClick={() => goToStop(-1)}>
+                      {t(walk.ids[0] === walk.at ? "app.walk.finish" : "app.walk.back")}
+                    </Button>
+                    <Button size="lg" className="flex-1" onClick={() => goToStop(1)}>
+                      {t(walk.ids.at(-1) === walk.at ? "app.walk.done" : "app.walk.next")}
+                    </Button>
+                  </div>
+                </>
+              ) : (
+              <>
+              <div className={`min-w-0 space-y-6 px-5 pb-6 ${view.headline === "cancelled" ? "pt-3 lg:pt-5" : "-mt-5 lg:mt-0 lg:pt-16"}`}>
+                <div className="space-y-3">
+                  <h2 className={`plate text-2xl ${view.urgent ? "plate-sun" : ""}`}>
+                    <span>{t(`app.jobHeadline.${view.headline}`)}</span>
+                  </h2>
+                  {view.sentence && <p className="leading-relaxed text-muted-foreground">{view.sentence}</p>}
+                </div>
+
+                <JobSteps
+                  status={selectedGigData.status}
+                  paymentState={selectedGigData.payment_state}
+                  urgent={view.urgent}
+                />
+
+                {walk.mode !== "look" && (
+                  <WalkSummary
+                    service={selectedGigData.service_type}
+                    mode={walk.mode}
+                    visit={walk.visit}
+                    text={walk.brief}
+                    openText={walk.open}
+                    helperName={selectedGigData.assigned_helper_id ? (selectedGigData.helper_name ?? t("app.common.helper")) : null}
+                    hasLast={!!visits.last(selectedGigData)}
+                    sending={visits.send.isPending}
+                    inlineSend={view.action !== "message"}
+                    onStart={(at) => setStop(at ?? walk.ids[0])}
+                    onLast={() => visits.change(selectedGigData.id, visits.last(selectedGigData) ?? {})}
+                    onSend={(field) =>
+                      visits.send.mutate({ job: selectedGigData, field, body: field === "sent" ? walk.brief : walk.open })
+                    }
+                  />
+                )}
+
+                {view.headline === "moved" && (
+                  <RescheduleBox gigId={selectedGigData.id} status={selectedGigData.status} scheduledAt={selectedGigData.scheduled_at} />
+                )}
 
               {["pending_helper", "assigned"].includes(selectedGigData.status) && !selectedGigData.scheduled_at && (
                 <div className="rounded-xl border border-primary/30 bg-primary/5 p-4 space-y-3">
@@ -518,7 +699,7 @@ function MyGigsPage() {
                       min={berlinDateTimeLocalValue(new Date())}
                       value={dateProposal}
                       onChange={(e) => setDateProposal(e.target.value)}
-                      className="h-9 text-sm"
+                      className="h-9 min-w-0 text-sm pointer-coarse:h-11"
                     />
                     <Button
                       size="sm"
@@ -533,45 +714,13 @@ function MyGigsPage() {
                       {t("app.common.send")}
                     </Button>
                   </div>
-                </div>
-              )}
-
-              {selectedGigData.assigned_helper_id && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() =>
-                    messageMutation.mutate({
-                      helperId: selectedGigData.assigned_helper_id!,
-                      gigId: selectedGigData.id,
-                    })
-                  }
-                  disabled={messageMutation.isPending}
-                >
-                  {t("app.myGigs.messageTheHelper")}
-                </Button>
-              )}
-
-              {selectedGigData.assigned_helper_id && (
-                <div className="space-y-3 rounded-xl border border-border p-3">
-                  <p className="text-xs text-muted-foreground">{t("app.common.safety")}</p>
-                  <SafetyActions
-                    userId={selectedGigData.assigned_helper_id}
-                    userName={selectedGigData.helper_name ?? t("app.common.helper")}
-                    gigId={selectedGigData.id}
-                  />
-                  {(selectedGigData.status === "pending_helper" ||
-                    selectedGigData.status === "assigned" ||
-                    selectedGigData.status === "in_progress") && (
-                    <SafetyAbortButton
-                      gigId={selectedGigData.id}
-                      onDone={() => queryClient.invalidateQueries({ queryKey: ["my-gigs"] })}
-                    />
+                  {plannedAt > 0 && (
+                    <TimeNotes service={selectedGigData.service_type} date={new Date(plannedAt)} minutes={selectedGigData.duration_minutes} />
                   )}
                 </div>
               )}
 
-              {/* Angebote */}
+              {["open", "negotiating"].includes(selectedGigData.status) && (
               <div>
                 <h3 className="text-sm font-semibold flex items-center gap-2 mb-3">
                   <Users className="size-4 text-primary" />
@@ -587,6 +736,13 @@ function MyGigsPage() {
                   <p className="text-sm text-muted-foreground">
                     {t("app.myGigs.loadingOffers")}
                   </p>
+                ) : negotiationsQuery.isError && !negotiationsQuery.data ? (
+                  <div role="alert" className="space-y-3 text-sm">
+                    <p className="text-muted-foreground">{t("app.customerDashboard.thisCouldntBeLoadedRight")}</p>
+                    <Button variant="outline" onClick={() => void negotiationsQuery.refetch()}>
+                      {t("app.customerDashboard.tryAgain")}
+                    </Button>
+                  </div>
                 ) : !negotiationsQuery.data?.negotiations?.length ? (
                   <p className="text-sm text-muted-foreground py-4 text-center">
                     {t("app.myGigs.noOffersYet")}
@@ -616,6 +772,11 @@ function MyGigsPage() {
                                   <MapPin className="size-3" />
                                   {neg.profiles.city}
                                 </p>
+                              )}
+                              {neg.trust_level && (
+                                <div className="mt-2">
+                                  <TrustBadge level={neg.trust_level} />
+                                </div>
                               )}
                             </div>
                           </div>
@@ -680,9 +841,11 @@ function MyGigsPage() {
                         {neg.status === "pending" ? (
                           <div className="flex gap-2 flex-wrap">
                             {counterNegId === neg.id ? (
-                              <div className="flex gap-2 w-full">
+                              <div className="flex w-full flex-wrap gap-2">
                                 <Input
                                   type="number"
+                                  aria-label={t("app.common.amount")}
+                                  className="min-w-0 basis-full"
                                   placeholder={t("app.common.amount")}
                                   value={counterAmount}
                                   onChange={(e) =>
@@ -724,7 +887,10 @@ function MyGigsPage() {
                                 <Button
                                   size="sm"
                                   variant="outline"
-                                  onClick={() => setCounterNegId(neg.id)}
+                                  onClick={() => {
+                                    setCounterAmount("");
+                                    setCounterNegId(neg.id);
+                                  }}
                                 >
                                   {t("app.common.counteroffer")}
                                 </Button>
@@ -746,6 +912,71 @@ function MyGigsPage() {
                   </div>
                 )}
               </div>
+              )}
+
+                <div className="text-sm">
+                  <p className="font-medium">
+                    {selectedGigData.scheduled_at
+                      ? formatBerlinDateTime(selectedGigData.scheduled_at, intl)
+                      : t("app.common.noAppointmentYet")}
+                    {" · "}
+                    {t("app.myGigs.hours", { x: (selectedGigData.duration_minutes / 60).toLocaleString(intl) })}
+                  </p>
+                  <p className="text-muted-foreground">
+                    {selectedGigData.address
+                      ? `${selectedGigData.address}, ${selectedGigData.postal_code ?? ""}`
+                      : publicLocationLabel(selectedGigData.district)}
+                  </p>
+                  {selectedGigData.scheduled_at && plannedAt > Date.now() && (
+                    <div className="mt-2">
+                      <TimeNotes service={selectedGigData.service_type} date={new Date(plannedAt)} minutes={selectedGigData.duration_minutes} />
+                    </div>
+                  )}
+                </div>
+
+                {selectedGigData.scheduled_at && view.headline !== "moved" && (
+                  <RescheduleBox gigId={selectedGigData.id} status={selectedGigData.status} scheduledAt={selectedGigData.scheduled_at} />
+                )}
+
+                {selectedGigData.description && (
+                  <details className="group border-y border-border">
+                    <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between text-sm font-medium">
+                      {t("app.jobView.details")}
+                      <ChevronDown aria-hidden className="size-4 transition-transform group-open:rotate-180" />
+                    </summary>
+                    <p className="pb-3 text-sm text-muted-foreground">{tm(selectedGigData.description)}</p>
+                  </details>
+                )}
+
+                {selectedGigData.assigned_helper_id && (view.action !== "message" || walk.unsent) && (
+                  <Button variant="outline" className="mr-4" onClick={messageHelper} disabled={messageMutation.isPending}>
+                    {t("app.myGigs.messageTheHelper")}
+                  </Button>
+                )}
+                {selectedGigData.status === "assigned" && view.action !== "complete" && (
+                  <Button variant="link" className="h-auto min-h-11 px-0" onClick={() => setConfirmGigId(selectedGigData.id)}>
+                    {t("app.jobView.finishEarly")}
+                  </Button>
+                )}
+
+              {selectedGigData.assigned_helper_id && (
+                <div className="space-y-3 rounded-xl border border-border p-3">
+                  <p className="text-xs text-muted-foreground">{t("app.common.safety")}</p>
+                  <SafetyActions
+                    userId={selectedGigData.assigned_helper_id}
+                    userName={selectedGigData.helper_name ?? t("app.common.helper")}
+                    gigId={selectedGigData.id}
+                  />
+                  {(selectedGigData.status === "pending_helper" ||
+                    selectedGigData.status === "assigned" ||
+                    selectedGigData.status === "in_progress") && (
+                    <SafetyAbortButton
+                      gigId={selectedGigData.id}
+                      onDone={() => queryClient.invalidateQueries({ queryKey: ["my-gigs"] })}
+                    />
+                  )}
+                </div>
+              )}
 
               {["open", "negotiating", "pending_helper", "assigned", "in_progress"].includes(selectedGigData.status) && (
                 <CancelGigSection
@@ -758,30 +989,51 @@ function MyGigsPage() {
                   }}
                 />
               )}
+              </div>
 
-              {/* Auftrag abschließen */}
-              {(["assigned", "in_progress"].includes(selectedGigData.status) || awaitsPayment(selectedGigData)) && (
-                <div className="rounded-xl border border-success-line bg-success-soft p-4">
-                  <h4 className="text-sm font-semibold text-success mb-2">
-                    {selectedGigData.status === "completed" ? t("app.myGigs.paymentNotConfirmedYet") : t("app.myGigs.workDone")}
-                  </h4>
-                  <p className="text-xs text-muted-foreground mb-3">
-                    {selectedGigData.status === "completed"
-                      ? t("app.myGigs.theJobIsCompletedPay")
-                      : t("app.myGigs.payTheHelperDirectlyThen")}
-                  </p>
+              {view.action && view.action !== "date" && (
+                <div className="sticky bottom-0 mt-auto border-t border-border bg-background px-5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
                   <Button
-                    size="sm"
-                    
-                    onClick={() => setConfirmGigId(selectedGigData.id)}
-                    disabled={completeMutation.isPending}
+                    size="lg"
+                    className="h-auto min-h-12 w-full whitespace-normal py-2"
+                    disabled={completeMutation.isPending || messageMutation.isPending || visits.send.isPending}
+                    onClick={() => {
+                      if (view.action === "message" && walk.unsent)
+                        visits.send.mutate({ job: selectedGigData, field: "sent", body: walk.brief });
+                      else if (view.action === "complete") setConfirmGigId(selectedGigData.id);
+                      else if (view.action === "message") messageHelper();
+                      else {
+                        setSelectedGig(null);
+                        void handleReview(
+                          selectedGigData.assigned_helper_id!,
+                          selectedGigData.helper_name ?? t("app.common.helper"),
+                          selectedGigData.id,
+                          selectedGigData.title,
+                        );
+                      }
+                    }}
                   >
-                    <CheckCircle2 className="size-4" />
-                    {selectedGigData.status === "completed" ? t("app.common.confirmPayment") : t("app.common.completeConfirmPayment")}
+                    {view.action === "message" &&
+                      (walk.unsent
+                        ? t(walk.visit.sent ? "app.walk.resend" : "app.walk.send", {
+                            name: selectedGigData.helper_name ?? t("app.common.helper"),
+                          })
+                        : t("app.myGigs.messageTheHelper"))}
+                    {view.action === "review" &&
+                      (selectedGigData.reviews?.some((r) => r.direction === "customer_to_helper")
+                        ? t("app.myGigs.editReview")
+                        : t("app.myGigs.review"))}
+                    {view.action === "complete" &&
+                      (selectedGigData.status === "completed"
+                        ? t("app.common.confirmPayment")
+                        : t("app.common.completeConfirmPayment"))}
                   </Button>
                 </div>
               )}
-            </div>
+              </>
+              )}
+              </div>
+            </>
           )}
         </DialogContent>
       </Dialog>
@@ -791,7 +1043,7 @@ function MyGigsPage() {
         open={!!confirmGig}
         onOpenChange={(open) => !open && !completeMutation.isPending && setConfirmGigId(null)}
       >
-        <AlertDialogContent>
+        <AlertDialogContent {...confirmFocus}>
           <AlertDialogHeader>
             <AlertDialogTitle>
               {confirmGig?.status === "completed" ? t("app.common.confirmPayment2") : t("app.common.completeJobAndConfirmPayment")}
@@ -800,6 +1052,11 @@ function MyGigsPage() {
               {confirmGig?.status === "completed"
                 ? t("app.myGigs.youConfirmThatYouHave", { x: confirmGig?.helper_name ?? t("app.myGigs.theHelper"), title: confirmGig?.title, formatEuros: formatEuros(confirmGig?.budget_cents ?? 0, intl) })
                 : t("app.myGigs.onlyConfirmOnceIsDone", { title: confirmGig?.title, x: confirmGig?.helper_name ?? t("app.myGigs.theHelper"), formatEuros: formatEuros(confirmGig?.budget_cents ?? 0, intl) })}
+              {confirmOpen.length > 0 && (
+                <span className="mt-3 block border-l-4 border-destructive pl-3 font-medium text-foreground">
+                  {t("app.walk.confirmOpen", { points: confirmOpen.join(", ") })}
+                </span>
+              )}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -829,7 +1086,7 @@ function MyGigsPage() {
           }
         }}
       >
-        <DialogContent>
+        <DialogContent {...reviewFocus}>
           <DialogHeader>
             <DialogTitle>
               {isEditingReview ? t("app.myGigs.editReview") : t("app.common.writeAReview")}
@@ -847,7 +1104,7 @@ function MyGigsPage() {
             <div className="space-y-4">
               <div>
                 <Label className="text-sm">{t("app.common.rating")}</Label>
-                <div className="flex gap-2 mt-2">
+                <div className="mt-2 flex flex-wrap items-center gap-1">
                   {[1, 2, 3, 4, 5].map((star) => (
                     <button
                       key={star}
@@ -855,7 +1112,7 @@ function MyGigsPage() {
                       aria-label={t("app.myGigs.of5Stars", { star })}
                       aria-pressed={star === reviewRating}
                       onClick={() => setReviewRating(star)}
-                      className={`flex size-10 items-center justify-center rounded-md ${
+                      className={`flex size-11 items-center justify-center rounded-md ${
                         star <= reviewRating ? "text-star" : "text-border"
                       }`}
                     >
@@ -907,111 +1164,5 @@ function MyGigsPage() {
         </DialogContent>
       </Dialog>
     </DashboardShell>
-  );
-}
-
-function GigCard({
-  gig,
-  onSelect,
-  onComplete,
-  isCompleting,
-  onReview,
-}: {
-  gig: MyGig;
-  onSelect: (id: string) => void;
-  onComplete: () => void;
-  isCompleting: boolean;
-  onReview: (helperId: string, helperName: string) => void;
-}) {
-  const { t, tm, intl } = useI18n();
-  const paymentState = gig.payment_state as PaymentState;
-  const info = describeGigStatus(gig.status, "customer", { paymentState, hasScheduledDate: !!gig.scheduled_at });
-  const payment = describePayment(paymentState, "customer");
-  const canComplete =
-    ["assigned", "in_progress"].includes(gig.status) || (gig.status === "completed" && isPaymentReleasable(paymentState));
-  const hasCustomerReview =
-    Array.isArray(gig.reviews) && gig.reviews.some((r) => r.direction === "customer_to_helper");
-
-  const place = gig.address ? `${gig.address}, ${gig.postal_code ?? ""}` : publicLocationLabel(gig.district);
-  const canReview = gig.status === "completed" && !!gig.assigned_helper_id;
-
-  return (
-    <Card
-      className={`cursor-pointer bg-card transition-colors hover:border-primary ${
-        info.needsAction ? "border-warning-line" : "border-border"
-      }`}
-      onClick={() => onSelect(gig.id)}
-    >
-      <CardContent className="flex gap-3 pt-[var(--card-pad)] sm:gap-4">
-        <ServiceTile type={gig.service_type} className="size-11 sm:size-14" />
-        <div className="min-w-0 flex-1 space-y-2.5">
-          <div className="flex items-start justify-between gap-3">
-            <h3 className="min-w-0 font-semibold leading-snug">
-              {/* Der Titel ist der eigentliche Knopf (Tastatur, Screenreader); die Karte ist nur eine größere Klickfläche */}
-              <button
-                type="button"
-                className="rounded-sm text-left hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onSelect(gig.id);
-                }}
-              >
-                {tm(gig.title)}
-              </button>
-            </h3>
-            <p className="shrink-0 font-semibold tabular-nums">{formatEuros(gig.budget_cents, intl)}</p>
-          </div>
-
-          <div className="space-y-0.5 text-sm text-muted-foreground">
-            <p>
-              {gig.scheduled_at ? formatBerlinDate(gig.scheduled_at, intl) : t("app.common.noAppointmentYet")}
-              {gig.duration_minutes ? t("app.myGigs.aboutHrs", { x: (gig.duration_minutes / 60).toLocaleString(intl) }) : ""}
-              {gig.helper_name ? t("app.common.with", { helpername: gig.helper_name }) : ""}
-            </p>
-            <p>{place}</p>
-          </div>
-
-          <div className="flex flex-wrap gap-1.5">
-            <Badge variant="outline" className={TONE_CLASSES[info.tone]}>
-              {tm(info.label)}
-            </Badge>
-            {payment && gig.status !== "cancelled" && (
-              <Badge variant="outline" className={TONE_CLASSES[payment.tone]}>
-                {tm(payment.label)}
-              </Badge>
-            )}
-          </div>
-
-          {info.next && (
-            <p className={`text-sm ${info.needsAction ? "font-medium text-warning" : "text-muted-foreground"}`}>
-              {tm(info.next)}
-            </p>
-          )}
-          {gig.scheduled_at && (
-            <RescheduleBox gigId={gig.id} status={gig.status} scheduledAt={gig.scheduled_at} />
-          )}
-
-          {(canComplete || canReview) && (
-            <div className="flex flex-wrap gap-2 pt-1" onClick={(e) => e.stopPropagation()}>
-              {canComplete && (
-                <Button size="sm" onClick={onComplete} disabled={isCompleting}>
-                  {gig.status === "completed" ? t("app.common.confirmPayment") : t("app.myGigs.completeTheWork")}
-                </Button>
-              )}
-              {canReview && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => onReview(gig.assigned_helper_id!, gig.helper_name ?? t("app.common.helper"))}
-                >
-                  <Star />
-                  {hasCustomerReview ? t("app.myGigs.editReview") : t("app.myGigs.review")}
-                </Button>
-              )}
-            </div>
-          )}
-        </div>
-      </CardContent>
-    </Card>
   );
 }

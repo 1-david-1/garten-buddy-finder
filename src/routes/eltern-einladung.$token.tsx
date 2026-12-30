@@ -25,11 +25,11 @@ export const Route = createFileRoute("/eltern-einladung/$token")({
 });
 
 const ACCEPT_ERRORS: Record<string, string> = {
-  own_account: "Das ist das Konto des Kindes selbst. Bitte melde dich mit dem Konto eines Elternteils an.",
+  own_account: "Das ist das Konto des Kindes selbst. Bitte melden Sie sich mit dem Konto eines Elternteils an.",
   guardian_is_youth: "Mit einem Jugendlichen-Konto kann kein Eltern-Konto angelegt werden.",
   email_not_confirmed:
-    "Deine E-Mail-Adresse ist noch nicht bestätigt. Bitte klicke zuerst auf den Link in der Bestätigungs-Mail und öffne diese Seite danach erneut.",
-  expired: "Die Einladung ist abgelaufen. Dein Kind kann in der App eine neue erstellen.",
+    "Ihre E-Mail-Adresse ist noch nicht bestätigt. Bitte klicken Sie zuerst auf den Link in der Bestätigungs-Mail und öffnen Sie diese Seite danach erneut.",
+  expired: "Die Einladung ist abgelaufen. Ihr Kind kann in der App eine neue erstellen.",
   invalid_token: "Diese Einladung ist nicht (mehr) gültig.",
 };
 
@@ -52,7 +52,7 @@ function GuardianInvitePage() {
     onError: (e) => {
       const m = (e as Error).message ?? "";
       const hit = Object.entries(ACCEPT_ERRORS).find(([code]) => m.includes(code));
-      setError(hit ? hit[1] : "Das hat nicht geklappt. Bitte versuche es erneut.");
+      setError(hit ? hit[1] : "Das hat nicht geklappt. Bitte versuchen Sie es erneut.");
     },
   });
 
@@ -72,14 +72,14 @@ function GuardianInvitePage() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-2xl space-y-6 px-4 py-12">
+      <main lang="de" className="mx-auto max-w-2xl space-y-6 px-4 py-12">
         {query.isLoading && <p className="text-muted-foreground">Lädt…</p>}
 
         {(query.isError || data?.state === "invalid") && (
           <Notice
             icon={<XCircle className="size-6 text-destructive" />}
             title="Diese Einladung ist nicht (mehr) gültig"
-            body="Vielleicht wurde sie bereits verwendet oder durch eine neuere ersetzt. Dein Kind kann in der App jederzeit eine neue Einladung erstellen."
+            body="Vielleicht wurde sie bereits verwendet oder durch eine neuere ersetzt. Ihr Kind kann in der App jederzeit eine neue Einladung erstellen."
           />
         )}
 
@@ -176,12 +176,12 @@ function GuardianInvitePage() {
                       )}
                     </Button>
                     <p className="text-xs text-muted-foreground">
-                      Du hast diese Einladung nicht erwartet? Dann schließe diese Seite einfach – es wird nichts
+                      Sie haben diese Einladung nicht erwartet? Dann schließen Sie diese Seite einfach – es wird nichts
                       verknüpft.
                     </p>
                   </>
                 )}
-                {error && <p className="text-sm text-destructive">{error}</p>}
+                {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
               </div>
             )}
           </>

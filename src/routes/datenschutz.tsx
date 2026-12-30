@@ -134,7 +134,9 @@ function PrivacyPage() {
           Google.
         </li>
         <li>
-          <strong>Andere Nutzer:</strong> Ihr Profil und Ihre Angebote sehen angemeldete Nutzer. Die genaue Adresse eines
+          <strong>Andere Nutzer:</strong> Ihr Profil und Ihre Angebote sehen angemeldete Nutzer. Wer sich ohne Konto
+          umsieht, sieht von geprüften Erwachsenen nur Leistung, Preis, Ort oder Stadtteil, Tag, Vertrauensstufe und
+          Bewertungsschnitt, ohne Namen, Texte und Fotos. Jugendliche erscheinen dort nicht. Die genaue Adresse eines
           Auftrags sieht erst der Helfer, der ihn angenommen hat, und bei Jugendlichen deren Eltern.
         </li>
       </ul>

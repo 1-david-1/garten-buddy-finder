@@ -5,6 +5,7 @@ import { AdminDashboard } from "@/components/dashboard/admin-dashboard";
 export const Route = createFileRoute("/_authenticated/admin")({
   ssr: false,
   beforeLoad: async ({ context }) => {
+    if (!context.user) throw redirect({ to: "/auth" });
     const { data, error } = await supabase
       .from("user_roles")
       .select("role")
