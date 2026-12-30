@@ -149,7 +149,8 @@ export function WalkScene({
         !!p &&
         x > 24 &&
         x < w - 24 &&
-        y > 116 &&
+        // Oben rechts sitzt das X.
+        y > (middle + half > w - 72 ? 132 : 76) &&
         y < h - 14 &&
         Math.abs(middle - x) < half - 6 &&
         taken.every(
@@ -270,7 +271,7 @@ export function WalkScene({
     <div
       ref={box}
       className={cn(
-        "relative cursor-grab touch-pan-y select-none overflow-hidden active:cursor-grabbing",
+        "relative isolate cursor-grab touch-pan-y select-none overflow-hidden active:cursor-grabbing",
         className,
       )}
       style={{
@@ -301,7 +302,7 @@ export function WalkScene({
               else posts.current.delete(sign.id);
             }}
             data-first={here ? 1 : 0}
-            className={cn("invisible absolute left-0 top-0", here && "z-10")}
+            className={cn("invisible absolute left-0 top-0 will-change-transform", here && "z-10")}
           >
             <span
               aria-hidden="true"

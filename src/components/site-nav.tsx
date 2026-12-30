@@ -1,6 +1,7 @@
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useI18n } from "@/lib/i18n";
 import { useAuth } from "@/lib/auth";
+import { startPage } from "@/lib/start-page";
 import { LogOut } from "lucide-react";
 import { LanguageSwitch } from "@/components/language-switch";
 import { ThemeButton } from "@/components/theme-switch";
@@ -42,7 +43,7 @@ export function SiteNav({ hideLogo = false }: { hideLogo?: boolean }) {
           </span>
           {user ? (
             <>
-              <Button variant="ghost" size="sm" className="max-sm:px-2" onClick={() => navigate({ to: "/dashboard" })}>
+              <Button variant="ghost" size="sm" className="max-sm:px-2" onClick={() => navigate({ to: startPage(user) })}>
                 {t("nav.dashboard")}
               </Button>
               <Button

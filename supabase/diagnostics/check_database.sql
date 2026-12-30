@@ -9,11 +9,15 @@
 --     OK         alles vorhanden
 --     TEILWEISE  Teile fehlen (Spalte "fehlt" zeigt, was) - Migration wurde nur zum Teil oder nicht eingespielt
 --     FEHLT      nichts vorhanden - Migration wurde nicht eingespielt
--- Eingespielt werden müssen die Migrationen, die nicht "OK" sind, in der Reihenfolge der Dateinamen.
+--     GEFAHR     eine alte Zugriffsregel, die später absichtlich entfernt wurde, ist (wieder) da - siehe unten
+--
+-- WICHTIG: Führe eine alte Migration NIE einzeln erneut aus. Spätere Migrationen haben Zugriffsregeln bewusst verschärft; eine alte
+-- Datei allein kann sie wieder öffnen (z. B. machte 20260725090000 alle Rollen für alle Angemeldeten sichtbar).
+--   * Fehlen nur die NEUESTEN Migrationen: genau diese in der Reihenfolge der Dateinamen ausführen.
+--   * Fehlt mittendrin etwas, oder steht irgendwo GEFAHR: nichts ausführen, sondern erst klären (Ergebnis an die Entwicklung geben).
 -- Ausnahme: 20260926000000_notifications.sql ist abgelöst und wird NICHT mehr ausgeführt.
--- Zum Schluss immer 20261103000100_repair_notifications_and_triggers.sql ausführen.
--- Hinweis: Das ist eine Plausibilitätsprüfung. Objekte, die spätere Migrationen umbenennen oder löschen, sind
--- bereits herausgerechnet; Änderungen innerhalb von Funktionen erkennt sie nicht.
+-- Hinweis: Das ist eine Plausibilitätsprüfung. Änderungen innerhalb von Funktionen erkennt sie nicht. Nicht aufgeführt sind deshalb
+-- Migrationen, die nur Funktionen oder Rechte ändern, z. B. 20261230220000_admin_second_step.sql.
 -- ============================================================
 
 -- ABFRAGE 1: Wo bin ich, und gibt es die Basis?
@@ -34,23 +38,14 @@ WITH checks (migration, kind, obj, extra) AS (
     ('20260720070048_d7bd658a-cb00-4360-b1da-5b6f48c48cc6', 'function', 'has_role', ''),
     ('20260720070048_d7bd658a-cb00-4360-b1da-5b6f48c48cc6', 'function', 'is_helper', ''),
     ('20260720070048_d7bd658a-cb00-4360-b1da-5b6f48c48cc6', 'policy', 'earnings_tracker', 'Helper reads own earnings'),
-    ('20260720070048_d7bd658a-cb00-4360-b1da-5b6f48c48cc6', 'policy', 'earnings_tracker', 'Helper writes own earnings'),
-    ('20260720070048_d7bd658a-cb00-4360-b1da-5b6f48c48cc6', 'policy', 'escrow_transactions', 'Participants insert escrow'),
     ('20260720070048_d7bd658a-cb00-4360-b1da-5b6f48c48cc6', 'policy', 'escrow_transactions', 'Participants read escrow'),
-    ('20260720070048_d7bd658a-cb00-4360-b1da-5b6f48c48cc6', 'policy', 'escrow_transactions', 'Participants update escrow'),
     ('20260720070048_d7bd658a-cb00-4360-b1da-5b6f48c48cc6', 'policy', 'favorites', 'Customer manages own favorites'),
     ('20260720070048_d7bd658a-cb00-4360-b1da-5b6f48c48cc6', 'policy', 'favorites', 'Helper can see who favorited them'),
     ('20260720070048_d7bd658a-cb00-4360-b1da-5b6f48c48cc6', 'policy', 'gigs', 'Assigned helper can view gig'),
-    ('20260720070048_d7bd658a-cb00-4360-b1da-5b6f48c48cc6', 'policy', 'gigs', 'Customer manages own gigs'),
     ('20260720070048_d7bd658a-cb00-4360-b1da-5b6f48c48cc6', 'policy', 'gigs', 'Helpers can view open gigs'),
-    ('20260720070048_d7bd658a-cb00-4360-b1da-5b6f48c48cc6', 'policy', 'invoices', 'Participants insert invoice'),
     ('20260720070048_d7bd658a-cb00-4360-b1da-5b6f48c48cc6', 'policy', 'invoices', 'Participants read invoice'),
     ('20260720070048_d7bd658a-cb00-4360-b1da-5b6f48c48cc6', 'policy', 'negotiations', 'Customer sees negotiations on own gigs'),
-    ('20260720070048_d7bd658a-cb00-4360-b1da-5b6f48c48cc6', 'policy', 'negotiations', 'Customer updates negotiations on own gigs'),
     ('20260720070048_d7bd658a-cb00-4360-b1da-5b6f48c48cc6', 'policy', 'negotiations', 'Helper sees own negotiations'),
-    ('20260720070048_d7bd658a-cb00-4360-b1da-5b6f48c48cc6', 'policy', 'negotiations', 'Helper updates own bid'),
-    ('20260720070048_d7bd658a-cb00-4360-b1da-5b6f48c48cc6', 'policy', 'profiles', 'Any authenticated user can view profiles'),
-    ('20260720070048_d7bd658a-cb00-4360-b1da-5b6f48c48cc6', 'policy', 'profiles', 'Users can insert own profile'),
     ('20260720070048_d7bd658a-cb00-4360-b1da-5b6f48c48cc6', 'policy', 'profiles', 'Users can update own profile'),
     ('20260720070048_d7bd658a-cb00-4360-b1da-5b6f48c48cc6', 'policy', 'user_roles', 'Users can view own roles'),
     ('20260720070048_d7bd658a-cb00-4360-b1da-5b6f48c48cc6', 'table', 'earnings_tracker', ''),
@@ -67,15 +62,12 @@ WITH checks (migration, kind, obj, extra) AS (
     ('20260720070048_d7bd658a-cb00-4360-b1da-5b6f48c48cc6', 'trigger', 'negotiations', 'trg_neg_updated_at'),
     ('20260720070048_d7bd658a-cb00-4360-b1da-5b6f48c48cc6', 'trigger', 'profiles', 'trg_profiles_updated_at'),
     ('20260720070103_f020f46b-0417-45d7-9c31-18f5775564e8', 'function', 'tg_set_updated_at', ''),
-    ('20260721090000_reviews', 'policy', 'reviews', 'Any authenticated user can view reviews'),
     ('20260721090000_reviews', 'table', 'reviews', ''),
     ('20260721091500_profile_private', 'policy', 'profile_private', 'Owner inserts own private profile'),
     ('20260721091500_profile_private', 'policy', 'profile_private', 'Owner reads own private profile'),
     ('20260721091500_profile_private', 'policy', 'profile_private', 'Owner updates own private profile'),
     ('20260721091500_profile_private', 'table', 'profile_private', ''),
     ('20260721091500_profile_private', 'trigger', 'profile_private', 'trg_profile_private_updated_at'),
-    ('20260725090000_user_roles_public_select', 'policy', 'user_roles', 'Any authenticated user can view all roles'),
-    ('20260725091500_gigs_helper_update_policy', 'policy', 'gigs', 'Assigned helper can update gig status'),
     ('20260727100000_marketplace_improvements', 'column', 'profiles', 'hourly_rate_cents'),
     ('20260727100000_marketplace_improvements', 'function', 'get_open_gigs_for_helper', ''),
     ('20260727100000_marketplace_improvements', 'index', 'idx_gigs_assigned_helper', ''),
@@ -99,12 +91,7 @@ WITH checks (migration, kind, obj, extra) AS (
     ('20260801000000_service_listings', 'index', 'idx_offers_listing_id', ''),
     ('20260801000000_service_listings', 'index', 'idx_service_listings_helper_id', ''),
     ('20260801000000_service_listings', 'index', 'idx_service_listings_status', ''),
-    ('20260801000000_service_listings', 'policy', 'auction_bids', 'Anyone can view bid history'),
-    ('20260801000000_service_listings', 'policy', 'offers', 'Customers create their own offers'),
-    ('20260801000000_service_listings', 'policy', 'offers', 'Offerers update their own offers'),
-    ('20260801000000_service_listings', 'policy', 'offers', 'Sellers update offers on their listings'),
     ('20260801000000_service_listings', 'policy', 'offers', 'View own offers or offers on own listings'),
-    ('20260801000000_service_listings', 'policy', 'service_listings', 'Anyone can view active listings, owners see all their own'),
     ('20260801000000_service_listings', 'policy', 'service_listings', 'Helpers create their own listings'),
     ('20260801000000_service_listings', 'policy', 'service_listings', 'Helpers delete their own listings'),
     ('20260801000000_service_listings', 'policy', 'service_listings', 'Helpers update their own listings'),
@@ -128,7 +115,6 @@ WITH checks (migration, kind, obj, extra) AS (
     ('20260803000000_messaging', 'table', 'messages', ''),
     ('20260803000000_messaging', 'trigger', 'conversations', 'trg_conversations_updated_at'),
     ('20260803000000_messaging', 'trigger', 'messages', 'trg_messages_touch_conversation'),
-    ('20260807000000_gigs_bidding_status_policy', 'policy', 'gigs', 'Bidding helper can move gig to negotiating'),
     ('20260810000000_listing_photos', 'column', 'service_listings', 'photos'),
     ('20260927000000_platform_fees_disabled', 'function', 'accept_service_offer', ''),
     ('20260927000000_platform_fees_disabled', 'function', 'end_auction_listing', ''),
@@ -208,13 +194,11 @@ WITH checks (migration, kind, obj, extra) AS (
     ('20261009000000_child_protection_round2', 'table', 'verification_results', ''),
     ('20261009000000_child_protection_round2', 'trigger', 'gigs', 'trg_invalidate_youth_approval_on_change'),
     ('20261010000000_admin_hardening', 'policy', 'earnings_tracker', 'Admins view all earnings'),
-    ('20261010000000_admin_hardening', 'policy', 'escrow_transactions', 'Admins update escrow'),
     ('20261010000000_admin_hardening', 'policy', 'escrow_transactions', 'Admins view all escrow'),
     ('20261010000000_admin_hardening', 'policy', 'gigs', 'Admins view all gigs'),
     ('20261010000000_admin_hardening', 'policy', 'invoices', 'Admins view all invoices'),
     ('20261010000000_admin_hardening', 'policy', 'negotiations', 'Admins view all negotiations'),
     ('20261010000000_admin_hardening', 'policy', 'profile_private', 'Admins view all private profiles'),
-    ('20261010000000_admin_hardening', 'policy', 'profiles', 'Admins update any profile'),
     ('20261010000000_admin_hardening', 'policy', 'user_roles', 'Admins manage user roles'),
     ('20261010000000_admin_hardening', 'policy', 'verification_requests', 'Admins read all verification requests'),
     ('20261021000000_security_hardening', 'function', 'check_rate_limit', ''),
@@ -231,8 +215,6 @@ WITH checks (migration, kind, obj, extra) AS (
     ('20261023000000_account_deletion', 'index', 'idx_account_deletion_log_created_at', ''),
     ('20261023000000_account_deletion', 'index', 'idx_account_deletion_log_deleted_user', ''),
     ('20261023000000_account_deletion', 'policy', 'account_deletion_log', 'Admins view account deletion log'),
-    ('20261023000000_account_deletion', 'policy', 'profiles', 'Admins delete any profile'),
-    ('20261023000000_account_deletion', 'policy', 'profiles', 'Users can delete own profile'),
     ('20261023000000_account_deletion', 'table', 'account_deletion_log', ''),
     ('20261024000000_guardian_registration_token', 'column', 'guardian_links', 'registration_token_hash'),
     ('20261024000100_youth_offer_approvals', 'function', 'enforce_youth_listing_approval', ''),
@@ -277,7 +259,67 @@ WITH checks (migration, kind, obj, extra) AS (
     ('20261116000000_helper_recurring_blocks', 'policy', 'helper_recurring_blocks', 'Helper reads own recurring blocks'),
     ('20261116000000_helper_recurring_blocks', 'policy', 'helper_recurring_blocks', 'Helper inserts own recurring blocks'),
     ('20261116000000_helper_recurring_blocks', 'table', 'helper_recurring_blocks', ''),
-    ('20261116000000_helper_recurring_blocks', 'trigger', 'gigs', 'trg_enforce_helper_recurring_blocks')
+    ('20261116000000_helper_recurring_blocks', 'trigger', 'gigs', 'trg_enforce_helper_recurring_blocks'),
+    ('20261117000000_complete_gig_release', 'function', 'complete_gig_and_release', ''),
+    ('20261224000000_legal_protection', 'table', 'legal_evidence_archive', ''),
+    ('20261224000000_legal_protection', 'function', 'purge_expired_legal_data', ''),
+    ('20261224000000_legal_protection', 'trigger', 'job_consents', 'trg_archive_job_consents'),
+    ('20261224000100_liability_and_identity', 'table', 'identity_fingerprints', ''),
+    ('20261224000100_liability_and_identity', 'column', 'verification_results', 'live_checked_at'),
+    ('20261224000100_liability_and_identity', 'function', 'has_open_severe_report', ''),
+    ('20261224000100_liability_and_identity', 'trigger', 'gigs', 'trg_enforce_minor_contact_rules'),
+    ('20261224000100_liability_and_identity', 'trigger', 'messages', 'trg_enforce_minor_message_hold'),
+    ('20261225000000_security_lockdown', 'table', 'booking_addresses', ''),
+    ('20261225000000_security_lockdown', 'column', 'user_reports', 'automatic_hold'),
+    ('20261225000000_security_lockdown', 'function', 'can_view_person', ''),
+    ('20261225000000_security_lockdown', 'function', 'cancel_gig', ''),
+    ('20261225000000_security_lockdown', 'policy', 'gigs', 'Customer views own gigs'),
+    ('20261225000000_security_lockdown', 'policy', 'profiles', 'People see permitted profiles'),
+    ('20261225000000_security_lockdown', 'policy', 'user_roles', 'People see permitted roles'),
+    ('20261225000000_security_lockdown', 'policy', 'reviews', 'People see permitted reviews'),
+    ('20261225000000_security_lockdown', 'policy', 'service_listings', 'People see permitted active listings and own'),
+    ('20261225000000_security_lockdown', 'trigger', 'user_reports', 'trg_classify_user_report'),
+    ('20261225173604_reschedule_proposals', 'table', 'gig_reschedule_proposals', ''),
+    ('20261225173604_reschedule_proposals', 'function', 'respond_reschedule', ''),
+    ('20261225173604_reschedule_proposals', 'trigger', 'gigs', 'trg_expire_reschedule_proposals'),
+    ('20261226180321_security_followup', 'column', 'user_blocks', 'locked'),
+    ('20261226180321_security_followup', 'policy', 'auction_bids', 'Bid history of visible listings'),
+    ('20261226180321_security_followup', 'trigger', 'gigs', 'trg_ab_guard_gig_insert'),
+    ('20261226180321_security_followup', 'trigger', 'gigs', 'trg_enforce_helper_slot'),
+    ('20261226180321_security_followup', 'trigger', 'gigs', 'trg_cancel_approval_on_unassign'),
+    ('20261226212400_security_round3', 'function', 'orphaned_files', ''),
+    ('20261226212400_security_round3', 'trigger', 'profiles', 'trg_y_enforce_profile_content'),
+    ('20261226212400_security_round3', 'trigger', 'guardian_links', 'trg_end_link_without_guardian'),
+    ('20261230120000_app_feedback', 'table', 'app_feedback', ''),
+    ('20261230200000_saved_addresses', 'table', 'saved_addresses', ''),
+    ('20261230210000_email_login', 'table', 'email_logins', ''),
+    ('20261230210000_email_login', 'function', 'redeem_email_login_code', '')
+),
+-- Alte Zugriffsregeln, die spätere Migrationen absichtlich entfernt haben. Sie dürfen NICHT vorhanden sein.
+verboten (tabelle, regel) AS (
+  VALUES
+    ('earnings_tracker', 'Helper writes own earnings'),
+    ('escrow_transactions', 'Participants insert escrow'),
+    ('escrow_transactions', 'Participants update escrow'),
+    ('gigs', 'Customer manages own gigs'),
+    ('invoices', 'Participants insert invoice'),
+    ('negotiations', 'Customer updates negotiations on own gigs'),
+    ('negotiations', 'Helper updates own bid'),
+    ('profiles', 'Any authenticated user can view profiles'),
+    ('profiles', 'Users can insert own profile'),
+    ('reviews', 'Any authenticated user can view reviews'),
+    ('user_roles', 'Any authenticated user can view all roles'),
+    ('gigs', 'Assigned helper can update gig status'),
+    ('auction_bids', 'Anyone can view bid history'),
+    ('offers', 'Customers create their own offers'),
+    ('offers', 'Offerers update their own offers'),
+    ('offers', 'Sellers update offers on their listings'),
+    ('service_listings', 'Anyone can view active listings, owners see all their own'),
+    ('gigs', 'Bidding helper can move gig to negotiating'),
+    ('escrow_transactions', 'Admins update escrow'),
+    ('profiles', 'Admins update any profile'),
+    ('profiles', 'Admins delete any profile'),
+    ('profiles', 'Users can delete own profile')
 ),
 res AS (
   SELECT c.*,
@@ -315,4 +357,8 @@ SELECT
        FILTER (WHERE NOT vorhanden), 300) AS fehlt
 FROM res
 GROUP BY migration
+UNION ALL
+SELECT 'ALTE REGEL VORHANDEN: ' || v.tabelle, 'GEFAHR', '1 von 0', v.regel
+FROM verboten v
+JOIN pg_policies p ON p.schemaname = 'public' AND p.tablename = v.tabelle AND p.policyname = v.regel
 ORDER BY migration;

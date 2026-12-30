@@ -757,28 +757,52 @@ export async function endAllGuardianLinks(guardianUserId: string): Promise<void>
 
 /**
  * Lässt alle offenen und erteilten Auftragsfreigaben eines Kindes erlöschen. Noch nicht begonnene
- * Aufträge gehen zurück auf "wartet auf Helfer" - ohne neue Freigabe kann nichts starten.
+ * Aufträge gehen zurück auf "wartet auf Helfer" - ohne neue Freigabe kann nichts starten. Lässt die Datenbank
+ * das nicht zu (z. B. schwere Meldung gegen den Auftraggeber), wird das Kind ganz aus dem Auftrag genommen.
+ * Ein Fehler bei einem Auftrag hält die anderen nicht auf; am Ende wird er gemeldet.
  */
 export async function cancelOpenApprovals(childId: string) {
-  const nowIso = new Date().toISOString();
-  const { data: open } = await supabaseAdmin
+  const { data: open, error } = await supabaseAdmin
     .from("verification_requests")
     .select("id, gig_id, status")
     .eq("user_id", childId)
     .eq("kind", "job_approval")
     .in("status", ["pending", "approved"]);
+  if (error) throw error;
+  const failures: unknown[] = [];
   for (const r of open ?? []) {
-    await supabaseAdmin
-      .from("verification_requests")
-      .update({ status: "cancelled", decided_at: nowIso })
-      .eq("id", r.id);
-    if (r.status === "approved" && r.gig_id) {
-      await supabaseAdmin
-        .from("gigs")
-        .update({ status: "pending_helper" })
-        .eq("id", r.gig_id)
-        .eq("status", "assigned");
+    try {
+      // Erst den Auftrag, dann die Freigabe: Bricht es dazwischen ab, bleibt die Freigabe sichtbar und lässt sich noch widerrufen.
+      if (r.status === "approved" && r.gig_id) await withdrawAssignedGig(r.gig_id, childId);
+      const { error: cancelError } = await supabaseAdmin
+        .from("verification_requests")
+        .update({ status: "cancelled", decided_at: new Date().toISOString() })
+        .eq("id", r.id);
+      if (cancelError) throw cancelError;
+    } catch (e) {
+      console.error("[Freigaben] Rücknahme fehlgeschlagen:", { request_id: r.id }, e);
+      failures.push(e);
     }
+  }
+  if (failures.length) throw failures[0];
+}
+
+async function withdrawAssignedGig(gigId: string, childId: string) {
+  const { error } = await supabaseAdmin
+    .from("gigs")
+    .update({ status: "pending_helper" })
+    .eq("id", gigId)
+    .eq("assigned_helper_id", childId)
+    .eq("status", "assigned");
+  if (!error) return;
+  // P0001: eine Regel der Datenbank (RAISE EXCEPTION) sagt nein. Alles andere ist eine echte Störung.
+  if (error.code !== "P0001") throw error;
+  const { releaseGigAfterRefusal, notifyCustomerGuardianRefused, UNAVAILABLE_REASON } = await import("@/lib/server/refusal.server");
+  const { data: gig, error: gigError } = await supabaseAdmin.from("gigs").select("customer_id, title").eq("id", gigId).maybeSingle();
+  if (gigError) throw gigError;
+  const outcome = await releaseGigAfterRefusal(gigId, childId, UNAVAILABLE_REASON);
+  if (gig && outcome !== "none") {
+    await notifyCustomerGuardianRefused({ customerId: gig.customer_id, title: gig.title, outcome, neutral: true });
   }
 }
 
@@ -805,7 +829,15 @@ export async function pauseChildrenAndNotifyGuardians(childIds: string[], reason
     // Sonst bekämen die Eltern die Mail „vorsorglich pausiert“, obwohl nichts pausiert ist.
     if (pauseError) throw pauseError;
     paused.push(childId);
-    await cancelOpenApprovals(childId);
+    // Scheitert die Rücknahme, müssen die Eltern erst recht Bescheid bekommen - und die anderen Kinder pausiert werden.
+    let withdrawn = true;
+    try {
+      await cancelOpenApprovals(childId);
+    } catch {
+      withdrawn = false;
+      const { sendSecurityAlert } = await import("@/lib/server/alert.server");
+      await sendSecurityAlert("Zusagen eines pausierten Kindes konnten nicht zurückgezogen werden", { child_id: childId });
+    }
 
     const [{ data: child }, recipients] = await Promise.all([
       supabaseAdmin.from("profiles").select("display_name").eq("id", childId).maybeSingle(),
@@ -824,6 +856,9 @@ export async function pauseChildrenAndNotifyGuardians(childIds: string[], reason
             bodyLines: [
               `Zu einem Auftrag oder Kontakt von <strong>${escapeHtml(name)}</strong> liegt eine Sicherheitsmeldung vor: ${escapeHtml(reasonText)}`,
               "Wir haben das Konto vorsorglich pausiert, neue Aufträge sind nicht möglich. Unser Team prüft die Meldung. Sie können die Pause im Eltern-Konto nach Rücksprache mit Ihrem Kind aufheben.",
+              withdrawn
+                ? "Zusagen für Aufträge, die noch nicht begonnen haben, sind zurückgezogen."
+                : "Wichtig: Nicht alle Zusagen konnten zurückgezogen werden. Bitte prüfen Sie im Eltern-Konto die zugesagten Aufträge und widerrufen Sie die Freigaben. Ihr Kind soll bis dahin zu keinem Auftrag gehen.",
               "Bei akuter Gefahr: Notruf 112.",
             ],
             ctaLabel: "Zum Eltern-Konto",

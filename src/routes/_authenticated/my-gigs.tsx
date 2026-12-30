@@ -595,27 +595,12 @@ function MyGigsPage() {
           }}
           className="flex flex-col gap-0 overflow-x-hidden bg-background p-0 sm:max-w-lg sm:p-0 lg:h-[min(48rem,calc(100%-3rem))] lg:max-w-5xl lg:flex-row lg:overflow-hidden lg:[&>[data-close]]:absolute lg:[&>[data-close]]:inset-x-0 max-sm:h-dvh max-sm:max-h-dvh max-sm:w-full max-sm:rounded-none max-sm:border-0 [&>[data-close]>button]:size-11 [&>[data-close]>button]:rounded-full [&>[data-close]>button]:border-2 [&>[data-close]>button]:border-[#16241b] [&>[data-close]>button]:bg-white [&>[data-close]>button]:text-[#16241b] [&>[data-close]>button_svg]:opacity-100"
         >
-          <DialogHeader
-            className={
-              view && view.headline !== "cancelled"
-                ? "pointer-events-none absolute left-4 top-3 z-10 max-w-[calc(100%-5.5rem)] pr-0 lg:max-w-[calc(56%-2rem)]"
-                : "px-5 pr-16 pt-4 lg:hidden"
-            }
-          >
-            <DialogTitle
-              className={
-                view && view.headline !== "cancelled"
-                  ? // Beim Beantworten einzeilig, sonst verdeckt ein langer Titel die Schilder im kleineren Bild.
-                    `w-fit max-w-full rounded-xl border-2 border-[#16241b] bg-white px-3 font-brand leading-tight text-[#16241b] shadow-[3px_3px_0_#16241b] ${walk?.at ? "truncate py-1 text-sm sm:text-base lg:text-xl" : "py-1.5 text-xl"}`
-                  : "font-brand text-xl"
-              }
-            >
-              {selectedGigData ? tm(selectedGigData.title) : t("app.common.jobDetails")}
-            </DialogTitle>
-            <DialogDescription className="sr-only">
-              {t("app.myGigs.manageOffersAndCompleteThe")}
-            </DialogDescription>
-          </DialogHeader>
+          {!(selectedGigData && view && walk) && (
+            <DialogHeader className="px-5 pr-16 pt-4">
+              <DialogTitle className="font-brand text-xl">{t("app.common.jobDetails")}</DialogTitle>
+            </DialogHeader>
+          )}
+          <DialogDescription className="sr-only">{t("app.myGigs.manageOffersAndCompleteThe")}</DialogDescription>
 
           {selectedGigData && view && walk && (
             <>
@@ -631,27 +616,34 @@ function MyGigsPage() {
                   look={walk.shown.look}
                   onPick={setStop}
                   // Beim Beantworten zählen die Fragen, da darf das Bild kleiner sein.
-                  className={`${walk.at ? "h-[32svh] min-h-40" : "h-[46svh] min-h-64"} max-h-[27rem] w-full shrink-0 lg:h-full lg:max-h-none lg:w-[56%]`}
+                  className={`${walk.at ? "h-[32svh] min-h-40" : "h-[29svh] min-h-40"} max-h-[27rem] w-full shrink-0 lg:h-full lg:max-h-none lg:w-[56%]`}
                 >
-                  {walk.at ? (
-                    (walk.shown.preview || walk.at === walk.ids[0]) && (
-                      <p className="pointer-events-none absolute bottom-3 left-4 rounded-lg bg-[#16241b]/85 px-2.5 py-1 text-xs font-medium text-white">
-                        {t(walk.shown.preview ? "app.walk.preview" : "app.walk.lookHint")}
-                      </p>
-                    )
-                  ) : (
-                    <p className="pointer-events-none absolute bottom-9 right-4 rotate-2 lg:bottom-4 max-w-[70%] break-words rounded-xl border-2 border-[#16241b] bg-white px-3 py-1 text-xs font-medium leading-tight text-[#16241b] shadow-[3px_3px_0_#16241b]">
-                      {view.tag}
-                      <span className="block font-brand text-xl leading-tight">{formatEuros(selectedGigData.budget_cents, intl)}</span>
+                  {walk.at && (walk.shown.preview || walk.at === walk.ids[0]) && (
+                    <p className="pointer-events-none absolute bottom-3 left-4 rounded-lg bg-[#16241b]/85 px-2.5 py-1 text-xs font-medium text-white will-change-transform">
+                      {t(walk.shown.preview ? "app.walk.preview" : "app.walk.lookHint")}
                     </p>
                   )}
                 </WalkScene>
               )}
 
               <div className="flex min-w-0 grow flex-col lg:overflow-y-auto">
+              {/* Titel, Preis und Stand stehen unter dem Bild, nicht darauf: Auf manchen Geräten legt sich das bewegte Bild über alles, was darauf liegt. */}
+              <DialogHeader className={`px-5 text-left lg:pr-16 lg:pt-5 ${view.headline === "cancelled" ? "pr-16 pt-4" : "pt-4"}`}>
+                <DialogTitle
+                  className={walk.at ? "text-sm font-medium leading-snug text-muted-foreground" : "break-words font-brand text-2xl leading-tight"}
+                >
+                  {tm(selectedGigData.title)}
+                </DialogTitle>
+                {!walk.at && view.headline !== "cancelled" && (
+                  <p data-price className="flex flex-wrap items-baseline gap-x-2 text-muted-foreground">
+                    <span className="font-brand text-xl text-foreground">{formatEuros(selectedGigData.budget_cents, intl)}</span>
+                    {view.tag}
+                  </p>
+                )}
+              </DialogHeader>
               {walk.at && walk.mode !== "look" ? (
                 <>
-                  <div className="px-5 pb-6 pt-5 lg:pt-16">
+                  <div className="px-5 pb-6 pt-1">
                     <WalkStop
                       service={selectedGigData.service_type}
                       mode={walk.mode}
@@ -674,7 +666,7 @@ function MyGigsPage() {
                 </>
               ) : (
               <>
-              <div className={`min-w-0 space-y-6 px-5 pb-6 ${view.headline === "cancelled" ? "pt-3 lg:pt-5" : "-mt-5 lg:mt-0 lg:pt-16"}`}>
+              <div className="min-w-0 space-y-6 px-5 pb-6 pt-4">
                 <div className="space-y-3">
                   <h2 className={`plate text-2xl ${view.urgent ? "plate-sun" : ""}`}>
                     <span>{t(`app.jobHeadline.${view.headline}`)}</span>

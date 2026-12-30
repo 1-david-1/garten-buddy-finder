@@ -72,6 +72,7 @@ describe("Kontaktdaten", () => {
   it.each([
     "0176 12 34 56 78", "(0176) 12345678", "0176/12 34 56 78", "0176.12.34.56.78", "Ruf an: 0761 12 34 56", "0️⃣1️⃣7️⃣6️⃣1️⃣2️⃣3️⃣4️⃣5️⃣6️⃣7️⃣8️⃣",
     "null eins sieben sechs 12345678", "max at gmail punkt com", "max bei gmx.de", "Telegramm: @max", "IG: max_m", "t.me/maxm", "hast du Threema",
+    "Schreib mir auf Signal", "Hast du Signal?", "Signal: max", "s i g n a l", "s1gnal", "Signal-Gruppe", "schau auf max-garten.de", "176 1234 5678", "Whats App",
   ])("App und Datenbank erkennen: %s", async (text) => {
     expect(containsPrivateContact(text)).toBe(true);
     expect(await val("select contains_private_contact($1) v", [text])).toBe(true);
@@ -79,6 +80,7 @@ describe("Kontaktdaten", () => {
   it.each([
     "Ich komme am 12.10.2026 um 14:00 Uhr.", "08:00 - 10:00 Uhr", "0800-1000", "79102 und 79104", "Hecke 12 m lang, 1,50 m hoch", "Das Telegramm kam gestern.",
     "Wir haben null Probleme, zwei Beete und drei Büsche", "Budget 45 € oder 50,00 €",
+    "Gib mir ein Signal, wenn du da bist", "Das Signal kam an.", "What appointment works for you?", "What apples do you have?", "Rasen mähen.dann harken", "Danke.Bis morgen", "1500 bis 1700 Euro",
   ])("kein Fehlalarm: %s", async (text) => {
     expect(containsPrivateContact(text)).toBe(false);
     expect(await val("select contains_private_contact($1) v", [text])).toBe(false);

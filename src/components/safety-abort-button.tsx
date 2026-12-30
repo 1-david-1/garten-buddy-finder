@@ -21,8 +21,9 @@ export function SafetyAbortButton({ gigId, onDone }: { gigId: string; onDone?: (
 
   const abort = useMutation({
     mutationFn: () => abortFn({ data: { gigId, note: note.trim() || undefined } }),
-    onSuccess: () => {
+    onSuccess: ({ noteSaved }) => {
       toast.success(t("app.safetyAbortButton.theJobHasBeenStopped"));
+      if (!noteSaved) toast.error(t("app.safetyAbortButton.noteNotSaved"));
       setOpen(false);
       onDone?.();
     },
@@ -48,6 +49,7 @@ export function SafetyAbortButton({ gigId, onDone }: { gigId: string; onDone?: (
             rows={2}
             className="text-sm"
           />
+          <p className="text-xs text-muted-foreground">{t("app.safetyAbortButton.onlyTheTeamReadsThis")}</p>
           <div className="flex gap-2">
             <Button size="sm" variant="destructive" disabled={abort.isPending} onClick={() => abort.mutate()}>
               {abort.isPending && <Loader2 className="mr-2 size-4 animate-spin" />}

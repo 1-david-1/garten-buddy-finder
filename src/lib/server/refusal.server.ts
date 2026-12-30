@@ -25,7 +25,11 @@ export type RefusalOutcome = "reopened" | "cancelled" | "none";
  *  - war der Preis über ein Gebot vereinbart: geht zurück auf "offen" (andere Helfer können bieten),
  *  - war es eine Direktbuchung: wird abgebrochen (der Kunde wollte genau diesen Helfer).
  */
-export async function releaseGigAfterRefusal(gigId: string, helperId: string): Promise<RefusalOutcome> {
+export async function releaseGigAfterRefusal(
+  gigId: string,
+  helperId: string,
+  cancelReason = "Die Eltern des Helfers haben den Auftrag nicht freigegeben.",
+): Promise<RefusalOutcome> {
   const { data: gig, error: gigError } = await supabaseAdmin
     .from("gigs")
     .select("id, status, assigned_helper_id")
@@ -54,7 +58,7 @@ export async function releaseGigAfterRefusal(gigId: string, helperId: string): P
         ? { status: "open" as const, assigned_helper_id: null }
         : {
             status: "cancelled" as const,
-            cancellation_reason: "Die Eltern des Helfers haben den Auftrag nicht freigegeben.",
+            cancellation_reason: cancelReason,
             cancelled_at: new Date().toISOString(),
           },
     )
@@ -77,11 +81,16 @@ export async function releaseGigAfterRefusal(gigId: string, helperId: string): P
   return reopen ? "reopened" : "cancelled";
 }
 
+/** Neutral: verrät weder eine Meldung noch wer sie abgegeben hat. */
+export const UNAVAILABLE_REASON = "Der Helfer steht zurzeit nicht zur Verfügung.";
+
 /** Die Eltern haben nicht zugestimmt: Der Kunde erfährt, dass der Helfer den Auftrag nicht übernehmen kann. */
 export async function notifyCustomerGuardianRefused(input: {
   customerId: string;
   title: string;
   outcome: RefusalOutcome;
+  /** true: Grund nicht nennen (z. B. nach einer Sicherheitsmeldung) */
+  neutral?: boolean;
 }) {
   const t = escapeHtml(input.title);
   const next =
@@ -97,14 +106,16 @@ export async function notifyCustomerGuardianRefused(input: {
     html: emailTemplate({
       heading: "Der Helfer kann den Auftrag nicht übernehmen",
       bodyLines: [
-        `Für „${t}“ liegt leider keine Freigabe der Eltern des jugendlichen Helfers vor. ${next}`,
+        input.neutral
+          ? `„${t}“: ${UNAVAILABLE_REASON} ${next}`
+          : `Für „${t}“ liegt leider keine Freigabe der Eltern des jugendlichen Helfers vor. ${next}`,
       ],
       ctaLabel: "Zu meinen Aufträgen",
       ctaPath: "/my-gigs",
     }),
     inApp: {
       title: "Helfer kann den Auftrag nicht übernehmen",
-      body: `„${input.title}“: keine Freigabe der Eltern. ${next}`,
+      body: input.neutral ? `„${input.title}“: ${UNAVAILABLE_REASON} ${next}` : `„${input.title}“: keine Freigabe der Eltern. ${next}`,
       link: "/my-gigs",
     },
   });

@@ -8,6 +8,7 @@ import { PasswordInput } from "@/components/password-input";
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
+import { startPage } from "@/lib/start-page";
 import { useI18n } from "@/lib/i18n";
 import { authErrorText, MIN_PASSWORD_LENGTH } from "@/lib/auth-errors";
 import { hasSecondFactor, secondStepDone } from "@/lib/second-step";
@@ -69,7 +70,7 @@ function NewPasswordPage() {
       const { error: updateError } = await supabase.auth.updateUser({ password });
       if (updateError) throw updateError;
       toast.success(t("auth.newPassword.saved"));
-      navigate({ to: "/dashboard", replace: true });
+      navigate({ to: startPage(user), replace: true });
     } catch (err) {
       setError(authErrorText(err));
     } finally {

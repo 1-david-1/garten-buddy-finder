@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useAuth } from "@/lib/auth";
+import { startPage } from "@/lib/start-page";
 import { useI18n } from "@/lib/i18n";
 
 /** Wegweiser im Garten: zwei gleich große Schilder an einem Pfosten, eins für jede Seite des Marktplatzes. */
@@ -9,7 +10,7 @@ export function Signpost() {
   if (user) {
     return (
       <div className="signpost signpost-single">
-        <Link to="/dashboard" className="sign sign-right sign-teal">
+        <Link to={startPage(user)} className="sign sign-right sign-teal">
           <span>{t("lp.hero.cta.dashboard")}</span>
         </Link>
       </div>

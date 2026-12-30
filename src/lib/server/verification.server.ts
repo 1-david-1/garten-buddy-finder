@@ -649,11 +649,12 @@ export async function decideJobApprovalAsGuardian(
 
   const now = new Date();
   const nowIso = now.toISOString();
-  const { data: gig } = await supabaseAdmin
+  const { data: gig, error: gigError } = await supabaseAdmin
     .from("gigs")
     .select("id, title, status, customer_id")
     .eq("id", request.gig_id)
     .maybeSingle();
+  if (gigError) throw gigError;
   // Wer den Auftrag selbst vergibt, kann ihn nicht als Elternteil freigeben.
   if (decision === "approve" && gig?.customer_id === guardianUserId) throw new VerificationError("forbidden");
 
@@ -662,18 +663,22 @@ export async function decideJobApprovalAsGuardian(
     if (gig?.status === "in_progress" || gig?.status === "completed") {
       throw new VerificationError("job_already_started");
     }
-    await supabaseAdmin
-      .from("verification_requests")
-      .update({ status: "declined", decided_at: nowIso })
-      .eq("id", request.id);
-    await recordJobConsent(guardianUserId, request, "revoked");
-    // Der Auftrag bleibt nicht im Schwebezustand: Er wird wieder geöffnet bzw. abgebrochen, und der Kunde erfährt es.
+    // Erst den Auftrag lösen, dann die Freigabe umstellen: Scheitert der erste Schritt, bleibt die Freigabe "approved" und die Eltern
+    // können es sofort noch einmal versuchen. Der Auftrag wird wieder geöffnet bzw. abgebrochen, und der Kunde erfährt es.
     const { releaseGigAfterRefusal, notifyCustomerGuardianRefused } = await import("@/lib/server/refusal.server");
     const outcome = gig ? await releaseGigAfterRefusal(gig.id, request.user_id) : "none";
-    await notifyHelperAboutJob(request.user_id, gig?.title ?? "Auftrag", false);
     if (gig && outcome !== "none") {
       await notifyCustomerGuardianRefused({ customerId: gig.customer_id, title: gig.title, outcome });
     }
+    // Ohne Statusfilter: Beim Lösen setzt trg_cancel_approval_on_unassign die Freigabe auf "cancelled". Das Nein der Eltern muss
+    // trotzdem als "declined" stehen, sonst zählt es bei der nächsten Anfrage nicht.
+    const { error: revokeError } = await supabaseAdmin
+      .from("verification_requests")
+      .update({ status: "declined", decided_at: nowIso })
+      .eq("id", request.id);
+    if (revokeError) throw revokeError;
+    await recordJobConsent(guardianUserId, request, "revoked");
+    await notifyHelperAboutJob(request.user_id, gig?.title ?? "Auftrag", false);
     return { state: "declined" };
   }
 
@@ -766,7 +771,7 @@ async function recordJobConsent(
       : {}),
     ...(extra.autoReason ? { autoApproved: extra.autoReason } : {}),
   };
-  await supabaseAdmin.from("job_consents").insert({
+  const { error } = await supabaseAdmin.from("job_consents").insert({
     guardian_user_id: guardianUserId,
     child_id: request.user_id,
     gig_id: request.gig_id,
@@ -775,6 +780,8 @@ async function recordJobConsent(
     consent_text_version: JOB_CONSENT_VERSION,
     job_snapshot: snapshot as never,
   });
+  // Die Entscheidung selbst gilt schon. Der fehlende Eintrag darf sie nicht aufhalten, muss aber auffallen.
+  if (error) console.error("[Einwilligung] Protokoll fehlgeschlagen:", { request_id: request.id, result }, error);
 }
 
 /**

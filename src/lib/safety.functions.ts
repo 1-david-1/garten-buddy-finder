@@ -581,13 +581,32 @@ export const abortGigForSafety = createServerFn({ method: "POST" })
 
     const { error } = await supabase.rpc("cancel_gig", {
       p_gig_id: data.gigId,
-      p_reason: `Sicherheitsabbruch${data.note ? `: ${data.note}` : ""}`,
+      // Ohne die Notiz: Diesen Grund kann auch die andere Seite lesen.
+      p_reason: "Sicherheitsabbruch",
     });
     if (error) throw rpcError(error);
 
+    // Die Notiz geht nur ans Team, als gewöhnliche Meldung. Bewusst nicht "severe": Der Abbruch allein soll niemanden sperren.
+    const otherId = userId === gig.customer_id ? gig.assigned_helper_id : gig.customer_id;
+    let noteSaved = true;
+    if (data.note && otherId) {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { error: noteError } = await supabaseAdmin.from("user_reports").insert({
+        reporter_id: userId,
+        reported_user_id: otherId,
+        gig_id: gig.id,
+        reason: "other_safety_risk",
+        severity: "normal",
+        details: `Notiz zum Sicherheitsabbruch: ${data.note}`,
+      });
+      // Der Abbruch gilt trotzdem.
+      if (noteError) console.error("[Sicherheitsabbruch] Notiz nicht gespeichert:", { gig_id: gig.id }, noteError);
+      noteSaved = !noteError;
+    }
+
     const { notifySafetyAbort } = await import("@/lib/server/safety.server");
     await notifySafetyAbort({ gig, actorId: userId });
-    return { ok: true as const };
+    return { ok: true as const, noteSaved };
   });
 
 export const setUserSuspended = createServerFn({ method: "POST" })

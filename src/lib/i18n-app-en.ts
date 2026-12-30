@@ -1505,6 +1505,10 @@ export const appEn: Record<string, string> = {
   "app.safetyAbortButton.immediatelyYouCanStopThe":
     " immediately. You can stop the job at any time – without a negative review and without giving a reason.",
   "app.safetyAbortButton.inAcuteDangerCallThe": "In acute danger, call the",
+  "app.safetyAbortButton.noteNotSaved":
+    "Your note could not be saved. Please report the incident using “Report”.",
+  "app.safetyAbortButton.onlyTheTeamReadsThis":
+    "Only the GreenMatch team reads this note, not the other person.",
   "app.safetyAbortButton.optionalWhatHappened": "Optional: what happened?",
   "app.safetyAbortButton.safetyStop": "Safety stop",
   "app.safetyAbortButton.stopTheJobNow": "Stop the job now",

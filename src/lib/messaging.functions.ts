@@ -278,24 +278,22 @@ export const sendMessage = createServerFn({ method: "POST" })
       if (!accepted) throw new Error(ADDRESS_IN_TEXT_MESSAGE);
     }
 
-    const { data: message, error } = await supabase
+    // Bewusst ohne .single(): Verwirft die Datenbank die Nachricht (private Kontaktdaten in Chats mit Jugendlichen), kommt keine Zeile
+    // zurück. Mit .single() würde PostgREST daraus einen Fehler machen und auch den gezählten Versuch, die Sperre und die Meldung zurückrollen.
+    const { data: inserted, error } = await supabase
       .from("messages")
       .insert({
         conversation_id: data.conversationId,
         sender_id: userId,
         body: data.body,
       })
-      .select("id, sender_id, body, created_at")
-      .single();
-    if (error) {
-      // Der Datenbank-Schutz verwirft Nachrichten mit privaten Kontaktdaten in Chats mit
-      // Jugendlichen (keine Zeile -> PGRST116). Verständliche Meldung statt Technik-Fehler.
-      if (error.code === "PGRST116") {
-        throw new Error(
-          "Private Kontaktdaten (Telefonnummer, E-Mail, Messenger, Links) dürfen in Chats mit Jugendlichen nicht ausgetauscht werden. Bitte nutze die Plattform für die Kommunikation.",
-        );
-      }
-      throw error;
+      .select("id, sender_id, body, created_at");
+    if (error) throw error;
+    const message = inserted?.[0];
+    if (!message) {
+      throw new Error(
+        "Private Kontaktdaten (Telefonnummer, E-Mail, Messenger, Links) dürfen in Chats mit Jugendlichen nicht ausgetauscht werden. Bitte nutze die Plattform für die Kommunikation.",
+      );
     }
 
     const recipientId = otherParticipant(conversation, userId);

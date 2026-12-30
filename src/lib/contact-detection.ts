@@ -1,7 +1,7 @@
 /**
  * Erkennt private Kontaktdaten in Nachrichten (Telefonnummer, E-Mail, Link, Messenger).
  * Gleiche Logik wie die Datenbankfunktion public.contains_private_contact (Migration
- * 20261021000000, zuletzt 20261226212400) - beide Stellen gemeinsam pflegen. Die Datenbank ist die verbindliche
+ * 20261021000000, zuletzt 20261231090000) - beide Stellen gemeinsam pflegen. Die Datenbank ist die verbindliche
  * Durchsetzung (nur in Chats mit Jugendlichen); diese Funktion dient der frühen Warnung im UI.
  *
  * Der Text wird vor der Prüfung normalisiert (Unicode NFKC, unsichtbare Zeichen entfernt,
@@ -50,7 +50,7 @@ const PATTERNS: RegExp[] = [
   // einzelne Ziffern mit Trennzeichen: "0 1 7 6 1 2 3 4 5"
   /(\d[\s.*_-]){8,}\d/,
   // Messenger / soziale Netzwerke, auch mit Leetspeak und Trennzeichen (w h a t s a p p, 1nstagram)
-  /(^|[^a-z])(w[\s._*-]?h[\s._*-]?[a4@][\s._*-]?[t7][\s._*-]?[s5$][\s._*-]?[a4@][\s._*-]?p[\s._*-]?p|[t7][\s._*-]?[e3][\s._*-]?l[\s._*-]?[e3][\s._*-]?g[\s._*-]?r[\s._*-]?[a4@][\s._*-]?m|[s5$][\s._*-]?[i1!|][\s._*-]?g[\s._*-]?n[\s._*-]?[a4@][\s._*-]?l|[s5$][\s._*-]?n[\s._*-]?[a4@][\s._*-]?p[\s._*-]?c[\s._*-]?h[\s._*-]?[a4@][\s._*-]?[t7]|[i1!|][\s._*-]?n[\s._*-]?[s5$][\s._*-]?[t7][\s._*-]?[a4@][\s._*-]?g[\s._*-]?r[\s._*-]?[a4@][\s._*-]?m|[i1!|][\s._*-]?n[\s._*-]?[s5$][\s._*-]?[t7][\s._*-]?[a4@]|[t7][\s._*-]?[i1!|][\s._*-]?k[\s._*-]?[t7][\s._*-]?[o0][\s._*-]?k|d[\s._*-]?[i1!|][\s._*-]?[s5$][\s._*-]?c[\s._*-]?[o0][\s._*-]?r[\s._*-]?d|f[\s._*-]?[a4@][\s._*-]?c[\s._*-]?[e3][\s._*-]?b[\s._*-]?[o0][\s._*-]?[o0][\s._*-]?k|m[\s._*-]?[e3][\s._*-]?[s5$][\s._*-]?[s5$][\s._*-]?[e3][\s._*-]?n[\s._*-]?g[\s._*-]?[e3][\s._*-]?r)($|[^a-z])/,
+  /(^|[^a-z])(w[\s._*-]?h[\s._*-]?[a4@][\s._*-]?[t7][\s._*-]?[s5$][\s._*-]?[a4@][\s._*-]?p[\s._*-]?p|[t7][\s._*-]?[e3][\s._*-]?l[\s._*-]?[e3][\s._*-]?g[\s._*-]?r[\s._*-]?[a4@][\s._*-]?m|[s5$][\s._*-]?n[\s._*-]?[a4@][\s._*-]?p[\s._*-]?c[\s._*-]?h[\s._*-]?[a4@][\s._*-]?[t7]|[i1!|][\s._*-]?n[\s._*-]?[s5$][\s._*-]?[t7][\s._*-]?[a4@][\s._*-]?g[\s._*-]?r[\s._*-]?[a4@][\s._*-]?m|[i1!|][\s._*-]?n[\s._*-]?[s5$][\s._*-]?[t7][\s._*-]?[a4@]|[t7][\s._*-]?[i1!|][\s._*-]?k[\s._*-]?[t7][\s._*-]?[o0][\s._*-]?k|d[\s._*-]?[i1!|][\s._*-]?[s5$][\s._*-]?c[\s._*-]?[o0][\s._*-]?r[\s._*-]?d|f[\s._*-]?[a4@][\s._*-]?c[\s._*-]?[e3][\s._*-]?b[\s._*-]?[o0][\s._*-]?[o0][\s._*-]?k|m[\s._*-]?[e3][\s._*-]?[s5$][\s._*-]?[s5$][\s._*-]?[e3][\s._*-]?n[\s._*-]?g[\s._*-]?[e3][\s._*-]?r)($|[^a-z])/,
   // ausgeschriebene Ziffern: "null eins sieben sechs ..." (mindestens 6 in Folge)
   /(^|[^a-zäöüß])((?:null|eins|ein|zwei|drei|vier|fünf|fuenf|sechs|sieben|acht|neun|zero|one|two|three|four|five|six|seven|eight|nine|oh)[\s,.\-]+){5,}(?:null|eins|ein|zwei|drei|vier|fünf|fuenf|sechs|sieben|acht|neun|zero|one|two|three|four|five|six|seven|eight|nine|oh)($|[^a-zäöüß])/,
   // Handynummer mit beliebigen Trennzeichen: "0176 12 34 56 78", "(0176) 12345678"
@@ -63,7 +63,14 @@ const PATTERNS: RegExp[] = [
   /(^|[^a-z])(gmail|googlemail|gmx|outlook|hotmail|icloud|yahoo|posteo|t-online|web)\s*(\.|\(?(punkt|dot)\)?)\s*(com|de|net|ch|at)($|[^a-z])/,
   /(^|[^a-z])(gmail|googlemail|gmx|hotmail|icloud)\s+(com|de|net)($|[^a-z])/,
   // Messenger, die oben fehlen
-  /whats?\s?app?|threema|instagramm|telegramm\s*[:@]|(^|[^a-z])snap($|[^a-z])|(^|[^a-z])(ig|tg)\s*[:@]|(^|[^a-z])t\.me\//,
+  /whatsapp|whatapp|whats\s?app?($|[^a-z])|threema|instagramm|telegramm\s*[:@]|(^|[^a-z])snap($|[^a-z])|(^|[^a-z])(ig|tg)\s*[:@]|(^|[^a-z])t\.me\//,
+  // Signal nur als Messenger ("auf Signal", "Signal-Gruppe", "s i g n a l"), nicht als Zeichen ("gib mir ein Signal")
+  /(^|[^a-zäöüß])(auf|über|ueber|via|per|bei|hast du|habe|nutze|nutzt du|on|use|have)\s+signal($|[^a-zäöüß])|(^|[^a-z])signal[\s-]?(app|messenger|gruppe|nummer|number)|(^|[^a-z])signal\s*[:@]|^\s*signal[\s?!.]*$/,
+  /(^|[^a-z])(s[\s._*-]+i[\s._*-]+g[\s._*-]+n[\s._*-]+a[\s._*-]+l|[5$][i1!|]gn[a4@]l|s[1!|]gn[a4@]l|sign[4@]l)($|[^a-z])/,
+  // Internetadresse ohne www: "max-garten.de"
+  /(^|[^a-z0-9äöüß@.-])[a-z0-9äöüß-]{2,}\.(de|com|net|org|eu|shop|biz)($|[^a-z0-9äöüß])/,
+  // Handynummer ohne führende Null: "176 1234 5678"
+  /(^|[^0-9.,])1[567]\d[\s/-]{0,3}\d{3,4}[\s/-]?\d{4}($|[^0-9])/,
 ];
 
 export function containsPrivateContact(text: string): boolean {

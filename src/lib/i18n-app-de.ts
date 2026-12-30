@@ -1528,6 +1528,10 @@ export const appDe: Record<string, string> = {
     ". Du kannst den Auftrag jederzeit abbrechen – ohne negative Bewertung und ohne Begründung.",
   "app.safetyAbortButton.inAcuteDangerCallThe":
     "Bei akuter Gefahr wähle sofort den",
+  "app.safetyAbortButton.noteNotSaved":
+    "Die Notiz konnte nicht gespeichert werden. Der Vorfall lässt sich über „Melden“ mitteilen.",
+  "app.safetyAbortButton.onlyTheTeamReadsThis":
+    "Nur das GreenMatch-Team liest diese Notiz, nicht die andere Person.",
   "app.safetyAbortButton.optionalWhatHappened": "Optional: Was ist passiert?",
   "app.safetyAbortButton.safetyStop": "Sicherheitsabbruch",
   "app.safetyAbortButton.stopTheJobNow": "Auftrag jetzt abbrechen",

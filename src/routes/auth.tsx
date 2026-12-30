@@ -10,6 +10,7 @@ import { requestPasswordReset } from "@/lib/password-reset";
 import { sendPasswordResetMail } from "@/lib/password-reset.functions";
 import { authErrorText, MIN_PASSWORD_LENGTH } from "@/lib/auth-errors";
 import { useAuth } from "@/lib/auth";
+import { startPage } from "@/lib/start-page";
 import { guardianReturnPath } from "@/lib/guardian-return-path";
 import { useI18n } from "@/lib/i18n";
 import { GuestButton } from "@/components/guest/guest-entry";
@@ -91,7 +92,7 @@ function AuthPage() {
     if (!user) return;
     if (invite) navigate({ to: "/eltern-einladung/$token", params: { token: invite } });
     else if (next) navigate({ href: next });
-    else navigate({ to: "/dashboard" });
+    else navigate({ to: startPage(user) });
   }, [user, navigate, invite, next]);
 
   // Kommt jemand von Google oder aus einer E-Mail mit einem Fehler zurück, steht der Grund hinter dem #.

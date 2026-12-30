@@ -4,6 +4,7 @@ import { EDGE, useReached } from "@/components/landing/scroll";
 import { GuestLine } from "@/components/guest/guest-entry";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth";
+import { startPage } from "@/lib/start-page";
 import { useI18n } from "@/lib/i18n";
 
 /** Nummer als Blüte: erst Knospe, beim Erreichen geht sie auf. */
@@ -56,7 +57,7 @@ export function HowItWorks() {
           </div>
           <Button asChild className="mt-8 hidden h-11 px-5 lg:inline-flex" variant="outline">
             {user ? (
-              <Link to="/dashboard">{t("lp.hero.cta.dashboard")}</Link>
+              <Link to={startPage(user)}>{t("lp.hero.cta.dashboard")}</Link>
             ) : (
               <Link to="/auth" search={{ mode: "signup", role: side }}>
                 {t(`lp.paths.${side}.cta`)}
@@ -81,7 +82,7 @@ export function HowItWorks() {
           </ol>
           <Button asChild className="mt-10 h-11 px-5 lg:hidden" variant="outline">
             {user ? (
-              <Link to="/dashboard">{t("lp.hero.cta.dashboard")}</Link>
+              <Link to={startPage(user)}>{t("lp.hero.cta.dashboard")}</Link>
             ) : (
               <Link to="/auth" search={{ mode: "signup", role: side }}>
                 {t(`lp.paths.${side}.cta`)}
