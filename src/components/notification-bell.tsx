@@ -131,7 +131,7 @@ export function NotificationBell() {
         <ScrollArea className="h-80">
           {query.isLoading ? (
             <p className="p-6 text-center text-sm text-muted-foreground">{t("app.common.loading2")}</p>
-          ) : query.isError && !query.data ? (
+          ) : query.isLoadingError ? (
             <div role="alert" className="space-y-3 p-6 text-center text-sm text-muted-foreground">
               <p>{t("app.customerDashboard.thisCouldntBeLoadedRight")}</p>
               <Button size="sm" variant="outline" onClick={() => void query.refetch()}>

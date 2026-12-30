@@ -40,6 +40,8 @@
 }
 
 @custom-variant dark (&:is(.dark *));
+/* Fenster, in denen links neben dem Baum Platz für Text ist (Ladebildschirm) */
+@custom-variant broad (@media (min-aspect-ratio: 5/4));
 
 /*
  * GreenMatch: eine Farbwelt für Startseite, App und einfache Ansicht. Hell ist die Vorgabe, dunkel lässt sich wählen (lib/theme.ts).

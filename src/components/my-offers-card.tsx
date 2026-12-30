@@ -49,7 +49,7 @@ export function MyOffersCard() {
     onSettled: refresh,
   });
 
-  if (query.isError) return <QueryErrorCard error={query.error} />;
+  if (query.isLoadingError) return <QueryErrorCard error={query.error} />;
   const offers = query.data ?? [];
   if (offers.length === 0) return null;
   const isOpen = (s: OfferStatus) => s === "pending" || s === "countered";

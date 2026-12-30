@@ -18,6 +18,8 @@ export const GIG_LIMITS = {
   /** höchstens so viele neue Aufträge pro Stunde / pro 24 Stunden */
   perHour: 3,
   perDay: 8,
+  /** höchstens so viele Versuche pro Stunde, auch abgelehnte */
+  triesPerHour: 30,
   /** höchstens so viele gleichzeitig offene Aufträge */
   maxOpen: 5,
   /** Preisrahmen (Cent) */

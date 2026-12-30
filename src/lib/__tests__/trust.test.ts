@@ -3,6 +3,8 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   allowedCancellations,
   nextTrustLevel,
+  noShowPossible,
+  NO_SHOW_REASON,
   trustChecks,
   trustLevel,
   type TrustFacts,
@@ -14,6 +16,9 @@ vi.mock("@tanstack/react-start", async () =>
 );
 vi.mock("@/integrations/supabase/client.server", async () => ({
   supabaseAdmin: (await import("./helpers/server-world")).supabaseAdmin,
+}));
+vi.mock("@/lib/server/notifications.server", () => ({
+  notifyUserByEmail: async () => {},
 }));
 vi.mock("@/integrations/supabase/auth-middleware", () => ({
   requireSupabaseAuth: {},
@@ -31,6 +36,7 @@ const facts = (f: Partial<TrustFacts> = {}): TrustFacts => ({
   completed: 0,
   customers: 0,
   cancelled: 0,
+  noShows: 0,
   rating: null,
   ...f,
 });
@@ -65,6 +71,21 @@ describe("Regeln für das Schild", () => {
     expect(
       trustLevel(facts({ completed: 20, customers: 4, cancelled: 2 })),
     ).toBe("proven");
+  });
+  it("nicht gekommen zählt wie eine Absage, einmal bleibt ohne Folgen", () => {
+    const done = { completed: 3, customers: 2 };
+    expect(trustLevel(facts({ ...done, noShows: 1 }))).toBe("reliable");
+    expect(trustLevel(facts({ ...done, noShows: 2 }))).toBeNull();
+    expect(trustLevel(facts({ ...done, noShows: 1, cancelled: 1 }))).toBeNull();
+  });
+  it("nicht gekommen lässt sich erst ab dem Termin melden und nur nach einer Zusage", () => {
+    const now = new Date("2026-12-30T12:00:00Z");
+    const at = (status: string, scheduled_at: string | null) =>
+      noShowPossible({ status, scheduled_at }, now);
+    expect(at("assigned", "2026-12-30T12:00:00Z")).toBe(true);
+    expect(at("assigned", "2026-12-30T12:01:00Z")).toBe(false);
+    expect(at("assigned", null)).toBe(false);
+    expect(at("pending_helper", "2026-12-29T12:00:00Z")).toBe(false);
   });
   it("Bewertungen zählen erst ab drei Stück", () => {
     const done = { completed: 10, customers: 4 };
@@ -151,6 +172,7 @@ describe("Zahlen aus der Datenbank", () => {
       completed: 3,
       customers: 2,
       cancelled: 0,
+      noShows: 0,
       rating: null,
     });
   });
@@ -173,6 +195,40 @@ describe("Zahlen aus der Datenbank", () => {
       cancellation_reason: "Eltern",
     });
     expect((await load(H)).cancelled).toBe(1);
+  });
+
+  it("nicht gekommen: nur vom Auftraggeber, nur nach Terminbeginn, je Auftraggeber einmal", async () => {
+    const missed = (by: string, startedDaysAgo: number, daysAgo = 1) => ({
+      ...cancelled(by, NO_SHOW_REASON, daysAgo),
+      scheduled_at: new Date(
+        Date.now() - startedDaysAgo * 86_400_000,
+      ).toISOString(),
+    });
+    await gig(H, C, "cancelled", missed(C, 2));
+    await gig(H, C, "cancelled", missed(C, 3));
+    expect(await load(H)).toMatchObject({ noShows: 1, cancelled: 0 });
+    await gig(H, V, "cancelled", missed(V, -1)); // Termin erst morgen
+    await gig(H, V, "cancelled", missed(V, 401, 400)); // zu lange her
+    await gig(H, V, "cancelled", cancelled(V, NO_SHOW_REASON)); // ohne Termin
+    await gig(Y, V, "cancelled", missed(V, 2));
+    expect((await load(H)).noShows).toBe(1);
+    await gig(H, V, "cancelled", missed(V, 2));
+    expect((await load(H)).noShows).toBe(2);
+  });
+
+  it("der Server nimmt nicht gekommen vor dem Termin nicht an, danach schon", async () => {
+    const { cancelGig } = await import("../gigs.functions");
+    const day = (n: number) =>
+      new Date(Date.now() + n * 86_400_000).toISOString();
+    await gig(H, C, "assigned", { scheduled_at: day(1) });
+    const [{ id }] = await t.sys("select id from gigs");
+    login(C);
+    const report = () =>
+      (cancelGig as any)({ data: { gigId: id, reason: NO_SHOW_REASON } });
+    await expect(report()).rejects.toThrow("wenn der Termin begonnen hat");
+    await t.sys("update gigs set scheduled_at=$1", [day(-1)]);
+    await report();
+    expect(await load(H)).toMatchObject({ noShows: 1 });
   });
 
   it("gesperrte Konten und offene Nachprüfungen gelten nicht als geprüft", async () => {

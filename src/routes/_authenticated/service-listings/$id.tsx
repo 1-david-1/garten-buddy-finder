@@ -234,7 +234,7 @@ function ServiceListingDetailPage() {
     );
   }
 
-  if (listingQuery.isError) {
+  if (listingQuery.isLoadingError) {
     return (
       <DashboardShell
         title={t("app.common.listing")}
@@ -381,7 +381,7 @@ function ServiceListingDetailPage() {
                 </h3>
                 {bidsQuery.isLoading ? (
                   <p className="text-sm text-muted-foreground">{t("app.common.loading2")}</p>
-                ) : bidsQuery.isError && !bidsQuery.data ? (
+                ) : bidsQuery.isLoadingError ? (
                   <QueryErrorCard error={bidsQuery.error} />
                 ) : !bidsQuery.data || bidsQuery.data.length === 0 ? (
                   <p className="text-sm text-muted-foreground">

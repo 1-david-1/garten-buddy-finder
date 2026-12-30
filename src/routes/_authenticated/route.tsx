@@ -1,18 +1,22 @@
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 import { GuestApp } from "@/components/guest/guest-app";
+import { LoadingGate, LoadingScreen } from "@/components/loading-screen";
 import { MaintenanceGate } from "@/components/maintenance-gate";
 import { TermsGate } from "@/components/terms-gate";
 import { AppTourProvider } from "@/components/tour/app-tour";
 import type { User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
+import { bootStep } from "@/lib/boot";
+import { loadUser } from "@/lib/current-user";
 import { guardianReturnPath } from "@/lib/guardian-return-path";
 import { forgetGuest, guestMayOpen, readGuest, type GuestRole } from "@/lib/guest";
 
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
   beforeLoad: async ({ location }): Promise<{ user: User | null; guest: GuestRole | null }> => {
-    const { data, error } = await supabase.auth.getUser();
-    if (error || !data.user) {
+    bootStep("access");
+    const user = await loadUser(supabase.auth);
+    if (!user) {
       // Umsehen ohne Konto (/ansehen): nur freigegebene Seiten, und dort nur mit dem Datenzugang für Gäste. Rechte entstehen
       // dadurch keine, die Serverfunktionen verlangen weiter eine Anmeldung.
       const visit = readGuest();
@@ -21,8 +25,12 @@ export const Route = createFileRoute("/_authenticated")({
       throw redirect({ to: "/auth", search: { next: guardianReturnPath(location.href) } });
     }
     forgetGuest();
-    return { user: data.user, guest: null };
+    return { user, guest: null };
   },
+  // Der Server schickt den Ladebildschirm schon mit, er steht also vor dem Laden der App.
+  pendingComponent: LoadingScreen,
+  pendingMs: 250,
+  pendingMinMs: 0,
   component: AuthenticatedLayout,
 });
 
@@ -32,18 +40,22 @@ function AuthenticatedLayout() {
     return (
       <MaintenanceGate>
         <GuestApp role={guest}>
-          <Outlet />
+          <LoadingGate>
+            <Outlet />
+          </LoadingGate>
         </GuestApp>
       </MaintenanceGate>
     );
   }
   return (
-    <MaintenanceGate>
-      <TermsGate>
-        <AppTourProvider>
-          <Outlet />
-        </AppTourProvider>
-      </TermsGate>
-    </MaintenanceGate>
+    <LoadingGate>
+      <MaintenanceGate>
+        <TermsGate>
+          <AppTourProvider>
+            <Outlet />
+          </AppTourProvider>
+        </TermsGate>
+      </MaintenanceGate>
+    </LoadingGate>
   );
 }

@@ -113,7 +113,7 @@ function PartnerDetailPage() {
           </div>
         )}
 
-        {query.isError && (
+        {query.isLoadingError && (
           <Card className="border-border bg-card">
             <CardContent className="py-6 text-sm text-destructive">
               {tm((query.error as Error)?.message) ?? t("app.partnerDetail.thisViewCouldntBeLoaded")}

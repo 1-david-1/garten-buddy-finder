@@ -391,8 +391,6 @@ export const startConversation = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((data: unknown) => startConversationSchema.parse(data))
   .handler(async ({ context, data }) => {
-    const { enforceUserRateLimit } = await import("@/lib/server/rate-limit.server");
-    await enforceUserRateLimit(context.userId, "start_conversation", 20, 3600);
     const { supabase, userId } = context;
 
     if (data.otherUserId === userId) {
@@ -434,6 +432,9 @@ export const startConversation = createServerFn({ method: "POST" })
     if (existingError) throw existingError;
     if (existing) return { conversationId: existing.id };
 
+    // Nur neue Kontakte zählen: Einen vorhandenen Chat darf man beliebig oft öffnen.
+    const { enforceUserRateLimit, releaseUserRateLimit } = await import("@/lib/server/rate-limit.server");
+    await enforceUserRateLimit(userId, "start_conversation", 20, 3600);
     const { data: created, error } = await supabase
       .from("conversations")
       .insert({
@@ -444,7 +445,10 @@ export const startConversation = createServerFn({ method: "POST" })
       })
       .select("id")
       .single();
-    if (error) throw error;
+    if (error) {
+      await releaseUserRateLimit(userId, "start_conversation");
+      throw error;
+    }
 
     return { conversationId: created.id };
   });

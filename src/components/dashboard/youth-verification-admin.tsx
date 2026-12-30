@@ -48,7 +48,7 @@ export function YouthVerificationAdmin() {
         Kindes, Unterschrift). Die Dateien werden nach deiner Entscheidung gelöscht.
       </p>
       {query.isLoading && <p className="text-sm text-muted-foreground">Lädt…</p>}
-      {query.isError && <p className="text-sm text-destructive">Konnte nicht geladen werden.</p>}
+      {query.isLoadingError && <p className="text-sm text-destructive">Konnte nicht geladen werden.</p>}
       {!query.isLoading && items.length === 0 && (
         <Card className="border-border bg-card">
           <CardContent className="py-8 text-center text-sm text-muted-foreground">

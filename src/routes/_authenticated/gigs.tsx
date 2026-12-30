@@ -108,10 +108,11 @@ function GigsPage() {
         data: { gigId: input.gigId, accept: input.accept, expectedScheduledAt: input.expectedScheduledAt },
       });
       if (input.accept) {
+        // Die Annahme gilt schon. Lässt sich der Chat gerade nicht öffnen, darf das nicht wie eine gescheiterte Annahme aussehen.
         const result = await startConversationFn({
           data: { otherUserId: input.customerId, gigId: input.gigId },
-        });
-        return { accepted: true, conversationId: result.conversationId };
+        }).catch(() => null);
+        return { accepted: true, conversationId: result?.conversationId ?? null };
       }
       return { accepted: false, conversationId: null };
     },
@@ -143,6 +144,8 @@ function GigsPage() {
           to: "/messages/$conversationId",
           params: { conversationId: result.conversationId },
         });
+      } else if (variables.accept) {
+        toast.success(t("app.common.bookingRequestAccepted"));
       } else {
         toast.success(t(variables.promised ? "app.gigs.cancelled" : "app.common.bookingRequestDeclined"));
       }
@@ -249,7 +252,7 @@ function GigsPage() {
             <p className="text-sm text-muted-foreground">
               {t("common.loading")}
             </p>
-          ) : qGigs.isError ? (
+          ) : qGigs.isLoadingError ? (
             <p className="text-sm text-destructive">
               {tm((qGigs.error as Error)?.message) ?? t("dashboard.helper.error.body")}
             </p>

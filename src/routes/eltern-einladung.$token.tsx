@@ -75,7 +75,7 @@ function GuardianInvitePage() {
       <main lang="de" className="mx-auto max-w-2xl space-y-6 px-4 py-12">
         {query.isLoading && <p className="text-muted-foreground">Lädt…</p>}
 
-        {(query.isError || data?.state === "invalid") && (
+        {(query.isLoadingError || data?.state === "invalid") && (
           <Notice
             icon={<XCircle className="size-6 text-destructive" />}
             title="Diese Einladung ist nicht (mehr) gültig"

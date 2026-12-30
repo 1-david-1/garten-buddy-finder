@@ -6,6 +6,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { getAppStatus } from "@/lib/app-status.functions";
+import { requestPasswordReset } from "@/lib/password-reset";
+import { sendPasswordResetMail } from "@/lib/password-reset.functions";
 import { authErrorText, MIN_PASSWORD_LENGTH } from "@/lib/auth-errors";
 import { useAuth } from "@/lib/auth";
 import { guardianReturnPath } from "@/lib/guardian-return-path";
@@ -43,6 +45,8 @@ export const Route = createFileRoute("/auth")({
   }),
   component: AuthPage,
 });
+
+const MAIL_PAUSE_S = 60;
 
 function AuthPage() {
   // Die Anrede gilt schon beim Ausfüllen: So hört man gleich, wie es klingt.
@@ -96,11 +100,26 @@ function AuthPage() {
     setSentAgain(false);
   };
 
+  // Nach jeder Mail eine Minute Pause, so lange lehnt der Anmeldedienst ohnehin ab. Das spart Fehlermeldungen beim Doppeltippen.
+  const [pause, setPause] = useState(0);
+  useEffect(() => {
+    if (!pause) return;
+    const id = setTimeout(() => setPause(pause - 1), 1000);
+    return () => clearTimeout(id);
+  }, [pause]);
+
+  const resetMailFn = useServerFn(sendPasswordResetMail);
   const sendReset = async () => {
-    const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${window.location.origin}/passwort-neu`,
-    });
-    if (error) throw error;
+    setPause(MAIL_PAUSE_S);
+    await requestPasswordReset(
+      () => resetMailFn({ data: { email } }),
+      async () => {
+        const { error } = await supabase.auth.resetPasswordForEmail(email, {
+          redirectTo: `${window.location.origin}/passwort-neu`,
+        });
+        if (error) throw error;
+      },
+    );
   };
 
   const sendAgain = async () => {
@@ -111,6 +130,7 @@ function AuthPage() {
       if (mode === "reset") {
         await sendReset();
       } else {
+        setPause(MAIL_PAUSE_S);
         const { error } = await supabase.auth.resend({
           type: "signup",
           email,
@@ -167,6 +187,7 @@ function AuthPage() {
 
         if (data.user && !data.session) {
           setSent(true);
+          setPause(MAIL_PAUSE_S);
         }
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
@@ -212,8 +233,8 @@ function AuthPage() {
           )}
           <div className="mt-6 flex flex-col gap-2">
             <Button onClick={() => switchMode("signin")}>{t("auth.back")}</Button>
-            <Button variant="outline" disabled={loading} onClick={sendAgain}>
-              {loading ? t("common.loading") : t("auth.sent.again")}
+            <Button variant="outline" disabled={loading || pause > 0} onClick={sendAgain}>
+              {loading ? t("common.loading") : pause ? t("auth.sent.wait", { count: pause }) : t("auth.sent.again")}
             </Button>
             <Button variant="ghost" onClick={() => switchMode(mode)}>
               {t("auth.sent.other")}
@@ -337,11 +358,13 @@ function AuthPage() {
               {tm(error)}
             </p>
           )}
-          <Button type="submit" size="lg" className="w-full" disabled={loading || (mode === "signup" && signupClosed)}>
+          <Button type="submit" size="lg" className="w-full" disabled={loading || (mode === "signup" && signupClosed) || (mode === "reset" && pause > 0)}>
             {loading
               ? t("common.loading")
               : mode === "reset"
-                ? t("auth.reset.send")
+                ? pause
+                  ? t("auth.sent.wait", { count: pause })
+                  : t("auth.reset.send")
                 : mode === "signin"
                   ? t("auth.signin")
                   : t("auth.signup")}

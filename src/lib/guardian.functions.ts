@@ -27,10 +27,17 @@ export const inviteGuardian = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data, context }) => {
-    const { enforceUserRateLimit } = await import("@/lib/server/rate-limit.server");
+    const { enforceUserRateLimit, releaseUserRateLimit } = await import("@/lib/server/rate-limit.server");
     await enforceUserRateLimit(context.userId, "invite_guardian", 5, 3600, "Du hast zu viele Einladungen verschickt. Bitte versuche es später erneut.");
     const { createGuardianInvite } = await import("@/lib/server/guardian.server");
-    return createGuardianInvite(context.userId, data.withoutEmail ? null : data.email);
+    try {
+      return await createGuardianInvite(context.userId, data.withoutEmail ? null : data.email);
+    } catch (e) {
+      // Hier ging keine Mail raus. Alles andere zählt weiter, sonst ließe sich die Grenze für Mails umgehen.
+      if (["recently_sent", "already_linked"].includes((e as Error).message))
+        await releaseUserRateLimit(context.userId, "invite_guardian");
+      throw e;
+    }
   });
 
 export const changeGuardianEmailFn = createServerFn({ method: "POST" })

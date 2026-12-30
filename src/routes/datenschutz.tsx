@@ -27,7 +27,7 @@ export const Route = createFileRoute("/datenschutz")({
 function PrivacyPage() {
   return (
     <PublicPage title="Datenschutzerklärung">
-      <p className="text-sm text-muted-foreground">Stand: 24. Dezember 2026</p>
+      <p className="text-sm text-muted-foreground">Stand: 30. Dezember 2026</p>
 
       <h2 className="pt-2 font-brand text-2xl">1. Verantwortlicher</h2>
       <p>
@@ -89,6 +89,7 @@ function PrivacyPage() {
           Benachrichtigungen per E-Mail zu Ihren Aufträgen: Art. 6 Abs. 1 lit. b DSGVO. Einstellungen dazu finden Sie in
           Ihrem Profil.
         </li>
+        <li>Vertrauens-Schild und Rückfrage zur App: Art. 6 Abs. 1 lit. f DSGVO, siehe Abschnitt 5.</li>
       </ul>
 
       <h2 className="pt-2 font-brand text-2xl">4. Ausweisprüfung</h2>
@@ -117,7 +118,50 @@ function PrivacyPage() {
         Zugriff unseres Teams auf eine Ausweiskopie wird protokolliert.
       </p>
 
-      <h2 className="pt-2 font-brand text-2xl">5. Dienstleister und Empfänger</h2>
+      <h2 className="pt-2 font-brand text-2xl">5. Vertrauens-Schild und Rückfrage zur App</h2>
+      <p>
+        <strong>Wozu das Schild da ist:</strong> Es soll das Vertrauen zwischen Auftraggebern und Helfern stärken, auch wenn
+        noch niemand eine Bewertung geschrieben hat. Dafür verwenden wir nur die nötigsten Daten. Im Kern geht es darum, ob
+        zugesagte Aufträge erledigt, abgesagt oder nicht eingehalten wurden. Diese Daten entstehen bei der Nutzung ohnehin,
+        zusätzliche Angaben fragen wir dafür nicht ab.
+      </p>
+      <p>In das Schild eines Helfers fließt nur ein:</p>
+      <ul className="list-disc space-y-1.5 pl-5">
+        <li>wie viele Aufträge erledigt und wie viele in den letzten 12 Monaten vom Helfer selbst abgesagt wurden,</li>
+        <li>für wie viele verschiedene Auftraggeber die erledigten Aufträge waren,</li>
+        <li>wie viele Auftraggeber in den letzten 12 Monaten gemeldet haben, dass der Helfer nicht gekommen ist,</li>
+        <li>ob das Konto geprüft und nicht gesperrt oder eingeschränkt ist,</li>
+        <li>der Bewertungsschnitt, sobald es mindestens drei Bewertungen gibt.</li>
+      </ul>
+      <p>
+        Chat-Nachrichten, Alter, Wohnort und Pausen spielen keine Rolle. Andere Absagen durch Auftraggeber, Absagen durch
+        Eltern und Abbrüche aus Sicherheitsgründen zählen nicht gegen den Helfer. Den Grund einer Absage werten wir nur
+        daraufhin aus, ob es ein solcher Sicherheitsabbruch war oder ob der Helfer nicht gekommen sein soll.
+      </p>
+      <p>
+        Eine einzelne Absage oder Meldung in 12 Monaten bleibt ohne Folgen für das Schild. Helfer sehen im eigenen Profil,
+        ob eine Meldung vorliegt. Ist sie falsch, schreiben Sie uns, dann prüfen und berichtigen wir sie.
+      </p>
+      <p>
+        Die App berechnet das Schild automatisch, wenn es angezeigt wird, und speichert es nicht dauerhaft. Andere sehen nur
+        „Neu dabei“, „Verlässlich“ oder „Sehr verlässlich“. Wie es zustande kommt, sieht im Profil nur der Helfer selbst.
+        Fehlt das Schild, steht dort kein Hinweis darauf. Es ändert weder die Reihenfolge in der Suche noch, welche Aufträge
+        jemand annehmen darf. Bei Jugendlichen sehen es nur angemeldete Nutzer.
+      </p>
+      <p>
+        <strong>Rückfrage zur App:</strong> Nach einigen erledigten Aufträgen fragen wir, wie Sie mit der App zurechtkommen.
+        Die Antwort ist freiwillig und hilft uns, GreenMatch zu verbessern. Gespeichert werden nur Ihre Auswahl, Ihr
+        Kommentar, falls Sie einen schreiben, das Datum und ob Sie Helfer oder Auftraggeber sind. Name und Konto speichern
+        wir nicht dazu. Bitte schreiben Sie deshalb auch keine Namen oder Adressen in den Kommentar. Eine einzelne Antwort
+        können wir später in der Regel nicht mehr Ihnen zuordnen. Gegen Missbrauch merken wir uns getrennt davon für kurze
+        Zeit, wie oft ein Konto geantwortet hat.
+      </p>
+      <p>
+        Grundlage ist unser berechtigtes Interesse an einem vertrauenswürdigen Marktplatz und an einer App, die gut
+        funktioniert (Art. 6 Abs. 1 lit. f DSGVO). Sie können dem widersprechen, siehe Abschnitt 11.
+      </p>
+
+      <h2 className="pt-2 font-brand text-2xl">6. Dienstleister und Empfänger</h2>
       <ul className="list-disc space-y-1.5 pl-5">
         <li>
           <strong>Supabase:</strong> Datenbank, Anmeldung und Dateispeicher. Server-Region:{" "}
@@ -127,17 +171,18 @@ function PrivacyPage() {
           <strong>Cloudflare:</strong> Hosting und Auslieferung der Website.
         </li>
         <li>
-          <strong>Resend:</strong> Versand von E-Mails (Benachrichtigungen, Eltern-Freigaben).
+          <strong>Resend:</strong> Versand von E-Mails (Benachrichtigungen, Eltern-Freigaben, Zurücksetzen des Passworts).
         </li>
         <li>
           <strong>Google:</strong> nur wenn Sie sich mit Google anmelden. Schriften laden wir vom eigenen Server, nicht von
           Google.
         </li>
         <li>
-          <strong>Andere Nutzer:</strong> Ihr Profil und Ihre Angebote sehen angemeldete Nutzer. Wer sich ohne Konto
-          umsieht, sieht von geprüften Erwachsenen nur Leistung, Preis, Ort oder Stadtteil, Tag, Vertrauensstufe und
-          Bewertungsschnitt, ohne Namen, Texte und Fotos. Jugendliche erscheinen dort nicht. Die genaue Adresse eines
-          Auftrags sieht erst der Helfer, der ihn angenommen hat, und bei Jugendlichen deren Eltern.
+          <strong>Andere Nutzer:</strong> Ihr Profil und Ihre Angebote sehen angemeldete Nutzer, bei Helfern samt
+          Vertrauens-Schild. Wer sich ohne Konto umsieht, sieht von geprüften Erwachsenen nur Leistung, Preis, Ort oder
+          Stadtteil, Tag, Vertrauens-Schild und Bewertungsschnitt, ohne Namen, Texte und Fotos. Jugendliche erscheinen
+          dort nicht. Die genaue Adresse eines Auftrags sieht erst der Helfer, der ihn angenommen hat, und bei
+          Jugendlichen deren Eltern.
         </li>
       </ul>
       <p>
@@ -146,7 +191,7 @@ function PrivacyPage() {
         Angemessenheitsbeschluss zum EU-US Data Privacy Framework oder auf Standardvertragsklauseln der EU-Kommission.
       </p>
 
-      <h2 className="pt-2 font-brand text-2xl">6. Speicherdauer</h2>
+      <h2 className="pt-2 font-brand text-2xl">7. Speicherdauer</h2>
       <ul className="list-disc space-y-1.5 pl-5">
         <li>Konto, Aufträge, Nachrichten und Bewertungen: bis Sie Ihr Konto löschen.</li>
         <li>Ausweiskopien: bis zur Entscheidung, höchstens 14 Tage.</li>
@@ -155,16 +200,18 @@ function PrivacyPage() {
           Jahres nach der Löschung (Verjährung, §§ 195, 199 BGB). Die Nachweise enthalten keine Namen und Adressen und sind
           für den normalen Betrieb gesperrt.
         </li>
+        <li>Rückmeldungen zur App: 12 Monate.</li>
         <li>Server-Protokolle: nach den kurzen Standardfristen der Hoster.</li>
       </ul>
 
-      <h2 className="pt-2 font-brand text-2xl">7. Cookies und lokaler Speicher</h2>
+      <h2 className="pt-2 font-brand text-2xl">8. Cookies und lokaler Speicher</h2>
       <p>
         Wir setzen keine Werbe- oder Tracking-Cookies ein. Im lokalen Speicher Ihres Browsers legen wir nur technisch
-        notwendige Daten ab: Ihre Anmeldung, die gewählte Sprache und Einstellungen Ihres Dashboards.
+        notwendige Daten ab: Ihre Anmeldung, die gewählte Sprache und Einstellungen Ihres Dashboards. Dazu kommt ein
+        Vermerk, wann wir Sie zuletzt nach Ihrer Meinung zur App gefragt haben, damit wir nicht ständig fragen.
       </p>
 
-      <h2 className="pt-2 font-brand text-2xl">8. Jugendliche und Eltern</h2>
+      <h2 className="pt-2 font-brand text-2xl">9. Jugendliche und Eltern</h2>
       <p>
         Jugendliche ab 13 Jahren nutzen GreenMatch nur mit Einwilligung ihrer Erziehungsberechtigten. Diese können jederzeit
         Auskunft über die Daten ihres Kindes verlangen und deren Löschung beantragen. Mehr dazu:{" "}
@@ -174,14 +221,14 @@ function PrivacyPage() {
         .
       </p>
 
-      <h2 className="pt-2 font-brand text-2xl">9. Sicherheit</h2>
+      <h2 className="pt-2 font-brand text-2xl">10. Sicherheit</h2>
       <p>
         Die Übertragung ist verschlüsselt. Der Zugriff auf Daten ist über Zugriffsregeln in der Datenbank auf die jeweils
         berechtigten Personen beschränkt, Eingaben wie Namen werden geprüft und HTML in Nutzertexten wird neutralisiert,
         Datei-Uploads sind auf Bilder begrenzt.
       </p>
 
-      <h2 className="pt-2 font-brand text-2xl">10. Ihre Rechte</h2>
+      <h2 className="pt-2 font-brand text-2xl">11. Ihre Rechte</h2>
       <p>
         Sie haben das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung, Datenübertragbarkeit und
         Widerspruch gegen Verarbeitungen auf Grundlage berechtigter Interessen (Art. 15 bis 21 DSGVO) sowie das Recht, erteilte Einwilligungen zu widerrufen. Wenden Sie sich dazu an
@@ -189,7 +236,7 @@ function PrivacyPage() {
         ist das der Landesbeauftragte für den Datenschutz und die Informationsfreiheit Baden-Württemberg.
       </p>
 
-      <h2 className="pt-2 font-brand text-2xl">11. Änderungen</h2>
+      <h2 className="pt-2 font-brand text-2xl">12. Änderungen</h2>
       <p>
         Wir passen diese Erklärung an, wenn sich die Plattform oder die Rechtslage ändert. Es gilt die jeweils hier
         veröffentlichte Fassung.

@@ -14,6 +14,7 @@ import {
   Check,
   Hourglass,
 } from "lucide-react";
+import { useVerification } from "@/components/verification-card";
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
 import { useAppNavItems } from "@/lib/use-app-nav";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -90,6 +91,9 @@ function CreateGigPage() {
   const { t, tm, intl } = useI18n();
   const navigate = useNavigate();
   const createGigFn = useServerFn(createGig);
+  // Ohne geprüften Ausweis lehnt die Datenbank ab. Das gehört vor das Formular, nicht hinter das Absenden.
+  const verification = useVerification().data;
+  const needsId = !!verification && verification.status !== "verified";
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -193,6 +197,21 @@ function CreateGigPage() {
             {t("app.createGig.describeWhatNeedsToBe")}
           </p>
         </div>
+        {needsId && (
+          <div
+            id="job-needs-id"
+            className="mt-4 flex flex-col gap-3 rounded-2xl border border-warning-line bg-warning-soft p-4 text-sm sm:flex-row sm:items-center sm:justify-between"
+          >
+            <p>{t(verification.status === "in_review" ? "app.createGig.idInReview" : "app.createGig.idMissing")}</p>
+            {verification.status !== "in_review" && (
+              <Button asChild size="sm">
+                <Link to="/profile" hash="verification">
+                  {t("app.simpleView.uploadIdInYourProfile")}
+                </Link>
+              </Button>
+            )}
+          </div>
+        )}
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
@@ -559,8 +578,10 @@ function CreateGigPage() {
                   }
                   mutation.mutate();
                 }}
+                aria-describedby={needsId ? "job-needs-id" : undefined}
                 disabled={
                   mutation.isPending ||
+                  needsId ||
                   !safetyConfirmed ||
                   !title.trim() ||
                   !serviceType ||

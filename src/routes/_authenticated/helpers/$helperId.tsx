@@ -95,7 +95,7 @@ function HelperProfilePage() {
     );
   }
 
-  if (profileQuery.isError) {
+  if (profileQuery.isLoadingError) {
     return (
       <DashboardShell
         title={t("app.helperProfile.helperProfile")}

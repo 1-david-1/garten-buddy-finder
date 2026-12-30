@@ -1,5 +1,6 @@
 import { CUSTOMER_RULES_VERSION, GIG_SAFETY_VERSION } from "@/lib/consent-texts";
 import { createServerFn } from "@tanstack/react-start";
+import { NO_SHOW_REASON, noShowPossible } from "@/lib/trust";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { rpcError } from "@/lib/rpc-errors";
 import { fetchProfilesByIds } from "@/lib/profile-lookup";
@@ -55,10 +56,10 @@ export const createGig = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((data: unknown) => parseInput(gigInputSchema, data))
   .handler(async ({ context, data }) => {
-    const { enforceUserRateLimit } = await import("@/lib/server/rate-limit.server");
+    const { enforceUserRateLimit, releaseUserRateLimit } = await import("@/lib/server/rate-limit.server");
     const { GIG_LIMITS, checkGigPosting, describeGigIssues, duplicateKey } = await import("@/lib/gig-quality");
-    await enforceUserRateLimit(context.userId, "create_gig", GIG_LIMITS.perHour, 3600);
-    await enforceUserRateLimit(context.userId, "create_gig_day", GIG_LIMITS.perDay, 86400);
+    // Bremst nur Dauerversuche. Die eigentliche Grenze zählt weiter unten, und zwar nur veröffentlichte Aufträge.
+    await enforceUserRateLimit(context.userId, "create_gig_try", GIG_LIMITS.triesPerHour, 3600);
     const { supabase, userId } = context;
 
     // Qualität und Spam: nur Freiburg, echte Adressstruktur (mit Beispielen), sinnvoller Inhalt, keine Kontaktdaten.
@@ -127,6 +128,31 @@ export const createGig = createServerFn({ method: "POST" })
       throw new Error("Diesen Auftrag hast du an dieser Adresse schon veröffentlicht. Bitte nutze den vorhandenen Auftrag.");
     }
 
+    // Erst hier zählen: Wer vorher an einer Prüfung scheitert, hat nichts veröffentlicht.
+    await enforceUserRateLimit(
+      userId,
+      "create_gig",
+      GIG_LIMITS.perHour,
+      3600,
+      `Du kannst höchstens ${GIG_LIMITS.perHour} Aufträge pro Stunde veröffentlichen. Bitte versuche es in einer Stunde noch einmal.`,
+    );
+    try {
+      await enforceUserRateLimit(
+        userId,
+        "create_gig_day",
+        GIG_LIMITS.perDay,
+        86400,
+        `Du kannst höchstens ${GIG_LIMITS.perDay} Aufträge pro Tag veröffentlichen. Bitte versuche es morgen noch einmal.`,
+      );
+    } catch (e) {
+      await releaseUserRateLimit(userId, "create_gig");
+      throw e;
+    }
+    const uncount = async () => {
+      await releaseUserRateLimit(userId, "create_gig");
+      await releaseUserRateLimit(userId, "create_gig_day");
+    };
+
     const { data: gig, error } = await supabase
       .from("gigs")
       .insert({
@@ -147,7 +173,11 @@ export const createGig = createServerFn({ method: "POST" })
       .select()
       .single();
 
-    if (error) throw rpcError(error);
+    if (error) {
+      // Zum Beispiel die fehlende Ausweisprüfung: Die lehnt erst die Datenbank ab.
+      await uncount();
+      throw rpcError(error);
+    }
 
     const { error: confirmError } = await supabase.from("gig_safety_confirmations").insert({
       gig_id: gig.id,
@@ -158,6 +188,7 @@ export const createGig = createServerFn({ method: "POST" })
       // Ohne gespeicherte Bestätigung darf der Auftrag nicht stehen bleiben.
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       await supabaseAdmin.from("gigs").delete().eq("id", gig.id);
+      await uncount();
       throw confirmError;
     }
     return { gig };
@@ -563,7 +594,7 @@ export const cancelGig = createServerFn({ method: "POST" })
 
     const { data: gig, error: gigError } = await supabase
       .from("gigs")
-      .select("id, title, service_type, status, customer_id, assigned_helper_id")
+      .select("id, title, service_type, status, customer_id, assigned_helper_id, scheduled_at")
       .eq("id", data.gigId)
       .single();
 
@@ -573,6 +604,10 @@ export const cancelGig = createServerFn({ method: "POST" })
     const isHelper = gig.assigned_helper_id === userId;
     if (!isCustomer && !isHelper) {
       throw new Error("Nicht berechtigt, diesen Auftrag zu stornieren.");
+    }
+    // Dieser Grund zählt beim Vertrauens-Schild des Helfers mit (lib/trust.ts).
+    if (isCustomer && data.reason.trim() === NO_SHOW_REASON && !noShowPossible(gig)) {
+      throw new Error("„Nicht gekommen“ lässt sich erst melden, wenn der Termin begonnen hat.");
     }
     // Wer hat auf einen noch offenen Auftrag geboten? Diese Helfer warten sonst vergeblich.
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");

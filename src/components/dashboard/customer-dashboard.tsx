@@ -241,7 +241,7 @@ function AttentionWidget({
     >
       {gigsQuery.isLoading ? (
         <Loading />
-      ) : gigsQuery.isError ? (
+      ) : gigsQuery.isLoadingError ? (
         <LoadError onRetry={() => gigsQuery.refetch()} />
       ) : tasks.length === 0 ? (
         <p className="flex items-center gap-2.5 py-2 text-muted-foreground">
@@ -371,7 +371,7 @@ function NextAppointmentWidget({ gigsQuery }: { gigsQuery: GigsQuery }) {
     <WidgetCard title={t("app.customerDashboard.nextAppointment")}>
       {gigsQuery.isLoading ? (
         <Loading />
-      ) : gigsQuery.isError ? (
+      ) : gigsQuery.isLoadingError ? (
         <LoadError onRetry={() => gigsQuery.refetch()} />
       ) : !next ? (
         <EmptyHint
@@ -461,7 +461,7 @@ function MyGigsWidget({ gigsQuery }: { gigsQuery: GigsQuery }) {
     >
       {gigsQuery.isLoading ? (
         <Loading />
-      ) : gigsQuery.isError ? (
+      ) : gigsQuery.isLoadingError ? (
         <LoadError onRetry={() => gigsQuery.refetch()} />
       ) : gigs.length === 0 ? (
         <EmptyHint
@@ -539,7 +539,7 @@ function OverviewWidget({ gigsQuery }: { gigsQuery: GigsQuery }) {
     <WidgetCard title={t("app.customerDashboard.atAGlance")}>
       {gigsQuery.isLoading ? (
         <Loading />
-      ) : gigsQuery.isError ? (
+      ) : gigsQuery.isLoadingError ? (
         <LoadError onRetry={() => gigsQuery.refetch()} />
       ) : (
         <div className="grid gap-6 md:grid-cols-2">
@@ -599,7 +599,7 @@ function BudgetWidget({ gigsQuery }: { gigsQuery: GigsQuery }) {
     <WidgetCard title={t("app.customerDashboard.budgetOverTime")}>
       {gigsQuery.isLoading ? (
         <Loading />
-      ) : gigsQuery.isError ? (
+      ) : gigsQuery.isLoadingError ? (
         <LoadError onRetry={() => gigsQuery.refetch()} />
       ) : (
         // Container-Abfrage statt Bildschirmbreite: halbe Breite stapelt, volle Breite steht nebeneinander.
@@ -668,7 +668,7 @@ function MessagesWidget({
     >
       {query.isLoading ? (
         <Loading />
-      ) : query.isError ? (
+      ) : query.isLoadingError ? (
         <LoadError onRetry={() => query.refetch()} />
       ) : conversations.length === 0 ? (
         <EmptyHint>
@@ -730,7 +730,7 @@ function FavoritesWidget({
     <WidgetCard title={t("app.customerDashboard.myFavorites")}>
       {favoritesQuery.isLoading ? (
         <Loading />
-      ) : favoritesQuery.isError ? (
+      ) : favoritesQuery.isLoadingError ? (
         <LoadError onRetry={() => favoritesQuery.refetch()} />
       ) : favorites.length === 0 ? (
         <EmptyHint>
@@ -960,7 +960,7 @@ function FindHelpersWidget({
             )}
           </p>
 
-          {query.isError ? (
+          {query.isLoadingError ? (
             <LoadError onRetry={() => query.refetch()} />
           ) : query.isLoading ? (
             <Loading />
@@ -1419,7 +1419,7 @@ export function CustomerDashboard({ view = "overview" }: { view?: "overview" | "
           {selectedHelper && bookingInfoQuery.isLoading && (
             <p className="p-8 text-center text-sm text-muted-foreground">{t("app.customerDashboard.loadingAvailability")}</p>
           )}
-          {selectedHelper && bookingInfoQuery.isError && (
+          {selectedHelper && bookingInfoQuery.isLoadingError && (
             <p className="p-8 text-center text-sm text-destructive">
               {t("app.customerDashboard.availabilityCouldntBeLoadedPlease")}
             </p>

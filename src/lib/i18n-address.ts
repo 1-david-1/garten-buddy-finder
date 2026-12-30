@@ -547,8 +547,12 @@ export const KEYS_SIE: Record<string, string> = {
   "app.trust.ownCalm":
     "Lassen Sie sich Zeit. Pausen ändern nichts, und ein Abbruch aus Sicherheitsgründen zählt nie gegen Sie. Auftraggeber sehen nur das Schild, nicht diese Zahlen.",
   "app.trust.ownCancelled":
-    "Absagen in 12 Monaten: höchstens {max} (bei Ihnen: {have})",
+    "Abgesagt oder nicht gekommen in 12 Monaten: höchstens {max} (bei Ihnen: {have})",
   "app.trust.ownCompleted": "{need} Aufträge erledigt (bei Ihnen: {have})",
+  "app.trust.noShowHint":
+    "Das zählt beim Vertrauens-Schild des Helfers wie eine Absage. Geben Sie es bitte nur an, wenn wirklich niemand da war.",
+  "app.trust.ownNoShows":
+    "Auftraggeber, die gemeldet haben, dass Sie nicht gekommen sind: {count}. Stimmt das nicht? Dann schreiben Sie uns:",
   "app.trust.ownCustomers":
     "{need} verschiedene Auftraggeber (bei Ihnen: {have})",
   "app.trust.ownNone":
@@ -1001,6 +1005,8 @@ export const MESSAGES_SIE: Record<string, string> = {
     "Das ist schon der jetzige Termin. Bitte wählen Sie einen anderen.",
   "Das waren sehr viele Anfragen in kurzer Zeit. Bitte warte eine Stunde und versuche es dann noch einmal.":
     "Das waren sehr viele Anfragen in kurzer Zeit. Bitte warten Sie eine Stunde und versuchen Sie es dann noch einmal.",
+  "Gerade gehen keine weiteren E-Mails raus. Nimm den Link aus der neuesten E-Mail, ältere Links gelten nicht mehr. Ist keine da, versuche es in einer Stunde noch einmal.":
+    "Gerade gehen keine weiteren E-Mails raus. Nehmen Sie den Link aus der neuesten E-Mail, ältere Links gelten nicht mehr. Ist keine da, versuchen Sie es in einer Stunde noch einmal.",
   "Das waren sehr viele Versuche. Bitte warte ein paar Minuten.":
     "Das waren sehr viele Versuche. Bitte warten Sie ein paar Minuten.",
   "Dein Angebot wurde gebucht": "Ihr Angebot wurde gebucht",
@@ -1274,6 +1280,12 @@ export const MESSAGES_SIE: Record<string, string> = {
     "Sie haben in der letzten Stunde schon mehrere Aufträge veröffentlicht. Bitte warten Sie etwas, bevor Sie den nächsten einstellen.",
   "Du hast in kurzer Zeit viele Meldungen gesendet. Bitte versuche es später erneut oder wende dich an den Support.":
     "Sie haben in kurzer Zeit viele Meldungen gesendet. Bitte versuchen Sie es später erneut oder wenden Sie sich an den Support.",
+  "Du hast dein Passwort vergessen? Tippe auf den Knopf und lege ein neues fest.":
+    "Sie haben Ihr Passwort vergessen? Tippen Sie auf den Knopf und legen Sie ein neues fest.",
+  "Der Link gilt nur kurz und nur einmal. Hast du mehrere E-Mails bekommen, funktioniert nur der Link aus der neuesten.":
+    "Der Link gilt nur kurz und nur einmal. Haben Sie mehrere E-Mails bekommen, funktioniert nur der Link aus der neuesten.",
+  "Du hast das nicht angefordert? Dann musst du nichts tun, dein Passwort bleibt unverändert.":
+    "Sie haben das nicht angefordert? Dann müssen Sie nichts tun, Ihr Passwort bleibt unverändert.",
   "Du hast schon {n} offene Aufträge. Bitte schließe oder storniere einen, bevor du einen neuen veröffentlichst.":
     "Sie haben schon {n} offene Aufträge. Bitte schließen oder stornieren Sie einen, bevor Sie einen neuen veröffentlichen.",
   "Du hast zu viele Einladungen verschickt. Bitte versuche es später erneut.":
@@ -1425,6 +1437,14 @@ export const MESSAGES_SIE: Record<string, string> = {
     "Zu diesem Zeitpunkt gibt es schon einen anderen Termin. Bitte wählen Sie eine andere Zeit.",
   "Zu viele Anfragen. Bitte versuche es in ein paar Minuten erneut.":
     "Zu viele Anfragen. Bitte versuchen Sie es in ein paar Minuten erneut.",
+  "Zu viele Anfragen. Bitte versuche es in einer Stunde noch einmal.":
+    "Zu viele Anfragen. Bitte versuchen Sie es in einer Stunde noch einmal.",
+  "Zu viele Anfragen für heute. Bitte versuche es morgen noch einmal.":
+    "Zu viele Anfragen für heute. Bitte versuchen Sie es morgen noch einmal.",
+  "Du kannst höchstens {n} Aufträge pro Stunde veröffentlichen. Bitte versuche es in einer Stunde noch einmal.":
+    "Sie können höchstens {n} Aufträge pro Stunde veröffentlichen. Bitte versuchen Sie es in einer Stunde noch einmal.",
+  "Du kannst höchstens {n} Aufträge pro Tag veröffentlichen. Bitte versuche es morgen noch einmal.":
+    "Sie können höchstens {n} Aufträge pro Tag veröffentlichen. Bitte versuchen Sie es morgen noch einmal.",
   "Zuerst musst du dich verifizieren (Profil → Verifizierung).":
     "Zuerst müssen Sie sich verifizieren (Profil → Verifizierung).",
   "Zum Veröffentlichen brauchst du zuerst die Zustimmung deiner Eltern (Profil → Verifizierung).":

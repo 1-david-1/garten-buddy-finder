@@ -19,6 +19,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { useI18n } from "@/lib/i18n";
+import { OPERATOR } from "@/lib/operator";
 import {
   allowedCancellations,
   MIN_RATINGS,
@@ -201,12 +202,14 @@ function OwnCheck({
     }),
     cancelled: t("app.trust.ownCancelled", {
       max: allowedCancellations(facts.completed),
-      have: facts.cancelled,
+      have: facts.cancelled + facts.noShows,
     }),
     rating: t("app.trust.ownRating", {
       need: rule.rating.toLocaleString(intl),
       // Abgerundet: Sonst stünde bei 4,46 "4,5" neben einer Bedingung, die noch nicht erfüllt ist.
-      have: (Math.floor((facts.rating?.average ?? 0) * 10 + 1e-9) / 10).toLocaleString(intl),
+      have: (
+        Math.floor((facts.rating?.average ?? 0) * 10 + 1e-9) / 10
+      ).toLocaleString(intl),
     }),
   };
   const Icon = check.met ? Check : Circle;
@@ -268,6 +271,17 @@ export function OwnTrustCard() {
             />
           ))}
         </ul>
+        {facts.noShows > 0 && (
+          <p>
+            {t("app.trust.ownNoShows", { count: facts.noShows })}{" "}
+            <a
+              href={`mailto:${OPERATOR.email}`}
+              className="text-primary underline"
+            >
+              {OPERATOR.email}
+            </a>
+          </p>
+        )}
       </div>
       <p className="border-t border-border pt-3 text-sm text-muted-foreground">
         {t("app.trust.ownCalm")}

@@ -251,7 +251,7 @@ export const requestIdentityVerification = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data, context }) => {
-    const { enforceUserRateLimit } = await import("@/lib/server/rate-limit.server");
+    const { enforceUserRateLimit, releaseUserRateLimit } = await import("@/lib/server/rate-limit.server");
     await enforceUserRateLimit(context.userId, "identity_request", 10, 86400);
     const { supabase, userId } = context;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -300,7 +300,11 @@ export const requestIdentityVerification = createServerFn({ method: "POST" })
         code,
       },
     });
-    if (error) throw error;
+    if (error) {
+      // Technischer Fehler auf unserer Seite: Er soll niemanden bis morgen aussperren.
+      await releaseUserRateLimit(userId, "identity_request");
+      throw error;
+    }
     return { ok: true as const, alreadyPending: false };
   });
 

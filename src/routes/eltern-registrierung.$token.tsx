@@ -52,6 +52,7 @@ function errorText(e: unknown): string {
   const m = (e as Error)?.message ?? "";
   const hit = Object.entries(ERRORS).find(([code]) => m.includes(code));
   if (hit) return hit[1];
+  if (/zu viele.*stunde/i.test(m)) return "Zu viele Versuche. Bitte versuchen Sie es in einer Stunde noch einmal.";
   if (/zu viele|too many|rate/i.test(m)) return "Zu viele Versuche. Bitte warten Sie einige Minuten.";
   // Name-Prüfung (Zod) liefert eine verständliche deutsche Meldung
   if (/Zeichen|Buchstabe|Name/i.test(m) && m.length < 200) return m;
@@ -154,7 +155,7 @@ function GuardianRegistrationPage() {
       <main lang="de" className="mx-auto max-w-2xl space-y-6 px-4 py-12">
         {query.isLoading && <p className="text-muted-foreground">Lädt…</p>}
 
-        {(query.isError || data?.state === "invalid") && (
+        {(query.isLoadingError || data?.state === "invalid") && (
           <Notice
             icon={<XCircle className="size-6 text-destructive" />}
             title="Dieser Link ist nicht (mehr) gültig"

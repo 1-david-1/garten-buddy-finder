@@ -287,7 +287,7 @@ function MarketplacePage() {
           </div>
 
           {/* Gig-Liste */}
-          {gigsQuery.isError ? (
+          {gigsQuery.isLoadingError ? (
             <QueryErrorCard error={gigsQuery.error} />
           ) : gigsQuery.isLoading ? (
             <p className="text-sm text-muted-foreground py-6 text-center">
@@ -398,7 +398,7 @@ function MarketplacePage() {
 
       {activeTab === "my-bids" && (
         <div className="space-y-3">
-          {myBidsQuery.isError ? (
+          {myBidsQuery.isLoadingError ? (
             <QueryErrorCard error={myBidsQuery.error} />
           ) : myBidsQuery.isLoading ? (
             <p className="text-sm text-muted-foreground py-6 text-center">

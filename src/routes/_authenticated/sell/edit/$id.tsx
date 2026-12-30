@@ -82,7 +82,7 @@ function EditListingPage() {
     );
   }
 
-  if (listingQuery.isError) {
+  if (listingQuery.isLoadingError) {
     return (
       <DashboardShell
         title={t("app.sellEdit.editListing")}

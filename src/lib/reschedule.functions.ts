@@ -97,14 +97,19 @@ export const proposeReschedule = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((data: unknown) => parseInput(proposeDateSchema, data))
   .handler(async ({ context, data }) => {
-    const { enforceUserRateLimit } =
+    const { enforceUserRateLimit, releaseUserRateLimit } =
       await import("@/lib/server/rate-limit.server");
+    await enforceUserRateLimit(context.userId, "reschedule_try", 60, 3600);
     await enforceUserRateLimit(context.userId, "reschedule", 10, 3600);
     const { data: row, error } = await context.supabase.rpc(
       "propose_reschedule",
       { p_gig_id: data.gigId, p_scheduled_at: data.scheduledAt },
     );
-    if (error || !row) throw rpcError(error);
+    if (error || !row) {
+      // Zum Beispiel ein belegter Termin: Es ging kein Vorschlag raus, also zählt er auch nicht.
+      await releaseUserRateLimit(context.userId, "reschedule");
+      throw rpcError(error);
+    }
     await tell(
       row.recipient_id,
       row.gig_id,

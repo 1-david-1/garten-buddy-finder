@@ -168,7 +168,7 @@ function ServiceListingsPage() {
         </p>
       )}
 
-      {listingsQuery.isError ? (
+      {listingsQuery.isLoadingError ? (
         <QueryErrorCard error={listingsQuery.error} />
       ) : listingsQuery.isLoading ? (
         <p className="text-sm text-muted-foreground">{t("app.common.loading2")}</p>

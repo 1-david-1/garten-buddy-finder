@@ -210,7 +210,7 @@ function SellDashboard() {
         </TabsList>
 
         <TabsContent value="listings">
-          {listingsQuery.isError ? (
+          {listingsQuery.isLoadingError ? (
             <QueryErrorCard error={listingsQuery.error} />
           ) : listingsQuery.isLoading ? (
             <p className="text-sm text-muted-foreground">{t("app.common.loading2")}</p>
@@ -349,7 +349,7 @@ function SellDashboard() {
         </TabsContent>
 
         <TabsContent value="offers">
-          {offersQuery.isError ? (
+          {offersQuery.isLoadingError ? (
             <QueryErrorCard error={offersQuery.error} />
           ) : offersQuery.isLoading ? (
             <p className="text-sm text-muted-foreground">{t("app.common.loading2")}</p>

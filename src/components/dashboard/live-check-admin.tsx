@@ -15,7 +15,7 @@ export function LiveCheckAdmin() {
   const queryClient = useQueryClient();
   const listFn = useServerFn(listMissingLiveChecks);
   const confirmFn = useServerFn(confirmLiveCheck);
-  const { data, isError } = useQuery({
+  const { data, isLoadingError: isError } = useQuery({
     queryKey: KEY,
     queryFn: () => listFn(),
   });

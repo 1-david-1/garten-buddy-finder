@@ -12,10 +12,10 @@ export const S = {
 };
 const enc = (v: any) => (v !== null && typeof v === "object" && !Array.isArray(v) ? JSON.stringify(v) : v);
 export class Q {
-  w: any[] = []; p: any[] = []; op = "select"; cols = "*"; body: any; ord = ""; lim = ""; mode = "many"; conflict = "id"; count = false;
+  w: any[] = []; p: any[] = []; op = "select"; cols = "*"; body: any; ord = ""; lim = ""; mode = "many"; conflict = "id"; count = false; back = false;
   constructor(public table: string, private run: (sql: string, p: any[]) => Promise<any[]>, public server: boolean) {}
   a(v: any) { this.p.push(enc(v)); return `$${this.p.length}`; }
-  select(c = "*", o?: any) { if (this.op === "select") { this.cols = c; if (o?.count) this.count = true; } return this; }
+  select(c = "*", o?: any) { if (this.op === "select") { this.cols = c; if (o?.count) this.count = true; } else this.back = true; return this; }
   insert(b: any) { this.op = "insert"; this.body = b; return this; }
   upsert(b: any, o?: any) { this.op = "upsert"; this.body = b; this.conflict = o?.onConflict ?? "id"; return this; }
   update(b: any) { this.op = "update"; this.body = b; return this; }
@@ -56,7 +56,7 @@ export class Q {
     } else {
       const k = Object.keys(this.body);
       const up = this.op === "upsert" ? ` on conflict (${this.conflict}) do update set ${k.map((x) => `${x}=excluded.${x}`).join(",")}` : "";
-      sql = `insert into ${this.table}(${k.join(",")}) values(${k.map((x) => this.a(this.body[x])).join(",")})${up} returning ${this.server ? "*" : "id"}`;
+      sql = `insert into ${this.table}(${k.join(",")}) values(${k.map((x) => this.a(this.body[x])).join(",")})${up}${this.server ? " returning *" : this.back ? " returning id" : ""}`;
     }
     try {
       const rows = JSON.parse(JSON.stringify(await this.run(sql, this.p)));

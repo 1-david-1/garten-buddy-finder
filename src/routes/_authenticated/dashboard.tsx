@@ -26,7 +26,7 @@ function DashboardRouter() {
   // Eltern-Konten (Registrierung über die Einladung) haben keine Helfer-/Kunden-Rolle.
   const isGuardianSignup = user?.user_metadata?.signup_role === "guardian";
 
-  const { data, isLoading, isError, error } = useQuery({
+  const { data, isLoading, isLoadingError: isError, error } = useQuery({
     queryKey: ["my-roles"],
     queryFn: () => getRoles(),
   });

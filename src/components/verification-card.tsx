@@ -23,7 +23,7 @@ import { useI18n } from "@/lib/i18n";
 
 const QUERY_KEY = ["my-verification"] as const;
 
-function useVerification() {
+export function useVerification() {
   const fn = useServerFn(getMyVerification);
   return useQuery({ queryKey: QUERY_KEY, queryFn: () => fn() });
 }
@@ -83,7 +83,7 @@ function youthRow(
 export function VerificationCard() {
   const { t, tm, intl } = useI18n();
   const queryClient = useQueryClient();
-  const { data, isLoading, isError } = useVerification();
+  const { data, isLoading, isLoadingError: isError } = useVerification();
   const changeEmailFn = useServerFn(changeGuardianEmailFn);
   const refresh = () => queryClient.invalidateQueries({ queryKey: QUERY_KEY });
 

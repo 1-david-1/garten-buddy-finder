@@ -116,7 +116,7 @@ function GuardianPage() {
         </div>
 
         {query.isLoading && <p className="text-sm text-muted-foreground">{t("app.common.loading2")}</p>}
-        {query.isError && <QueryErrorCard error={query.error} />}
+        {query.isLoadingError && <QueryErrorCard error={query.error} />}
 
         {query.data && !query.data.isChildAccount && (
           <GuardianVerificationBlock verification={query.data.verification} onChanged={() => query.refetch()} />

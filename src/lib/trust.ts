@@ -5,6 +5,8 @@
  *  - keine Punkte, keine Rangliste, keine Sortierung danach
  *  - Pausen (Schule, Winter) ändern nichts, erledigte Aufträge zählen dauerhaft
  *  - Sicherheitsabbrüche und Absagen der Eltern zählen nie als Absage
+ *  - "Nicht gekommen" zählt wie eine Absage, je Auftraggeber aber nur einmal: Es ist nur die Aussage einer Seite, und
+ *    allein soll niemand einem Helfer das Schild nehmen können
  *  - Auftraggeber sehen nur das Schild. Zahlen und Gründe sieht nur der Helfer selbst.
  */
 
@@ -18,6 +20,8 @@ export interface TrustFacts {
   customers: number;
   /** Eigene Absagen nach einer Zusage in den letzten CANCEL_WINDOW_DAYS Tagen */
   cancelled: number;
+  /** Wie viele Auftraggeber haben im selben Zeitraum gemeldet, dass der Helfer nicht gekommen ist? */
+  noShows: number;
   rating: { average: number; count: number } | null;
 }
 
@@ -32,6 +36,18 @@ export const MIN_RATINGS = 3;
 /** Eine Absage ist immer in Ordnung, danach eine auf zehn erledigte Aufträge. */
 export const allowedCancellations = (completed: number) =>
   Math.max(1, Math.floor(completed / 10));
+
+/** Der Absagegrund, den Auftraggeber dafür auswählen. Steht so in der Datenbank, deshalb nicht umformulieren. */
+export const NO_SHOW_REASON = "Der Helfer ist nicht gekommen";
+
+/** Nicht gekommen sein kann nur, wer zugesagt hat und wessen Termin schon begonnen hat. */
+export const noShowPossible = (
+  gig: { status: string; scheduled_at: string | null },
+  now: Date = new Date(),
+) =>
+  (gig.status === "assigned" || gig.status === "in_progress") &&
+  !!gig.scheduled_at &&
+  new Date(gig.scheduled_at) <= now;
 
 export type TrustCheckKey =
   "verified" | "completed" | "customers" | "cancelled" | "rating";
@@ -48,7 +64,9 @@ export function trustChecks(
     { key: "customers", met: facts.customers >= rule.customers },
     {
       key: "cancelled",
-      met: facts.cancelled <= allowedCancellations(facts.completed),
+      met:
+        facts.cancelled + facts.noShows <=
+        allowedCancellations(facts.completed),
     },
     ...(facts.rating && facts.rating.count >= MIN_RATINGS
       ? [{ key: "rating" as const, met: facts.rating.average >= rule.rating }]

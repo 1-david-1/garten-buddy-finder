@@ -180,11 +180,11 @@ export function HelperDashboard() {
         data: { gigId: input.gigId, accept: input.accept, expectedScheduledAt: input.expectedScheduledAt },
       });
       if (input.accept) {
-        // Starte Chat direkt nach Annahme
+        // Die Annahme gilt schon. Lässt sich der Chat gerade nicht öffnen, darf das nicht wie eine gescheiterte Annahme aussehen.
         const result = await startConversationFn({
           data: { otherUserId: input.customerId, gigId: input.gigId },
-        });
-        return { accepted: true, conversationId: result.conversationId };
+        }).catch(() => null);
+        return { accepted: true, conversationId: result?.conversationId ?? null };
       }
       return { accepted: false, conversationId: null };
     },
@@ -216,7 +216,7 @@ export function HelperDashboard() {
           params: { conversationId: result.conversationId },
         });
       } else {
-        toast.success(t("app.common.bookingRequestDeclined"));
+        toast.success(t(variables.accept ? "app.common.bookingRequestAccepted" : "app.common.bookingRequestDeclined"));
         queryClient.invalidateQueries({ queryKey: ["helper-dashboard"] });
       }
     },
@@ -305,7 +305,7 @@ export function HelperDashboard() {
   const detailFocus = useReturnFocus();
   const { navItems } = useAppNavItems();
 
-  if (q.isError) {
+  if (q.isLoadingError) {
     return (
       <DashboardShell
         title={t("dashboard.helper.title")}

@@ -14,7 +14,7 @@ export const Route = createFileRoute("/_authenticated/sell")({
 function SellLayout() {
   const { t } = useI18n();
   const getRoles = useServerFn(getMyRoles);
-  const { data, isLoading, isError, error } = useQuery({
+  const { data, isLoading, isLoadingError: isError, error } = useQuery({
     queryKey: ["my-roles"],
     queryFn: () => getRoles(),
   });

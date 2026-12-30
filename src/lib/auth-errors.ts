@@ -12,7 +12,13 @@ const TEXTS: [RegExp, string][] = [
     /weak_password|password should|pwned/i,
     `Dieses Passwort ist zu unsicher. Nimm mindestens ${MIN_PASSWORD_LENGTH} Zeichen und nichts, was leicht zu erraten ist.`,
   ],
-  [/rate_limit|rate limit|too many|security purposes/i, "Das waren sehr viele Versuche. Bitte warte ein paar Minuten."],
+  // Supabase meldet beides mit demselben Code: eine Minute Pause je Adresse und das Stundenlimit für alle Mails zusammen.
+  [/security purposes/i, "Die E-Mail ist schon unterwegs. Eine neue geht erst in etwa einer Minute."],
+  [
+    /over_email_send_rate_limit|email rate limit/i,
+    "Gerade gehen keine weiteren E-Mails raus. Nimm den Link aus der neuesten E-Mail, ältere Links gelten nicht mehr. Ist keine da, versuche es in einer Stunde noch einmal.",
+  ],
+  [/rate_limit|rate limit|too many/i, "Das waren sehr viele Versuche. Bitte warte ein paar Minuten."],
   [/signup_disabled|registration_closed|saving new user/i, "Zurzeit sind keine neuen Registrierungen möglich. Bitte versuche es später noch einmal."],
   [/email_address_invalid|validate email|invalid format/i, "Bitte prüfe deine E-Mail-Adresse."],
   [/session_not_found|session missing|jwt expired|otp_expired|flow_state/i, "Der Link ist abgelaufen. Bitte fordere einen neuen an."],
@@ -27,6 +33,6 @@ export function authErrorText(error: unknown): string {
   const hit = TEXTS.find(([re]) => re.test(raw));
   if (hit) return hit[1];
   // Eigene Hinweise der Seite beginnen mit "Bitte" oder "Der/Die/Das".
-  if (!e.code && /^(Bitte|Der|Die|Das|Im|Ein) .*\.$/.test(e.message ?? "")) return e.message as string;
+  if (!e.code && /^(Bitte|Der|Die|Das|Im|Ein|Zu viele) .*\.$/.test(e.message ?? "")) return e.message as string;
   return "Das hat leider nicht geklappt. Bitte versuche es noch einmal.";
 }

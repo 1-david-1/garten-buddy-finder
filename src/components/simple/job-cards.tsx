@@ -44,6 +44,7 @@ import {
   type SimpleBid,
   type SimpleStep,
 } from "@/lib/simple-view";
+import { NO_SHOW_REASON, noShowPossible } from "@/lib/trust";
 import { useReschedule, useRescheduleProposals } from "@/lib/use-reschedule";
 import { cn, formatEuros } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n";
@@ -72,7 +73,6 @@ export const CANCEL_REASONS = [
   "Die Arbeit ist nicht mehr nötig",
   "Etwas anderes",
 ];
-const NO_SHOW = "Der Helfer ist nicht gekommen";
 
 /** Ein laufender Auftrag: links das Kalenderblatt, rechts ein Satz und genau ein Hauptknopf. */
 export function JobCard({
@@ -391,8 +391,8 @@ export function JobCard({
         onClose={() => setAsking(null)}
       >
         <div role="radiogroup" aria-label={t("app.common.reason")} className="grid gap-2">
-          {(step === "finish"
-            ? [NO_SHOW, ...CANCEL_REASONS]
+          {(noShowPossible(gig)
+            ? [NO_SHOW_REASON, ...CANCEL_REASONS]
             : CANCEL_REASONS
           ).map((r) => (
             <label
@@ -409,6 +409,9 @@ export function JobCard({
               {tm(r)}
             </label>
           ))}
+        </div>
+        <div role="status">
+          {reason === NO_SHOW_REASON && <p>{t("app.trust.noShowHint")}</p>}
         </div>
         <div role="alert">
           {reasonMissing && !reason && (

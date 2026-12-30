@@ -736,7 +736,7 @@ function MyGigsPage() {
                   <p className="text-sm text-muted-foreground">
                     {t("app.myGigs.loadingOffers")}
                   </p>
-                ) : negotiationsQuery.isError && !negotiationsQuery.data ? (
+                ) : negotiationsQuery.isLoadingError ? (
                   <div role="alert" className="space-y-3 text-sm">
                     <p className="text-muted-foreground">{t("app.customerDashboard.thisCouldntBeLoadedRight")}</p>
                     <Button variant="outline" onClick={() => void negotiationsQuery.refetch()}>

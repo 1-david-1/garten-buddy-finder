@@ -124,7 +124,7 @@ export function HelperRequests({ intlLocale }: { intlLocale: string }) {
   const open = items.filter((i) => ["awaiting_guardian", "pending", "countered"].includes(i.state));
   const done = items.filter((i) => !["awaiting_guardian", "pending", "countered"].includes(i.state));
 
-  if (q.isLoading || (!q.isError && items.length === 0)) return null;
+  if (q.isLoading || (!q.isLoadingError && items.length === 0)) return null;
 
   const serviceLabel = (v: string) => SERVICE_TYPES.find((s) => s.value === v)?.label ?? v;
 
@@ -257,7 +257,7 @@ export function HelperRequests({ intlLocale }: { intlLocale: string }) {
         </p>
       </CardHeader>
       <CardContent className="space-y-4">
-        {q.isError && (
+        {q.isLoadingError && (
           <p className="text-sm text-destructive">{tm((q.error as Error)?.message) ?? t("app.helperRequests.requestsCouldntBeLoaded")}</p>
         )}
         {open.length > 0 && <div className="grid gap-3 lg:grid-cols-2">{open.map(renderItem)}</div>}

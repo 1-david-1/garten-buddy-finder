@@ -196,7 +196,7 @@ export class GuestClient extends QueryClient {
       if (!answer) throw new Error(GUEST_ERROR);
       return answer(key);
     };
-    defaulted.retry = false;
+    defaulted.retry = (count: number, error: Error) => error.message !== GUEST_ERROR && count < 2;
     defaulted.refetchInterval = false;
     return defaulted;
   }

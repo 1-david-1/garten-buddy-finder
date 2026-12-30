@@ -20,8 +20,15 @@ async function alertRateLimitProblem(kind: string, title: string, reason?: strin
   await sendSecurityAlert(title, { grund: reason?.slice(0, 200) });
 }
 
+/** Die Meldung nennt die Wartezeit, die wirklich gilt: „ein paar Minuten“ bei einer Stundengrenze führt nur zu weiteren Fehlversuchen. */
+function waitMessage(windowSeconds: number): string {
+  if (windowSeconds <= 900) return "Zu viele Anfragen. Bitte versuche es in ein paar Minuten erneut.";
+  if (windowSeconds <= 3600) return "Zu viele Anfragen. Bitte versuche es in einer Stunde noch einmal.";
+  return "Zu viele Anfragen für heute. Bitte versuche es morgen noch einmal.";
+}
+
 export class RateLimitError extends Error {
-  constructor(message = "Zu viele Anfragen. Bitte versuche es in ein paar Minuten erneut.") {
+  constructor(message: string) {
     super(message);
     this.name = "RateLimitError";
   }
@@ -38,7 +45,8 @@ export function getClientIp(): string | null {
   }
 }
 
-async function shortHash(value: string): Promise<string> {
+/** Damit Adressen nicht im Klartext in der Datenbank landen. */
+export async function shortHash(value: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
   return Array.from(new Uint8Array(digest).slice(0, 8))
     .map((b) => b.toString(16).padStart(2, "0"))
@@ -58,7 +66,7 @@ interface RateLimitInput {
 /** Wirft RateLimitError, wenn das Limit überschritten ist. */
 export async function enforceRateLimit(input: RateLimitInput): Promise<void> {
   const allowed = await checkRateLimit(input);
-  if (!allowed) throw new RateLimitError(input.message);
+  if (!allowed) throw new RateLimitError(input.message ?? waitMessage(input.windowSeconds));
 }
 
 /** Wie enforceRateLimit, liefert aber true/false statt zu werfen (z. B. für "E-Mail nur alle 5 Minuten"). */
@@ -80,6 +88,28 @@ export async function checkRateLimit({ action, key, max, windowSeconds }: RateLi
       reason,
     );
     return true;
+  }
+}
+
+/**
+ * Nimmt den letzten gezählten Treffer zurück, wenn die Aktion danach doch gescheitert ist. Wirft nie: Schlimmstenfalls bleibt
+ * ein Treffer zu viel stehen, die eigentliche Fehlermeldung darf das nicht verdecken.
+ */
+export async function releaseUserRateLimit(userId: string, action: string): Promise<void> {
+  try {
+    const { data, error } = await supabaseAdmin
+      .from("rate_limit_hits")
+      .select("id")
+      .eq("bucket", `${action}:${userId}`)
+      .order("id", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (error) throw error;
+    if (!data) return;
+    const { error: deleteError } = await supabaseAdmin.from("rate_limit_hits").delete().eq("id", data.id);
+    if (deleteError) throw deleteError;
+  } catch (err) {
+    console.error("[rate-limit] Treffer nicht zurückgenommen:", (err as Error)?.message);
   }
 }
 

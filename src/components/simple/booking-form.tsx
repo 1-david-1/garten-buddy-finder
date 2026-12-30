@@ -101,7 +101,7 @@ export function BookingForm({
 
   if (infoQuery.isLoading)
     return <p className="text-xl">{t("app.common.loadingFreeTimes")}</p>;
-  if (infoQuery.isError || !infoQuery.data) {
+  if (infoQuery.isLoadingError || !infoQuery.data) {
     return (
       <div className="space-y-4">
         <p className="text-xl text-destructive">

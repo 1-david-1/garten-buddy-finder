@@ -99,7 +99,7 @@ export const submitYouthVerification = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data, context }) => {
-    const { enforceUserRateLimit } = await import("@/lib/server/rate-limit.server");
+    const { enforceUserRateLimit, releaseUserRateLimit } = await import("@/lib/server/rate-limit.server");
     await enforceUserRateLimit(context.userId, "youth_submit", 10, 86400);
     const { supabase, userId } = context;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -196,6 +196,8 @@ export const submitYouthVerification = createServerFn({ method: "POST" })
       guardian_email: guardianEmail,
       documents,
     });
+    // Technischer Fehler auf unserer Seite: Er soll niemanden bis morgen aussperren.
+    if (error) await releaseUserRateLimit(userId, "youth_submit");
     // Eine Datenbank, auf der die Migration für Jugend-Unterlagen noch nicht
     // ausgeführt wurde, kennt diesen Wert in der CHECK-Constraint nicht.
     // Der Fehlercode bleibt für die Oberfläche absichtlich stabil und wird

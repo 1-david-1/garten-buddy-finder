@@ -166,7 +166,7 @@ export function SimpleView({
   const available = helpersQuery.data?.helpers ?? [];
   const queries = [gigsQuery, conversationsQuery, helpersQuery, ...bidQueries];
   const loading = queries.some((q) => q.isLoading);
-  const failed = queries.some((q) => q.isError);
+  const failed = queries.some((q) => q.isLoadingError);
 
   // Die Reihenfolge wird einmal beim Öffnen festgelegt (Offenes oben) und bleibt dann so: Einträge, die beim Lesen
   // oder Antippen ihren Platz wechseln, verwirren. Neue Helfer kommen unten dazu.
@@ -413,7 +413,7 @@ export function SimpleView({
                 </p>
                 <BigButton
                   onClick={() =>
-                    queries.forEach((q) => q.isError && void q.refetch())
+                    queries.forEach((q) => q.isLoadingError && void q.refetch())
                   }
                 >
                   {t("app.common.tryAgain")}

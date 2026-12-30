@@ -29,7 +29,7 @@ export function SystemStatusAdmin() {
       </div>
 
       {query.isLoading && <p className="text-sm text-muted-foreground">Prüft…</p>}
-      {query.isError && <p className="text-sm text-destructive">Der Status konnte nicht geladen werden.</p>}
+      {query.isLoadingError && <p className="text-sm text-destructive">Der Status konnte nicht geladen werden.</p>}
 
       {query.data && (
         <p className={`text-sm font-medium ${failed.length === 0 ? "text-primary" : "text-destructive"}`}>

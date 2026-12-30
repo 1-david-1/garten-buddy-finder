@@ -34,7 +34,7 @@ function EarningsPage() {
         <p className="mt-6 text-sm text-muted-foreground">
           {t("common.loading")}
         </p>
-      ) : q.isError ? (
+      ) : q.isLoadingError ? (
         <p className="mt-6 text-sm text-destructive">
           {tm((q.error as Error)?.message) ?? t("dashboard.helper.error.body")}
         </p>

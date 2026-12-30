@@ -289,7 +289,7 @@ export function AdminDashboard() {
   });
 
   const isForbidden =
-    overviewQ.isError && (overviewQ.error as Error)?.message?.includes("Forbidden");
+    overviewQ.isLoadingError && (overviewQ.error as Error)?.message?.includes("Forbidden");
 
   if (isForbidden) {
     return (
@@ -575,7 +575,7 @@ export function AdminDashboard() {
         {/* Übersicht                                                     */}
         {/* ------------------------------------------------------------ */}
         <TabsContent value="overview" className="mt-6 space-y-6">
-          {overviewQ.isError && !isForbidden ? (
+          {overviewQ.isLoadingError && !isForbidden ? (
             <Alert variant="destructive">
               <AlertTitle>{t("admin.error.title")}</AlertTitle>
               <AlertDescription>
@@ -610,7 +610,7 @@ export function AdminDashboard() {
               </div>
             </CardHeader>
             <CardContent>
-              {usersQ.isError ? (
+              {usersQ.isLoadingError ? (
                 <Alert variant="destructive">
                   <AlertTitle>{t("admin.error.title")}</AlertTitle>
                   <AlertDescription>{t("admin.error.generic")}</AlertDescription>
@@ -799,7 +799,7 @@ export function AdminDashboard() {
               </Select>
             </CardHeader>
             <CardContent>
-              {gigsQ.isError ? (
+              {gigsQ.isLoadingError ? (
                 <Alert variant="destructive">
                   <AlertTitle>{t("admin.error.title")}</AlertTitle>
                   <AlertDescription>{t("admin.error.generic")}</AlertDescription>
@@ -882,7 +882,7 @@ export function AdminDashboard() {
               <p className="text-sm text-muted-foreground">{t("admin.settings.sub")}</p>
             </CardHeader>
             <CardContent>
-              {settingsQ.isError ? (
+              {settingsQ.isLoadingError ? (
                 <Alert variant="destructive">
                   <AlertTitle>{t("admin.error.title")}</AlertTitle>
                   <AlertDescription>{t("admin.error.generic")}</AlertDescription>
@@ -983,7 +983,7 @@ export function AdminDashboard() {
               <p className="text-sm text-muted-foreground">{t("admin.audit.sub")}</p>
             </CardHeader>
             <CardContent>
-              {auditQ.isError ? (
+              {auditQ.isLoadingError ? (
                 <Alert variant="destructive">
                   <AlertTitle>{t("admin.error.title")}</AlertTitle>
                   <AlertDescription>{t("admin.error.generic")}</AlertDescription>

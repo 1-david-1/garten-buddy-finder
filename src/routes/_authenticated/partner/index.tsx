@@ -47,7 +47,7 @@ function PartnersPage() {
           </div>
         )}
 
-        {query.isError && (
+        {query.isLoadingError && (
           <p className="text-sm text-destructive">
             {tm((query.error as Error)?.message) ?? t("app.partner.theOverviewCouldntBeLoaded")}
           </p>

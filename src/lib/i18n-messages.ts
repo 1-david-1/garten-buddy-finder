@@ -202,6 +202,8 @@ export const MESSAGES_EN: Record<string, string> = {
   "Die Arbeit ist nicht mehr nötig": "The work is no longer needed",
   "Etwas anderes": "Something else",
   "Der Helfer ist nicht gekommen": "The helper didn't come",
+  "„Nicht gekommen“ lässt sich erst melden, wenn der Termin begonnen hat.":
+    "You can only report “didn't come” once the appointment has started.",
 
   // Allgemeine Meldungen
   "Ungültige Eingabe. Bitte prüfe deine Angaben.":
@@ -212,6 +214,14 @@ export const MESSAGES_EN: Record<string, string> = {
     "That didn't work. Please try again.",
   "Zu viele Anfragen. Bitte versuche es in ein paar Minuten erneut.":
     "Too many requests. Please try again in a few minutes.",
+  "Zu viele Anfragen. Bitte versuche es in einer Stunde noch einmal.":
+    "Too many requests. Please try again in an hour.",
+  "Zu viele Anfragen für heute. Bitte versuche es morgen noch einmal.":
+    "Too many requests for today. Please try again tomorrow.",
+  "Du kannst höchstens {n} Aufträge pro Stunde veröffentlichen. Bitte versuche es in einer Stunde noch einmal.":
+    "You can post up to {n} jobs per hour. Please try again in an hour.",
+  "Du kannst höchstens {n} Aufträge pro Tag veröffentlichen. Bitte versuche es morgen noch einmal.":
+    "You can post up to {n} jobs per day. Please try again tomorrow.",
   "Dafür fehlt dir die Berechtigung.": "You don't have permission to do that.",
   "Nicht autorisiert": "Not authorized",
   "Nicht berechtigt.": "Not authorized.",
@@ -1016,6 +1026,10 @@ export const MESSAGES_EN: Record<string, string> = {
     "Please choose a different password from your current one.",
   "Dieses Passwort ist zu unsicher. Nimm mindestens {n} Zeichen und nichts, was leicht zu erraten ist.":
     "This password isn't secure enough. Use at least {n} characters and nothing that is easy to guess.",
+  "Die E-Mail ist schon unterwegs. Eine neue geht erst in etwa einer Minute.":
+    "The email is already on its way. A new one can be sent in about a minute.",
+  "Gerade gehen keine weiteren E-Mails raus. Nimm den Link aus der neuesten E-Mail, ältere Links gelten nicht mehr. Ist keine da, versuche es in einer Stunde noch einmal.":
+    "No more emails can be sent right now. Use the link from the newest email, older links no longer work. If there is none, try again in an hour.",
   "Das waren sehr viele Versuche. Bitte warte ein paar Minuten.":
     "That was a lot of attempts. Please wait a few minutes.",
   "Bitte prüfe deine E-Mail-Adresse.":

@@ -157,7 +157,7 @@ export function SimpleChat({
   return (
     <Section id="nachrichten" title={t("app.common.messages")} icon={<MessageSquare />}>
       <div className={cn(cardClass, "space-y-5 p-5 sm:p-7")}>
-      {query.isError && (
+      {query.isLoadingError && (
         <div className="space-y-3">
           <p className="text-xl text-destructive">
             {t("app.simpleChat.theMessagesCouldntBeLoaded")}

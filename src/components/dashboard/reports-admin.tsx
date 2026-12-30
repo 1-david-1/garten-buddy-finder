@@ -47,7 +47,7 @@ export function ReportsAdmin() {
         zuerst bearbeitet werden. Eine Sperre verhindert Gebote, Zuweisungen und Nachrichten.
       </p>
       {query.isLoading && <p className="text-sm text-muted-foreground">Lädt…</p>}
-      {query.isError && <p className="text-sm text-destructive">Konnte nicht geladen werden.</p>}
+      {query.isLoadingError && <p className="text-sm text-destructive">Konnte nicht geladen werden.</p>}
       {!query.isLoading && open.length === 0 && (
         <Card className="border-border bg-card">
           <CardContent className="py-8 text-center text-sm text-muted-foreground">Keine offenen Meldungen.</CardContent>

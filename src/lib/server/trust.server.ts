@@ -4,6 +4,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { fetchHelperRatings } from "@/lib/server/ratings.server";
 import {
   CANCEL_WINDOW_DAYS,
+  NO_SHOW_REASON,
   trustLevel,
   type TrustFacts,
   type TrustLevel,
@@ -19,9 +20,11 @@ type GigRow = {
   customer_id: string;
   cancelled_by: string | null;
   cancellation_reason: string | null;
+  cancelled_at: string | null;
+  scheduled_at: string | null;
 };
 const COLUMNS =
-  "id, assigned_helper_id, customer_id, cancelled_by, cancellation_reason";
+  "id, assigned_helper_id, customer_id, cancelled_by, cancellation_reason, cancelled_at, scheduled_at";
 
 /** Die Datenbank liefert höchstens 1000 Zeilen pro Abfrage: weiterlesen hinter der letzten ID. */
 async function allPages(
@@ -51,34 +54,45 @@ export async function fetchTrustFacts(
 
   for (let i = 0; i < ids.length; i += CHUNK) {
     const part = ids.slice(i, i + CHUNK);
-    const [profiles, restricted, completed, cancelled] = await Promise.all([
-      supabaseAdmin
-        .from("profiles")
-        .select("id, verified_at, reverification_required_at, suspended_at")
-        .in("id", part),
-      supabaseAdmin
-        .from("account_restrictions")
-        .select("user_id")
-        .is("lifted_at", null)
-        .in("user_id", part),
-      allPages((after) => {
-        const q = supabaseAdmin
-          .from("gigs")
-          .select(COLUMNS)
-          .eq("status", "completed")
-          .in("assigned_helper_id", part);
-        return (after ? q.gt("id", after) : q).order("id").limit(PAGE);
-      }),
-      allPages((after) => {
-        const q = supabaseAdmin
-          .from("gigs")
-          .select(COLUMNS)
-          .eq("status", "cancelled")
-          .gte("cancelled_at", since)
-          .in("cancelled_by", part);
-        return (after ? q.gt("id", after) : q).order("id").limit(PAGE);
-      }),
-    ]);
+    const [profiles, restricted, completed, cancelled, missed] =
+      await Promise.all([
+        supabaseAdmin
+          .from("profiles")
+          .select("id, verified_at, reverification_required_at, suspended_at")
+          .in("id", part),
+        supabaseAdmin
+          .from("account_restrictions")
+          .select("user_id")
+          .is("lifted_at", null)
+          .in("user_id", part),
+        allPages((after) => {
+          const q = supabaseAdmin
+            .from("gigs")
+            .select(COLUMNS)
+            .eq("status", "completed")
+            .in("assigned_helper_id", part);
+          return (after ? q.gt("id", after) : q).order("id").limit(PAGE);
+        }),
+        allPages((after) => {
+          const q = supabaseAdmin
+            .from("gigs")
+            .select(COLUMNS)
+            .eq("status", "cancelled")
+            .gte("cancelled_at", since)
+            .in("cancelled_by", part);
+          return (after ? q.gt("id", after) : q).order("id").limit(PAGE);
+        }),
+        allPages((after) => {
+          const q = supabaseAdmin
+            .from("gigs")
+            .select(COLUMNS)
+            .eq("status", "cancelled")
+            .eq("cancellation_reason", NO_SHOW_REASON)
+            .gte("cancelled_at", since)
+            .in("assigned_helper_id", part);
+          return (after ? q.gt("id", after) : q).order("id").limit(PAGE);
+        }),
+      ]);
     if (profiles.error) throw profiles.error;
     if (restricted.error) throw restricted.error;
 
@@ -99,6 +113,19 @@ export async function fetchTrustFacts(
             g.assigned_helper_id === p.id &&
             !g.cancellation_reason?.startsWith(SAFETY_PREFIX),
         ).length,
+        // Den Grund schickt das Gerät des Auftraggebers. Vor dem Termin kann aber niemand gefehlt haben.
+        noShows: new Set(
+          missed
+            .filter(
+              (g) =>
+                g.assigned_helper_id === p.id &&
+                g.cancelled_by === g.customer_id &&
+                !!g.scheduled_at &&
+                !!g.cancelled_at &&
+                new Date(g.scheduled_at) <= new Date(g.cancelled_at),
+            )
+            .map((g) => g.customer_id),
+        ).size,
         rating: ratings.get(p.id) ?? null,
       });
     }
