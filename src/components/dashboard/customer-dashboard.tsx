@@ -8,6 +8,8 @@ import {
   CheckCircle2,
   ChevronRight,
   Heart,
+  IdCard,
+  ListChecks,
   MapPin,
   MessageSquare,
   Plus,
@@ -80,6 +82,7 @@ import {
 } from "@/components/dashboard/dashboard-visuals";
 import { euros, formatDayShort, GROUP_COLORS, tintFor } from "@/lib/dashboard-format";
 import { FeedbackPrompt } from "@/components/feedback-prompt";
+import { IdCheckNotice, useVerification } from "@/components/verification-card";
 import { TrustBadge } from "@/components/trust-badge";
 import type { TrustLevel } from "@/lib/trust";
 
@@ -213,9 +216,12 @@ function useDayNow(): Date {
 function AttentionWidget({
   gigsQuery,
   unreadMessages,
+  idMissing,
 }: {
   gigsQuery: GigsQuery;
   unreadMessages: number;
+  /** Ohne geprüften Ausweis ist nicht „alles erledigt“. */
+  idMissing: boolean;
 }) {
   const { t, tm } = useI18n();
   const compact = useDashboardDensity() === "compact";
@@ -245,8 +251,12 @@ function AttentionWidget({
         <LoadError onRetry={() => gigsQuery.refetch()} />
       ) : tasks.length === 0 ? (
         <p className="flex items-center gap-2.5 py-2 text-muted-foreground">
-          <CheckCircle2 className="size-5 shrink-0 text-primary" />
-          {t("app.customerDashboard.allDoneNothingIsWaiting")}
+          {idMissing ? (
+            <IdCard aria-hidden className="size-5 shrink-0 text-warning" />
+          ) : (
+            <CheckCircle2 className="size-5 shrink-0 text-primary" />
+          )}
+          {t(idMissing ? "app.idCheck.onlyThis" : "app.customerDashboard.allDoneNothingIsWaiting")}
         </p>
       ) : (
         <>
@@ -408,9 +418,19 @@ function NextAppointmentWidget({ gigsQuery }: { gigsQuery: GigsQuery }) {
                   {next.address}
                 </p>
               )}
-              <Button asChild size="sm" variant="outline" className="mt-4">
-                <Link to="/my-gigs" search={{ gig: next.id }}>{t("app.customerDashboard.viewDetails")}</Link>
-              </Button>
+              <div className="mt-4 flex flex-wrap gap-2">
+                {next.status !== "in_progress" && next.assigned_helper_id && (
+                  <Button asChild size="sm">
+                    <Link to="/my-gigs" search={{ gig: next.id, wishes: true }}>
+                      <ListChecks aria-hidden className="size-4" />
+                      {t("app.walk.start")}
+                    </Link>
+                  </Button>
+                )}
+                <Button asChild size="sm" variant="outline">
+                  <Link to="/my-gigs" search={{ gig: next.id }}>{t("app.customerDashboard.viewDetails")}</Link>
+                </Button>
+              </div>
             </div>
           </div>
           {later.length > 0 && (
@@ -898,7 +918,7 @@ function FindHelpersWidget({
             ))}
           </div>
 
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 [&>*:first-child]:col-span-2 lg:[&>*:first-child]:col-span-1 [&>*:last-child]:col-span-2 lg:[&>*:last-child]:col-span-1">
+          <div className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 lg:grid-cols-4 min-[480px]:[&>*:first-child]:col-span-2 lg:[&>*:first-child]:col-span-1 min-[480px]:[&>*:last-child]:col-span-2 lg:[&>*:last-child]:col-span-1">
             <div>
               <Label htmlFor="helper-location" className="mb-1.5 block text-sm text-muted-foreground">
                 {t(guest ? "guest.place" : "app.customerDashboard.placeOrPostalCode")}
@@ -1270,6 +1290,10 @@ export function CustomerDashboard({ view = "overview" }: { view?: "overview" | "
     (task) => task.tone === "action",
   ).length;
 
+  const verification = useVerification({ enabled: !guest }).data;
+  const idMissing =
+    !!verification && ["not_started", "rejected", "reverification_required"].includes(verification.status);
+
   const displayName = profileQuery.data?.profile?.display_name ?? null;
   const firstName = displayName?.trim().split(/\s+/)[0] ?? "";
 
@@ -1280,7 +1304,7 @@ export function CustomerDashboard({ view = "overview" }: { view?: "overview" | "
       description: t("app.customerDashboard.checkBidsArrangeAppointmentsLeave"),
       defaultWidth: "full",
       essential: true,
-      render: () => <AttentionWidget gigsQuery={gigsQuery} unreadMessages={unreadMessages} />,
+      render: () => <AttentionWidget gigsQuery={gigsQuery} unreadMessages={unreadMessages} idMissing={idMissing} />,
     },
     {
       id: "overview",
@@ -1371,6 +1395,7 @@ export function CustomerDashboard({ view = "overview" }: { view?: "overview" | "
               {t("app.common.postAJob")}
             </Link>
           </p>
+          {!guest && <IdCheckNotice className="mb-6" />}
           {widgets.find((w) => w.id === "find-helpers")?.render()}
         </>
       ) : (
@@ -1385,7 +1410,7 @@ export function CustomerDashboard({ view = "overview" }: { view?: "overview" | "
                 ? openTasks === 1
                   ? t("app.customerDashboard.oneThingIsWaitingFor")
                   : t("app.customerDashboard.thingsAreWaitingForYou", { openTasks })
-                : gigsQuery.isSuccess && t("app.customerDashboard.nothingIsOpenRightNow")}
+                : gigsQuery.isSuccess && !idMissing && t("app.customerDashboard.nothingIsOpenRightNow")}
           </p>
         </div>
         <div className="flex flex-wrap gap-2" data-tour="two-ways">
@@ -1404,7 +1429,9 @@ export function CustomerDashboard({ view = "overview" }: { view?: "overview" | "
         </div>
       </div>
 
-      <FeedbackPrompt calm={gigsQuery.isSuccess && conversationsQuery.isSuccess && openTasks === 0} className="mt-6" />
+      {!guest && <IdCheckNotice className="mt-6" />}
+
+      <FeedbackPrompt calm={gigsQuery.isSuccess && conversationsQuery.isSuccess && openTasks === 0 && !idMissing} className="mt-6" />
 
       <CustomizableDashboard scope="customer" widgets={widgets} />
         </>
@@ -1414,7 +1441,7 @@ export function CustomerDashboard({ view = "overview" }: { view?: "overview" | "
         open={!!selectedHelper}
         onOpenChange={(open) => !open && setSelectedHelper(null)}
       >
-        <DialogContent {...bookingFocus} className="max-w-3xl overflow-y-auto p-0 sm:max-h-[90vh]">
+        <DialogContent flush {...bookingFocus} className="max-w-3xl overflow-y-auto p-0 sm:p-0 sm:max-h-[90vh]">
           <DialogTitle className="sr-only">{t("app.customerDashboard.bookAnAppointment")}</DialogTitle>
           {selectedHelper && bookingInfoQuery.isLoading && (
             <p className="p-8 text-center text-sm text-muted-foreground">{t("app.customerDashboard.loadingAvailability")}</p>
@@ -1451,18 +1478,21 @@ export function CustomerDashboard({ view = "overview" }: { view?: "overview" | "
               }
               onBookingRequest={(data) => {
                 if (bookingMutation.isPending) return;
-                bookingMutation.mutate({
-                  helperId: data.helperId,
-                  serviceType: data.serviceType,
-                  description: data.listingId
-                    ? "Buchung über „Helfer finden“"
-                    : `Anfrage über „Helfer finden“ (Preisvorschlag des Kunden)`,
-                  address: data.address,
-                  ...(data.district ? { district: data.district } : {}),
-                  scheduledAt: data.scheduledAt,
-                  budgetCents: data.budgetCents,
-                  ...(data.listingId ? { listingId: data.listingId } : {}),
-                });
+                bookingMutation.mutate(
+                  {
+                    helperId: data.helperId,
+                    serviceType: data.serviceType,
+                    description: data.listingId
+                      ? "Buchung über „Helfer finden“"
+                      : `Anfrage über „Helfer finden“ (Preisvorschlag des Kunden)`,
+                    address: data.address,
+                    ...(data.district ? { district: data.district } : {}),
+                    scheduledAt: data.scheduledAt,
+                    budgetCents: data.budgetCents,
+                    ...(data.listingId ? { listingId: data.listingId } : {}),
+                  },
+                  { onSuccess: data.onBooked },
+                );
               }}
             />
           )}

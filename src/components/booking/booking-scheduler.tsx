@@ -15,8 +15,9 @@ import {
 import { cn } from "@/lib/utils";
 import { parseEuroToCents } from "@/lib/money";
 import { SERVICE_TYPES } from "@/lib/service-types";
+import { RememberAddress, useJobAddress } from "@/components/booking/saved-address";
 import { addressExample, checkFreiburgAddress } from "@/lib/address-rules";
-import { GIG_DISTRICTS } from "@/lib/gig-location";
+import { GIG_DISTRICTS, type GigDistrict } from "@/lib/gig-location";
 import { berlinDayFrom } from "@/lib/berlin-time";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -74,6 +75,8 @@ interface BookingData {
   budgetCents: number;
   /** Gebuchtes Angebot des Helfers: Preis und Leistung kommen dann vom Angebot */
   listingId?: string;
+  /** Aufrufen, sobald die Buchung geklappt hat: merkt die Adresse, falls angekreuzt */
+  onBooked: () => void;
 }
 
 const defaultHelper: Helper = {
@@ -140,8 +143,8 @@ export function BookingScheduler({
     dayName: string;
   } | null>(null);
   const [serviceType, setServiceType] = useState("");
-  const [address, setAddress] = useState("");
-  const [district, setDistrict] = useState("");
+  const { place, setPlace, remember, rememberIfWanted } = useJobAddress({ singleLine: true });
+  const { address, district } = place;
   const [budget, setBudget] = useState("");
   const [listingId, setListingId] = useState<string | null>(null);
   const hasServices = !!services && services.length > 0;
@@ -229,6 +232,7 @@ export function BookingScheduler({
       district,
       budgetCents,
       ...(listingId ? { listingId } : {}),
+      onBooked: rememberIfWanted,
     });
   };
 
@@ -384,7 +388,7 @@ export function BookingScheduler({
           <input
             type="text"
             value={address}
-            onChange={(e) => setAddress(e.target.value)}
+            onChange={(e) => setPlace({ ...place, address: e.target.value })}
             placeholder={t("app.bookingScheduler.eG79102Freiburg", { addressExample: addressExample(0) })}
             autoComplete="street-address"
             className="w-full min-h-11 px-3 py-2.5 bg-card rounded-md border border-input focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring text-foreground placeholder:text-muted-foreground"
@@ -407,7 +411,7 @@ export function BookingScheduler({
           <select
             id="booking-district"
             value={district}
-            onChange={(e) => setDistrict(e.target.value)}
+            onChange={(e) => setPlace({ ...place, district: e.target.value as GigDistrict | "" })}
             className="w-full min-h-11 px-3 py-2.5 bg-card rounded-md border border-input focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring text-foreground"
           >
             <option value="">{t("app.bookingScheduler.chooseADistrict")}</option>
@@ -420,6 +424,7 @@ export function BookingScheduler({
           <p className="mt-1 text-xs text-muted-foreground">
             {t("app.bookingScheduler.theHelperOnlySeesThe")}
           </p>
+          <RememberAddress {...remember} />
         </motion.div>
 
         {/* Budget Input */}

@@ -19,7 +19,18 @@ export function isJobAddressComplete(v: JobAddress): v is JobAddress & { distric
 }
 
 /** Wo soll gearbeitet werden? Für Buchung, Preisvorschlag, Auktionsgebot und Sofortpreis. */
-export function JobAddressFields({ value, onChange }: { value: JobAddress; onChange: (v: JobAddress) => void }) {
+export function JobAddressFields({
+  value,
+  onChange,
+  legend,
+  note,
+}: {
+  value: JobAddress;
+  onChange: (v: JobAddress) => void;
+  /** Andere Überschrift und anderer Hinweis, z. B. im Profil */
+  legend?: string;
+  note?: string;
+}) {
   const { t, tm } = useI18n();
   const id = useId();
   const issues = value.address.trim()
@@ -29,7 +40,7 @@ export function JobAddressFields({ value, onChange }: { value: JobAddress; onCha
     : [];
   return (
     <fieldset className="space-y-3">
-      <legend className="text-sm font-medium">{t("app.jobAddressFields.whereIsTheWork")}</legend>
+      <legend className="text-sm font-medium">{legend ?? t("app.jobAddressFields.whereIsTheWork")}</legend>
       <div>
         <Label htmlFor={`${id}-street`}>{t("app.common.streetAndHouseNumber")}</Label>
         <Input
@@ -81,7 +92,7 @@ export function JobAddressFields({ value, onChange }: { value: JobAddress; onCha
             </p>
           ))
         ) : (
-          <p className="text-muted-foreground">{tm(ADDRESS_AFTER_ACCEPTANCE_NOTE)}</p>
+          <p className="text-muted-foreground">{note ?? tm(ADDRESS_AFTER_ACCEPTANCE_NOTE)}</p>
         )}
       </div>
     </fieldset>

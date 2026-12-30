@@ -71,7 +71,7 @@ export function AddressCard() {
   });
   if (locale !== "de") return null;
   return (
-    <Card className="border-border bg-card">
+    <Card id="anrede" className="scroll-mt-20 border-border bg-card">
       <CardContent className="space-y-2 pt-[var(--card-pad)]">
         <AddressChoice
           value={address}

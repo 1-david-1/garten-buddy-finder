@@ -323,7 +323,8 @@ function TourOffer({
     <Dialog open onOpenChange={(open) => !open && onAnswer(false)}>
       {/* Das Kreuz liegt auf dem Bild und braucht deshalb eine eigene Fläche */}
       <DialogContent
-        className="gap-0 p-0 sm:max-w-[440px] sm:p-0 [&>button]:size-10 [&>button]:rounded-full [&>button]:bg-background"
+        flush
+        className="gap-0 p-0 sm:max-w-[440px] sm:p-0 [&>[data-close]>button]:size-10 [&>[data-close]>button]:rounded-full [&>[data-close]>button]:bg-background"
         onOpenAutoFocus={(event) => {
           // Sonst läge der Fokus auf dem Sprachschalter im Bild
           event.preventDefault();
@@ -331,7 +332,7 @@ function TourOffer({
         }}
       >
         {/* Derselbe Garten wie bei der Anmeldung, jetzt mit offener Tür und allen Blumen */}
-        <div className="garden-scene relative aspect-[1250/674] overflow-hidden rounded-t-xl bg-[var(--s-sky)]">
+        <div className="garden-scene relative aspect-[1250/674] shrink-0 overflow-hidden rounded-t-xl bg-[var(--s-sky)]">
           <GardenScene
             view="tablet"
             progress={1}

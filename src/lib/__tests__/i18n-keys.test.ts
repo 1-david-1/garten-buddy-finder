@@ -50,6 +50,8 @@ function staticKeys(): string[] {
     for (const m of src.matchAll(/\bt\(\s*["']([\w.\-]+)["']/g)) keys.add(m[1]);
     // Schlüssel des angemeldeten Bereichs stehen auch in Listen und werden erst bei der Anzeige an t() gegeben
     for (const m of src.matchAll(/["'](app\.\w+\.\w+)["'](?!\s*:)/g)) keys.add(m[1]);
+    // Auch in t(a ? "app.x.y" : b): Dort folgt ein Doppelpunkt, der oben als Objektschlüssel gilt.
+    for (const m of src.matchAll(/\?\s*["'](app\.\w+\.\w+)["']/g)) keys.add(m[1]);
   }
   return [...keys];
 }

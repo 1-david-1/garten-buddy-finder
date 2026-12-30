@@ -7,6 +7,9 @@ const TEXTS: [RegExp, string][] = [
     /user_already_exists|email_exists|already (been )?registered/i,
     "Für diese E-Mail-Adresse gibt es schon ein Konto. Bitte melde dich an oder setze dein Passwort zurück.",
   ],
+  [/mfa_verification_failed|mfa_challenge_expired|invalid totp/i, "Der Code stimmt nicht. Bitte nimm den Code, der gerade in der App steht."],
+  [/mfa_totp_(enroll|verify)_not_enabled/i, "Der zweite Anmeldeschritt ist in Supabase ausgeschaltet. Bitte dort unter Authentication > Multi-Factor einschalten."],
+  [/mfa_factor_not_found/i, "Dieses Handy ist nicht mehr eingerichtet. Bitte lade die Seite neu."],
   [/same_password|different from the old/i, "Bitte wähle ein anderes Passwort als bisher."],
   [
     /weak_password|password should|pwned/i,

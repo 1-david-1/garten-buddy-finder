@@ -43,6 +43,7 @@ import { Progress } from "@/components/ui/progress";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { YouthVerificationAdmin } from "@/components/dashboard/youth-verification-admin";
+import { SecondStepCard } from "@/components/auth/second-step";
 import { ReportsAdmin } from "@/components/dashboard/reports-admin";
 import { SystemStatusAdmin } from "@/components/dashboard/system-status-admin";
 import { IdentityVerificationAdmin } from "@/components/dashboard/identity-verification-admin";
@@ -875,7 +876,8 @@ export function AdminDashboard() {
         {/* ------------------------------------------------------------ */}
         {/* Einstellungen                                                 */}
         {/* ------------------------------------------------------------ */}
-        <TabsContent value="settings" className="mt-6">
+        <TabsContent value="settings" className="mt-6 space-y-6">
+          <SecondStepCard />
           <Card className="border-border bg-card">
             <CardHeader>
               <CardTitle className="font-brand text-xl">{t("admin.settings.title")}</CardTitle>

@@ -79,7 +79,7 @@ function databaseMessages(): string[] {
       /raise\s+exception\s+'((?:[^']|'')*)'/gi,
     )) {
       const text = m[1].replace(/''/g, "'").replace(/%/g, "XY");
-      if (GERMAN.test(text) && !/public\.|\.sql|Tabelle|Rate-Limit/.test(text))
+      if (GERMAN.test(text) && !/public\.|\.sql|Tabelle|Rate-Limit|LIESMICH/.test(text))
         found.add(text);
     }
   return [...found];

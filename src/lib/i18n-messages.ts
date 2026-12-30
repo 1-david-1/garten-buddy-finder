@@ -242,6 +242,7 @@ export const MESSAGES_EN: Record<string, string> = {
     "As a customer, only Freiburg and the surrounding area (max. 10 km) is currently possible. Please enter a matching postal code.",
   "Bitte gib einen Titel an.": "Please enter a title.",
   "Bitte gib eine Adresse an.": "Please enter an address.",
+  "Nur Auftraggeber können eine Adresse speichern.": "Only customers can save an address.",
   "Bitte wähle den Stadtteil aus der Liste.":
     "Please choose the district from the list.",
   "Bitte gib ein gültiges Geburtsdatum an.":
@@ -1016,6 +1017,12 @@ export const MESSAGES_EN: Record<string, string> = {
   // Anmeldung und neues Passwort
   "Die beiden Passwörter sind nicht gleich.":
     "The two passwords don't match.",
+  "Der Code stimmt nicht. Bitte nimm den Code, der gerade in der App steht.":
+    "The code is wrong. Please use the one currently shown in the app.",
+  "Der zweite Anmeldeschritt ist in Supabase ausgeschaltet. Bitte dort unter Authentication > Multi-Factor einschalten.":
+    "The second sign-in step is turned off in Supabase. Please turn it on there under Authentication > Multi-Factor.",
+  "Dieses Handy ist nicht mehr eingerichtet. Bitte lade die Seite neu.":
+    "This phone is no longer set up. Please reload the page.",
   "E-Mail-Adresse oder Passwort stimmt nicht. Bitte versuche es noch einmal.":
     "The email address or password is wrong. Please try again.",
   "Bitte bestätige zuerst deine E-Mail-Adresse. Den Link findest du in deinem Postfach, vielleicht auch im Spam-Ordner.":

@@ -236,7 +236,7 @@ function CustomizePanel({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="flex w-full flex-col gap-0 overflow-y-auto p-0 sm:max-w-md">
+      <SheetContent flush className="flex w-full flex-col gap-0 overflow-y-auto p-0 sm:max-w-md">
         <SheetHeader className="space-y-1 border-b border-border p-6 pr-12 text-left">
           <SheetTitle className="font-brand text-xl">{t("app.customizableDashboard.customizeOverview")}</SheetTitle>
           <SheetDescription>
@@ -379,7 +379,7 @@ function WidgetRow({
         </button>
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-medium">{widget.title}</p>
-          <p className="line-clamp-2 text-xs text-muted-foreground">{widget.description}</p>
+          <p className="text-xs text-muted-foreground">{widget.description}</p>
         </div>
         <Switch
           checked={pref.visible}
@@ -398,10 +398,10 @@ function WidgetRow({
           aria-label={t("app.customizableDashboard.widthOf", { title: widget.title })}
           disabled={!pref.visible}
         >
-          <ToggleGroupItem value="half" className="px-2.5 text-xs">
+          <ToggleGroupItem value="half" className="whitespace-nowrap px-2 text-xs">
             {t("app.customizableDashboard.halfWidth")}
           </ToggleGroupItem>
-          <ToggleGroupItem value="full" className="px-2.5 text-xs">
+          <ToggleGroupItem value="full" className="whitespace-nowrap px-2 text-xs">
             {t("app.customizableDashboard.fullWidth")}
           </ToggleGroupItem>
         </ToggleGroup>

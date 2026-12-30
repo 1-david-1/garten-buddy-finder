@@ -5,6 +5,7 @@ import {
   CalendarCheck,
   ClipboardList,
   Home,
+  IdCard,
   MessageSquare,
   Package,
   Plus,
@@ -16,6 +17,8 @@ import {
   Wallet,
 } from "lucide-react";
 import type { DashboardNavItem } from "@/components/dashboard/dashboard-shell";
+import { useGuest } from "@/components/guest/guest-context";
+import { useVerification } from "@/components/verification-card";
 import { useI18n } from "@/lib/i18n";
 import { getMyRoles } from "@/lib/roles.functions";
 import { getMyPartners } from "@/lib/partners.functions";
@@ -142,7 +145,26 @@ export function useAppNavItems(): {
           { key: "service-listings", label: t("app.nav.helperListings"), href: "/service-listings", icon: <Tags /> },
         ];
 
+  // Bis der Ausweis geprüft ist, steht die Prüfung als eigener Punkt im Menü. Danach reicht das Profil.
+  const guest = useGuest();
+  const idStatus = useVerification({ enabled: !guest && hasMarketRole }).data?.status;
+  const idItem: DashboardNavItem[] =
+    idStatus && idStatus !== "verified" && idStatus !== "suspended"
+      ? [
+          {
+            key: "id-check",
+            label: t("app.verificationCard.verification"),
+            href: "/profile",
+            hash: "verification",
+            icon: <IdCard />,
+            badge: idStatus === "in_review" ? undefined : 1,
+            secondary: true,
+          },
+        ]
+      : [];
+
   const secondary: DashboardNavItem[] = [
+    ...idItem,
     { key: "inbox", label: t("app.nav.notifications"), href: "/inbox", icon: <Bell />, secondary: true },
     ...(isHelper || !showRoleItems
       ? [

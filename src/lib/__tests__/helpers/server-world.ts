@@ -102,11 +102,13 @@ export const supabaseAdmin: any = {
   } },
 };
 /** Client mit den Rechten einer angemeldeten Person (RLS greift). */
-export const clientFor = (user: string): any => {
-  const run = (sql: string, p: any[]) => S.t.as(user, sql, p);
+export const clientFor = (user: string, aal?: "aal1" | "aal2"): any => {
+  const run = (sql: string, p: any[]) => S.t.as(user, sql, p, aal);
   return { from: (t: string) => new Q(t, run, false), rpc: rpcOn(run) };
 };
-export const login = (user: string) => { S.ctx = { supabase: clientFor(user), userId: user, claims: { sub: user } }; };
+export const login = (user: string, aal: "aal1" | "aal2" = user === P.A || user === P.A2 ? "aal2" : "aal1") => {
+  S.ctx = { supabase: clientFor(user, aal), userId: user, claims: { sub: user, aal } };
+};
 /** createServerFn/createMiddleware so ersetzt, dass der echte Handler mit S.ctx läuft. */
 export const startMock = () => ({
   createServerFn: () => {

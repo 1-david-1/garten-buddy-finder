@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
+import { Route as AnmeldenLinkRouteImport } from './routes/anmelden-link'
 import { Route as AnsehenRouteImport } from './routes/ansehen'
 import { Route as ArbeitUndVersicherungRouteImport } from './routes/arbeit-und-versicherung'
 import { Route as AuthRouteImport } from './routes/auth'
@@ -58,6 +59,11 @@ const IndexRoute = IndexRouteImport.update({
 } as any)
 const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
   id: '/_authenticated',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AnmeldenLinkRoute = AnmeldenLinkRouteImport.update({
+  id: '/anmelden-link',
+  path: '/anmelden-link',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AnsehenRoute = AnsehenRouteImport.update({
@@ -270,6 +276,7 @@ const AuthenticatedSellEditIdRoute = AuthenticatedSellEditIdRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/anmelden-link': typeof AnmeldenLinkRoute
   '/ansehen': typeof AnsehenRoute
   '/arbeit-und-versicherung': typeof ArbeitUndVersicherungRoute
   '/auth': typeof AuthRoute
@@ -312,6 +319,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/anmelden-link': typeof AnmeldenLinkRoute
   '/ansehen': typeof AnsehenRoute
   '/arbeit-und-versicherung': typeof ArbeitUndVersicherungRoute
   '/auth': typeof AuthRoute
@@ -354,6 +362,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
+  '/anmelden-link': typeof AnmeldenLinkRoute
   '/ansehen': typeof AnsehenRoute
   '/arbeit-und-versicherung': typeof ArbeitUndVersicherungRoute
   '/auth': typeof AuthRoute
@@ -398,6 +407,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/anmelden-link'
     | '/ansehen'
     | '/arbeit-und-versicherung'
     | '/auth'
@@ -440,6 +450,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/anmelden-link'
     | '/ansehen'
     | '/arbeit-und-versicherung'
     | '/auth'
@@ -481,6 +492,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/_authenticated'
+    | '/anmelden-link'
     | '/ansehen'
     | '/arbeit-und-versicherung'
     | '/auth'
@@ -525,6 +537,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
+  AnmeldenLinkRoute: typeof AnmeldenLinkRoute
   AnsehenRoute: typeof AnsehenRoute
   ArbeitUndVersicherungRoute: typeof ArbeitUndVersicherungRoute
   AuthRoute: typeof AuthRoute
@@ -555,6 +568,13 @@ declare module '@tanstack/react-router' {
       path: ''
       fullPath: '/'
       preLoaderRoute: typeof AuthenticatedRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/anmelden-link': {
+      id: '/anmelden-link'
+      path: '/anmelden-link'
+      fullPath: '/anmelden-link'
+      preLoaderRoute: typeof AnmeldenLinkRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/ansehen': {
@@ -921,6 +941,7 @@ const AuthenticatedRouteRouteWithChildren =
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
+  AnmeldenLinkRoute: AnmeldenLinkRoute,
   AnsehenRoute: AnsehenRoute,
   ArbeitUndVersicherungRoute: ArbeitUndVersicherungRoute,
   AuthRoute: AuthRoute,

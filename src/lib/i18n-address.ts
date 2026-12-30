@@ -9,6 +9,38 @@
 
 /** Oberfläche mit „Sie“ */
 export const KEYS_SIE: Record<string, string> = {
+  "app.walk.title": "Ihre Wünsche an den Helfer",
+  "app.walk.intro": "Grünabfall, Werkzeug, Zugang: Sagen Sie Ihrem Helfer, worauf es Ihnen ankommt.",
+  "app.walk.sentToast": "Ihre Wünsche sind bei {name}.",
+  "app.idCheck.missingTitle": "Ihr Ausweis fehlt noch",
+  "app.idCheck.missingBody": "Erst nach der Prüfung können Sie Aufträge erstellen oder annehmen und Nachrichten schreiben.",
+  "app.idCheck.againTitle": "Ihr Ausweis muss noch einmal geprüft werden",
+  "app.idCheck.reviewTitle": "Wir prüfen Ihren Ausweis",
+  "app.idCheck.reviewBody": "Sie müssen nichts weiter tun. Danach können Sie loslegen.",
+  "app.idCheck.onlyThis": "Als Nächstes fehlt nur noch Ihr geprüfter Ausweis.",
+  "app.emailLogin.yourCode": "Ihr Code",
+  "app.emailLogin.codeText":
+    "Geben Sie diesen Code dort ein, wo Sie die Anmeldung begonnen haben.",
+  "app.emailLogin.codeWarning":
+    "Verraten Sie den Code niemandem, auch nicht am Telefon. Hat Sie jemand danach gefragt oder haben Sie sich gar nicht angemeldet, dann schließen Sie diese Seite.",
+  "app.emailLogin.expired":
+    "Der Link ist abgelaufen oder wurde schon benutzt. Fordern Sie auf der Anmeldeseite einfach einen neuen an.",
+  "app.emailLogin.how":
+    "Sie bekommen einen Link per E-Mail und brauchen kein Passwort.",
+  "app.emailLogin.linkText":
+    "Sie wollten sich bei GreenMatch anmelden? Dann tippen Sie auf den Knopf. Auf einem anderen Gerät bekommen Sie hier einen Code.",
+  "app.emailLogin.sent":
+    "Wenn es zu dieser Adresse ein Konto gibt und die Anmeldung per E-Mail dort eingeschaltet ist, ist der Link unterwegs. Er gilt 10 Minuten. Schauen Sie auch im Spam-Ordner nach.",
+  "app.secondStep.changeNote":
+    "Nach jeder Anmeldung fragt der Admin-Bereich nach dem Code aus Ihrer Authenticator-App. Richten Sie ein anderes Handy ein, gelten das bisherige und der alte Notfallschlüssel nicht mehr.",
+  "app.secondStep.intro":
+    "Admin-Konten sind zusätzlich mit einem Code aus einer Authenticator-App geschützt, zum Beispiel Google Authenticator oder Apple Passwörter. Halten Sie Ihr Handy bereit.",
+  "app.secondStep.keyText":
+    "Geht das Handy verloren, tippen Sie diesen Schlüssel in die Authenticator-App auf einem neuen Handy ein. Bewahren Sie ihn im Passwortmanager oder auf Papier auf, nicht im E-Mail-Postfach. Er wird nur jetzt angezeigt.",
+  "app.secondStep.lost":
+    "Handy verloren? Tippen Sie Ihren Notfallschlüssel in die Authenticator-App auf einem neuen Handy ein. Ist auch der weg, lässt sich der Schritt nur in Supabase zurücksetzen.",
+  "app.secondStep.oldStillValid":
+    "Das neue Handy ist eingerichtet, das bisherige gilt aber noch. Bitte richten Sie es noch einmal ein.",
   "admin.attention.sub": "Das wartet auf Sie.",
   "app.bookingForm.hasYourRequestAsSoon":
     "Ihre Anfrage ist bei {helperName}. Sobald die Zusage da ist, sehen Sie es hier.",
@@ -592,16 +624,12 @@ export const KEYS_SIE: Record<string, string> = {
   "app.walk.checkIntro":
     "Gehen Sie einmal durch, bevor Sie bestätigen. Was fehlt, schicken Sie Ihrem Helfer.",
   "app.walk.confirmOpen": "Bei Ihrem Rundgang ist noch offen: {points}.",
-  "app.walk.intro":
-    "Zeigen Sie Ihrem Helfer an Ort und Stelle, worauf es ankommt.",
   "app.walk.local": "Bleibt auf diesem Gerät, bis Sie es schicken.",
   "app.walk.localLater":
     "Bleibt auf diesem Gerät. Schicken können Sie es, sobald Ihr Helfer feststeht.",
   "app.walk.lookHint": "Ziehen Sie am Bild, um sich umzusehen.",
   "app.walk.planAsk": "Wie wollen Sie beide anfangen?",
   "app.walk.sentOpen": "Ihre offenen Punkte sind bei {name}.",
-  "app.walk.sentToast": "Ihr Rundgang ist bei {name}.",
-  "app.walk.title": "Rundgang mit Ihrem Helfer",
   "app.youthDocumentsForm.aParentHasToProve":
     "Ein Elternteil muss sich im Eltern-Konto ausweisen. Danach reichen Sie hier zwei Fotos ein: die unterschriebene Einverständniserklärung und Ihren eigenen Ausweis.",
   "app.youthDocumentsForm.everyPhotoYouChooseBelow":
@@ -860,6 +888,12 @@ export const KEYS_DU: Record<string, string> = {
 
 /** Meldungen und E-Mails mit „Sie“ */
 export const MESSAGES_SIE: Record<string, string> = {
+  "Tippe auf den Knopf, um dich anzumelden. Der Link gilt 10 Minuten und nur einmal.":
+    "Tippen Sie auf den Knopf, um sich anzumelden. Der Link gilt 10 Minuten und nur einmal.",
+  "Auf einem anderen Gerät zeigt die Seite einen Code. Gib ihn nur dort ein, wo du die Anmeldung selbst begonnen hast, und verrate ihn niemandem.":
+    "Auf einem anderen Gerät zeigt die Seite einen Code. Geben Sie ihn nur dort ein, wo Sie die Anmeldung selbst begonnen haben, und verraten Sie ihn niemandem.",
+  "Du wolltest dich nicht anmelden? Dann musst du nichts tun. Ohne diesen Link kommt niemand auf diesem Weg in dein Konto.":
+    "Sie wollten sich nicht anmelden? Dann müssen Sie nichts tun. Ohne diesen Link kommt niemand auf diesem Weg in Ihr Konto.",
   // Allgemein, falls der eingesetzte Teil unten nicht einzeln vorkommt
   "{name} hat dir geschrieben{rest}.": "{name} hat Ihnen geschrieben{rest}.",
   "Dein Konto ist derzeit {state}.": "Ihr Konto ist derzeit {state}.",
@@ -1314,6 +1348,10 @@ export const MESSAGES_SIE: Record<string, string> = {
   "Du kannst wieder bieten.": "Sie können wieder bieten.",
   "Du sendest sehr schnell. Bitte warte einen Moment.":
     "Sie senden sehr schnell. Bitte warten Sie einen Moment.",
+  "Der Code stimmt nicht. Bitte nimm den Code, der gerade in der App steht.":
+    "Der Code stimmt nicht. Bitte nehmen Sie den Code, der gerade in der App steht.",
+  "Dieses Handy ist nicht mehr eingerichtet. Bitte lade die Seite neu.":
+    "Dieses Handy ist nicht mehr eingerichtet. Bitte laden Sie die Seite neu.",
   "E-Mail-Adresse oder Passwort stimmt nicht. Bitte versuche es noch einmal.":
     "E-Mail-Adresse oder Passwort stimmt nicht. Bitte versuchen Sie es noch einmal.",
   "Ein Kunde möchte dich direkt für „{title}“ buchen ({when}). Bitte bestätige oder lehne die Anfrage ab.":

@@ -6,6 +6,7 @@ import {
   isJobAddressComplete,
   type JobAddress,
 } from "@/components/booking/job-address-fields";
+import { RememberAddress, useJobAddress } from "@/components/booking/saved-address";
 import { ContractNotice } from "@/components/contract-notice";
 import { AddressFields } from "@/components/simple/address-fields";
 import {
@@ -72,7 +73,7 @@ export function BookingForm({
   const [listingId, setListingId] = useState<string | null>(null);
   const [serviceType, setServiceType] = useState("");
   const [when, setWhen] = useState<string | null>(null);
-  const [place, setPlace] = useState<JobAddress>(lastAddress);
+  const { place, setPlace, remember, rememberIfWanted } = useJobAddress({ fallback: lastAddress });
   const [price, setPrice] = useState("");
   const [tried, setTried] = useState(false);
 
@@ -89,6 +90,7 @@ export function BookingForm({
         tone: "good",
         text: t("app.bookingForm.hasYourRequestAsSoon", { helperName }),
       });
+      rememberIfWanted();
       onSent();
     },
     onError: (e) => notify({ tone: "bad", text: problemText(e, t, tm) }),
@@ -224,6 +226,7 @@ export function BookingForm({
           onChange={setPlace}
           hint={t("app.bookingForm.onlySeesYourStreetAfter", { helperName })}
         />
+        <RememberAddress {...remember} big />
       </Step>
 
       {offers.length === 0 && (

@@ -356,7 +356,7 @@ export function JourneyTrack({
               className={cn(
                 "mt-1.5 text-center text-xs leading-tight",
                 current ? "font-medium text-foreground" : "text-muted-foreground",
-                compact && !current && "sr-only",
+                !current && (compact ? "sr-only" : "max-[480px]:sr-only"),
               )}
             >
               {tm(labels?.[i] ?? step.label)}

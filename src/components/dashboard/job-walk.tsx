@@ -1,4 +1,4 @@
-import { Check, Footprints, Send, X } from "lucide-react";
+import { Check, Footprints, ListChecks, Send, X } from "lucide-react";
 import { useEffect, useRef } from "react";
 import type { Sign } from "@/components/dashboard/walk-scene";
 import { Button } from "@/components/ui/button";
@@ -22,8 +22,14 @@ import { sunset, timeHints } from "@/lib/sunlight";
 import { cn } from "@/lib/utils";
 
 /** Die Stationen in ihrer Reihenfolge */
-export const walkRoute = (service: string, visit: Visit, mode: "brief" | "check"): CheckId[] =>
-  mode === "check" ? checksFor(service, visit) : stopsFor(service).map((s) => s.id);
+export const walkRoute = (
+  service: string,
+  visit: Visit,
+  mode: "brief" | "check",
+): CheckId[] =>
+  mode === "check"
+    ? checksFor(service, visit)
+    : stopsFor(service).map((s) => s.id);
 
 export function walkSigns(
   service: string,
@@ -62,12 +68,15 @@ export function WalkStop({
   at,
   visit,
   onChange,
+  onClose,
 }: {
   service: string;
   mode: "brief" | "check";
   at: CheckId;
   visit: Visit;
   onChange: (next: Partial<Visit>) => void;
+  /** Zurück zum Auftrag. Alles Angegebene bleibt. */
+  onClose: () => void;
 }) {
   const { t } = useI18n();
   const title = useRef<HTMLHeadingElement>(null);
@@ -81,9 +90,18 @@ export function WalkStop({
   return (
     <div className="space-y-4">
       <div className="space-y-1">
-        <p className="text-sm text-muted-foreground">
-          {t("app.walk.step", { n: ids.indexOf(at) + 1, count: ids.length })}
-        </p>
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-sm text-muted-foreground">
+            {t("app.walk.step", { n: ids.indexOf(at) + 1, count: ids.length })}
+          </p>
+          <Button
+            variant="link"
+            className="h-auto min-h-11 px-0"
+            onClick={onClose}
+          >
+            {t("app.walk.finish")}
+          </Button>
+        </div>
         <h2
           ref={title}
           tabIndex={-1}
@@ -100,7 +118,11 @@ export function WalkStop({
       </div>
 
       {mode === "check" ? (
-        <div role="group" aria-labelledby="walk-question" className="grid grid-cols-2 gap-2.5">
+        <div
+          role="group"
+          aria-labelledby="walk-question"
+          className="grid grid-cols-2 gap-2.5"
+        >
           {(["ok", "open"] as const).map((state) => {
             const on = visit.checks[at] === state;
             const Icon = state === "ok" ? Check : X;
@@ -124,7 +146,10 @@ export function WalkStop({
         </div>
       ) : at === "note" ? (
         <div className="space-y-2">
-          <Label htmlFor="walk-note" className="font-normal text-muted-foreground">
+          <Label
+            htmlFor="walk-note"
+            className="font-normal text-muted-foreground"
+          >
             {t("app.walk.noteHint")}
           </Label>
           <Textarea
@@ -136,7 +161,11 @@ export function WalkStop({
           />
         </div>
       ) : (
-        <div role="group" aria-labelledby="walk-question" className="grid gap-2.5">
+        <div
+          role="group"
+          aria-labelledby="walk-question"
+          className="grid gap-2.5"
+        >
           {options.map((option) => {
             const on = visit.wishes[at as StopId] === option;
             return (
@@ -151,7 +180,9 @@ export function WalkStop({
                 }
                 className={cn(CHOICE, on ? CHOSEN : FREE)}
               >
-                <span className="first-letter:uppercase">{t(`app.walk.${at}.${option}`)}</span>
+                <span className="first-letter:uppercase">
+                  {t(`app.walk.${at}.${option}`)}
+                </span>
                 {on && <Check aria-hidden="true" className="size-5 shrink-0" />}
               </button>
             );
@@ -216,13 +247,26 @@ export function WalkSummary({
             : t("app.walk.local");
 
   return (
-    <section aria-labelledby="walk-title" className="space-y-3">
+    <section
+      aria-labelledby="walk-title"
+      className={cn(
+        "space-y-3",
+        // Solange nichts angegeben ist, soll man die Stelle nicht übersehen.
+        empty &&
+          !check &&
+          "rounded-xl border border-warning-line bg-warning-soft p-4",
+      )}
+    >
       <div className="flex items-center justify-between gap-3">
         <h3 id="walk-title" className="font-brand text-lg">
           {t(check ? "app.walk.checkTitle" : "app.walk.title")}
         </h3>
         {!empty && (
-          <Button variant="link" className="h-auto min-h-11 px-0" onClick={() => onStart()}>
+          <Button
+            variant="link"
+            className="h-auto min-h-11 px-0"
+            onClick={() => onStart()}
+          >
             {t("app.walk.edit")}
           </Button>
         )}
@@ -230,12 +274,19 @@ export function WalkSummary({
 
       {empty ? (
         <>
-          <p className="text-muted-foreground">
+          <p className={check ? "text-muted-foreground" : undefined}>
             {t(check ? "app.walk.checkIntro" : "app.walk.intro")}
           </p>
           <div className="flex flex-wrap gap-x-4 gap-y-2">
-            <Button variant="outline" onClick={() => onStart()}>
-              <Footprints aria-hidden="true" className="size-4" />
+            <Button
+              variant={check ? "outline" : "default"}
+              onClick={() => onStart()}
+            >
+              {check ? (
+                <Footprints aria-hidden="true" className="size-4" />
+              ) : (
+                <ListChecks aria-hidden="true" className="size-4" />
+              )}
               {t(check ? "app.walk.checkStart" : "app.walk.start")}
             </Button>
             {!check && hasLast && (
@@ -249,45 +300,87 @@ export function WalkSummary({
         <ul className="divide-y divide-border border-y border-border">
           {check
             ? checks.map((id) => (
-                <li key={id} className="flex min-h-11 items-center justify-between gap-3 py-2 text-sm">
+                <li
+                  key={id}
+                  className="flex min-h-11 items-center justify-between gap-3 py-2 text-sm"
+                >
                   <span>{checkText(id, visit, t)}</span>
                   <span className="flex shrink-0 items-center gap-1.5 font-semibold">
                     {visit.checks[id] === "ok" ? (
-                      <Check aria-hidden="true" className="size-4 text-primary" />
+                      <Check
+                        aria-hidden="true"
+                        className="size-4 text-primary"
+                      />
                     ) : (
-                      <X aria-hidden="true" className="size-4 text-destructive" />
+                      <X
+                        aria-hidden="true"
+                        className="size-4 text-destructive"
+                      />
                     )}
-                    {t(visit.checks[id] === "ok" ? "app.walk.ok" : "app.walk.missing")}
+                    {t(
+                      visit.checks[id] === "ok"
+                        ? "app.walk.ok"
+                        : "app.walk.missing",
+                    )}
                   </span>
                 </li>
               ))
             : wishes.map((w) => (
-                <li key={w.id} className="flex min-h-11 items-center justify-between gap-4 py-2 text-sm">
-                  <span className="shrink-0 text-muted-foreground">{t(`app.walk.${w.id}`)}</span>
-                  <span className="min-w-0 break-words text-right font-semibold">{wishText(w, t)}</span>
+                <li
+                  key={w.id}
+                  className="flex min-h-11 items-center justify-between gap-4 py-2 text-sm"
+                >
+                  <span className="shrink-0 text-muted-foreground">
+                    {t(`app.walk.${w.id}`)}
+                  </span>
+                  <span className="min-w-0 break-words text-right font-semibold">
+                    {wishText(w, t)}
+                  </span>
                 </li>
               ))}
         </ul>
       )}
 
       {status && (
-        <p role="status" className="flex items-center gap-1.5 text-sm text-muted-foreground">
-          {(visit.sent === text || check) && <Check aria-hidden="true" className="size-4 text-primary" />}
+        <p
+          role="status"
+          className="flex items-center gap-1.5 text-sm text-muted-foreground"
+        >
+          {(visit.sent === text || check) && (
+            <Check aria-hidden="true" className="size-4 text-primary" />
+          )}
           {status}
         </p>
       )}
-      {!check && inlineSend && helperName && wishes.length > 0 && visit.sent !== text && (
-        <Button variant="outline" className="h-auto whitespace-normal" disabled={sending} onClick={() => onSend("sent")}>
-          <Send aria-hidden="true" className="size-4" />
-          {t(visit.sent ? "app.walk.resend" : "app.walk.send", { name })}
-        </Button>
-      )}
-      {check && helperName && open.length > 0 && visit.sentOpen !== openText && (
-        <Button variant="outline" className="h-auto whitespace-normal" disabled={sending} onClick={() => onSend("sentOpen")}>
-          <Send aria-hidden="true" className="size-4" />
-          {t("app.walk.sendOpen", { name })}
-        </Button>
-      )}
+      {!check &&
+        inlineSend &&
+        helperName &&
+        wishes.length > 0 &&
+        visit.sent !== text && (
+          <Button
+            variant="outline"
+            className="h-auto whitespace-normal"
+            disabled={sending}
+            onClick={() => onSend("sent")}
+          >
+            <Send aria-hidden="true" className="size-4" />
+            {t(visit.sent ? "app.walk.resend" : "app.walk.send", { name })}
+          </Button>
+        )}
+      {check &&
+        helperName &&
+        open.length > 0 &&
+        visit.sentOpen !== openText && (
+          <Button
+            variant="outline"
+            className="h-auto whitespace-normal"
+            disabled={sending}
+            onClick={() => onSend("sentOpen")}
+          >
+            <Send aria-hidden="true" className="size-4" />
+            {t("app.walk.sendOpen", { name })}
+          </Button>
+        )}
     </section>
   );
 }
@@ -308,7 +401,10 @@ export function TimeNotes({
   const set = new Date(Math.round(sunset(date).getTime() / five) * five);
   const morning = date.getTime() + minutes * 60_000 < set.getTime();
   return (
-    <div className="space-y-1.5 text-sm text-muted-foreground" aria-live="polite">
+    <div
+      className="space-y-1.5 text-sm text-muted-foreground"
+      aria-live="polite"
+    >
       <p>{t("app.walkHint.light")}</p>
       {hints.map((hint) => (
         <p key={hint} className="border-l-4 border-input pl-3 text-foreground">

@@ -3,7 +3,7 @@ import { formatEuros } from "@/lib/utils";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   PlusCircle,
   Calendar,
@@ -13,7 +13,9 @@ import {
   ChevronLeft,
   Check,
   Hourglass,
+  ListChecks,
 } from "lucide-react";
+import { RememberAddress, useJobAddress } from "@/components/booking/saved-address";
 import { useVerification } from "@/components/verification-card";
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
 import { useAppNavItems } from "@/lib/use-app-nav";
@@ -35,7 +37,7 @@ import { GIG_SAFETY_TEXT } from "@/lib/consent-texts";
 import { addressExample, suggestStreets } from "@/lib/address-rules";
 import { FREIBURG_CITY_POSTAL_CODES } from "@/lib/freiburg-area";
 import { GIG_LIMITS, checkGigPosting, type GigIssue } from "@/lib/gig-quality";
-import { GIG_DISTRICTS } from "@/lib/gig-location";
+import { GIG_DISTRICTS, type GigDistrict } from "@/lib/gig-location";
 import { berlinDateKey } from "@/lib/berlin-time";
 import { SERVICE_TYPES } from "@/lib/service-types";
 import { Link } from "@tanstack/react-router";
@@ -92,6 +94,7 @@ function CreateGigPage() {
   const navigate = useNavigate();
   const createGigFn = useServerFn(createGig);
   // Ohne geprüften Ausweis lehnt die Datenbank ab. Das gehört vor das Formular, nicht hinter das Absenden.
+  const queryClient = useQueryClient();
   const verification = useVerification().data;
   const needsId = !!verification && verification.status !== "verified";
 
@@ -100,9 +103,8 @@ function CreateGigPage() {
   const { service } = Route.useSearch();
   const [serviceType, setServiceType] = useState(service ?? "");
   const [budgetEuros, setBudgetEuros] = useState("");
-  const [address, setAddress] = useState("");
-  const [postalCode, setPostalCode] = useState("");
-  const [district, setDistrict] = useState("");
+  const { place, setPlace, remember, rememberIfWanted } = useJobAddress();
+  const { address, postalCode, district } = place;
   const [scheduledDate, setScheduledDate] = useState("");
   const [scheduledTime, setScheduledTime] = useState("10:00");
   const [durationHours, setDurationHours] = useState("2");
@@ -159,9 +161,12 @@ function CreateGigPage() {
           safetyConfirmed,
         },
       }),
-    onSuccess: () => {
+    onSuccess: ({ gig }) => {
       toast.success(t("app.createGig.jobCreated"));
-      navigate({ to: "/my-gigs" });
+      rememberIfWanted();
+      void queryClient.invalidateQueries({ queryKey: ["my-gigs"] });
+      // Gleich zum neuen Auftrag: Dort gibt man als Nächstes seine Wünsche an.
+      navigate({ to: "/my-gigs", search: { gig: gig.id } });
     },
     onError: (err) => {
       toast.error(
@@ -283,7 +288,7 @@ function CreateGigPage() {
                   onChange={(e) => setDescription(e.target.value)}
                   onBlur={() => touch("description")}
                   maxLength={GIG_LIMITS.descriptionMax}
-                  className="mt-1 min-h-[100px]"
+                  className="mt-1 min-h-56 sm:min-h-32"
                 />
                 <p className="mt-1 text-xs text-muted-foreground">
                   {t("app.createGig.pleaseDontIncludePhoneNumbers", { x: descriptionLength < GIG_LIMITS.descriptionMin
@@ -291,6 +296,10 @@ function CreateGigPage() {
                     : "" })}
                 </p>
                 <FieldIssues issues={issuesFor("description")} />
+                <p className="mt-3 flex gap-2 rounded-lg bg-secondary p-3 text-sm">
+                  <ListChecks aria-hidden className="mt-0.5 size-4 shrink-0 text-primary" />
+                  {t("app.createGig.wishesLater")}
+                </p>
               </div>
             </CardContent>
           </Card>
@@ -319,7 +328,7 @@ function CreateGigPage() {
                     autoComplete="street-address"
                     placeholder={addressExample(0)}
                     value={address}
-                    onChange={(e) => setAddress(e.target.value)}
+                    onChange={(e) => setPlace({ ...place, address: e.target.value })}
                     onBlur={() => touch("address")}
                     className="mt-1"
                   />
@@ -348,7 +357,7 @@ function CreateGigPage() {
                     maxLength={5}
                     placeholder="79102"
                     value={postalCode}
-                    onChange={(e) => setPostalCode(e.target.value.replace(/\D/g, ""))}
+                    onChange={(e) => setPlace({ ...place, postalCode: e.target.value.replace(/\D/g, "") })}
                     onBlur={() => touch("postalCode")}
                     className="mt-1"
                   />
@@ -368,7 +377,7 @@ function CreateGigPage() {
                 <Label htmlFor="district" className="text-sm">
                   {t("app.createGig.districtPubliclyVisible")}
                 </Label>
-                <Select value={district} onValueChange={setDistrict}>
+                <Select value={district} onValueChange={(d) => setPlace({ ...place, district: d as GigDistrict })}>
                   <SelectTrigger id="district" className="mt-1 sm:max-w-xs">
                     <SelectValue placeholder={t("app.createGig.chooseADistrict")} />
                   </SelectTrigger>
@@ -384,6 +393,7 @@ function CreateGigPage() {
                   {t("app.createGig.helpersOnlySeeFreiburgAnd")}
                 </p>
               </div>
+              <RememberAddress {...remember} />
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>

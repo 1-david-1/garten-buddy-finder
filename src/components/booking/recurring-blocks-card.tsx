@@ -321,7 +321,7 @@ export function RecurringBlocksCard({ variant = "card", pillLabel }: Props) {
   })();
 
   return (
-    <Card id="sperrzeiten" className="border-border bg-card">
+    <Card id="sperrzeiten" className="scroll-mt-20 border-border bg-card">
       <CardContent className="space-y-3 pt-[var(--card-pad)]">
         <p className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
           <CalendarClock className="size-3.5" />

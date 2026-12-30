@@ -52,6 +52,8 @@ export interface DashboardNavItem {
   key: string;
   label: string;
   href: string;
+  /** Stelle auf der Seite, zu der es geht */
+  hash?: string;
   icon: ReactNode;
   /** Aufklappbare Unterpunkte (unter dem Hauptpunkt eingerückt) */
   children?: DashboardNavSubItem[];
@@ -245,7 +247,7 @@ function NavList({ items, activeKey }: { items: DashboardNavItem[]; activeKey: s
       {items.map((item) => (
         <SidebarMenuItem key={item.key}>
           <SidebarMenuButton asChild isActive={item.key === activeKey} tooltip={item.label} className="h-11 md:h-9">
-            <Link to={item.href} data-tour={`nav-${item.key}`} onClick={close}>
+            <Link to={item.href} hash={item.hash} data-tour={`nav-${item.key}`} onClick={close}>
               {item.icon}
               <span>{item.label}</span>
             </Link>

@@ -34,6 +34,7 @@ import { acceptGuardianInviteFn, decideOfferAsGuardianFn } from "@/lib/guardian.
 import type { GuardianApprovalItem, GuardianChildOverview } from "@/lib/server/guardian.server";
 import type { GuardianOfferItem } from "@/lib/server/youth-offers.server";
 import { AddressCard } from "@/components/address-choice";
+import { LoginMethodCard } from "@/components/auth/login-method-card";
 import { useI18n } from "@/lib/i18n";
 
 /**
@@ -146,7 +147,12 @@ function GuardianPage() {
         <p className="text-xs text-muted-foreground">
           {tm("Höchstarbeitszeit und Uhrzeit prüft die Plattform automatisch; den Schulunterricht und die Eignung der Tätigkeit prüfen Sie bei jeder Freigabe. Bei akuter Gefahr: Notruf 112. Beratung für Kinder und Jugendliche: „Nummer gegen Kummer“, 116 111.")}
         </p>
-        {query.data && !query.data.isChildAccount && <AddressCard />}
+        {query.data && !query.data.isChildAccount && (
+          <>
+            <AddressCard />
+            <LoginMethodCard />
+          </>
+        )}
       </main>
     </div>
   );

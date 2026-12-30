@@ -48,6 +48,11 @@ function PrivacyPage() {
           Ort, Postleitzahl, Profiltext, bei Profis Firmenname und USt-IdNr.
         </li>
         <li>
+          <strong>Gespeicherte Adresse (freiwillig):</strong> Auftraggeber können Straße, Hausnummer, Postleitzahl und
+          Stadtteil speichern, damit neue Aufträge schon ausgefüllt sind. Sie liegt getrennt vom Profil, andere Nutzer
+          sehen sie dort nicht. Im Profil können Sie sie jederzeit ändern oder löschen.
+        </li>
+        <li>
           <strong>Jugendliche und Eltern:</strong> Geburtsdatum und E-Mail der Eltern (in einem getrennten, geschützten
           Bereich), Einverständniserklärung, Eltern-Konto, Freigaben je Auftrag.
         </li>
@@ -194,11 +199,16 @@ function PrivacyPage() {
       <h2 className="pt-2 font-brand text-2xl">7. Speicherdauer</h2>
       <ul className="list-disc space-y-1.5 pl-5">
         <li>Konto, Aufträge, Nachrichten und Bewertungen: bis Sie Ihr Konto löschen.</li>
+        <li>Gespeicherte Adresse: bis Sie sie im Profil oder Ihr Konto löschen.</li>
         <li>Ausweiskopien: bis zur Entscheidung, höchstens 14 Tage.</li>
         <li>
           Nachweise über Zustimmungen und Eltern-Freigaben sowie das Protokoll der Kontolöschung: bis zum Ende des dritten
           Jahres nach der Löschung (Verjährung, §§ 195, 199 BGB). Die Nachweise enthalten keine Namen und Adressen und sind
           für den normalen Betrieb gesperrt.
+        </li>
+        <li>
+          Anmelde-Links per E-Mail: 10 Minuten gültig. Die Prüfsummen dazu löschen wir, sobald nach Ablauf eines Tages
+          wieder jemand einen Link anfordert.
         </li>
         <li>Rückmeldungen zur App: 12 Monate.</li>
         <li>Server-Protokolle: nach den kurzen Standardfristen der Hoster.</li>
@@ -208,7 +218,10 @@ function PrivacyPage() {
       <p>
         Wir setzen keine Werbe- oder Tracking-Cookies ein. Im lokalen Speicher Ihres Browsers legen wir nur technisch
         notwendige Daten ab: Ihre Anmeldung, die gewählte Sprache und Einstellungen Ihres Dashboards. Dazu kommt ein
-        Vermerk, wann wir Sie zuletzt nach Ihrer Meinung zur App gefragt haben, damit wir nicht ständig fragen.
+        Vermerk, wann wir Sie zuletzt nach Ihrer Meinung zur App gefragt haben, damit wir nicht ständig fragen,
+        und der Weg, mit dem Sie sich auf diesem Gerät am liebsten anmelden. Fordern Sie einen Anmelde-Link per E-Mail an,
+        setzen wir für 15 Minuten ein technisch notwendiges Cookie. Daran erkennen wir, dass der Link im selben Browser
+        geöffnet wird.
       </p>
 
       <h2 className="pt-2 font-brand text-2xl">9. Jugendliche und Eltern</h2>

@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { checkName } from "@/lib/sanitize";
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, MailCheck } from "lucide-react";
+import { ArrowLeft, KeyRound, Mail, MailCheck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -15,6 +15,9 @@ import { useI18n } from "@/lib/i18n";
 import { GuestButton } from "@/components/guest/guest-entry";
 import { AddressChoice } from "@/components/address-choice";
 import { AuthLayout } from "@/components/auth/auth-layout";
+import { EmailLogin } from "@/components/auth/email-login";
+import { useLoginOptions } from "@/hooks/use-login-options";
+import { readLoginPreference, type LoginPreference } from "@/lib/login-preference";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -58,6 +61,11 @@ function AuthPage() {
   const [mode, setMode] = useState<"signin" | "signup" | "reset">(
     initialMode === "reset" ? "reset" : initialMode === "signup" || initialRole ? "signup" : "signin",
   );
+  // Anmelden: erst die Wahl des Weges (oder der auf diesem Gerät bevorzugte). Ohne Anmeldung per E-Mail bleibt es beim Formular.
+  const options = useLoginOptions();
+  const [method, setMethod] = useState<LoginPreference>("ask");
+  useEffect(() => setMethod(readLoginPreference()), []);
+  const chooser = mode === "signin" && options.emailLogin;
   const statusFn = useServerFn(getAppStatus);
   const status = useQuery({ queryKey: ["app-status"], queryFn: () => statusFn(), staleTime: 60_000 });
   // Eingeladene Eltern dürfen sich auch bei geschlossener Registrierung anmelden (prüft die Datenbank).
@@ -244,6 +252,16 @@ function AuthPage() {
     );
   }
 
+  const choose = (next: LoginPreference) => {
+    setMethod(next);
+    setError(null);
+  };
+  const otherWay = method !== "ask" && (
+    <Button type="button" variant="ghost" className="w-full" onClick={() => choose("ask")}>
+      {t("app.emailLogin.otherWay")}
+    </Button>
+  );
+
   // Mit jedem ausgefüllten Feld blüht im Garten eine Blume auf, am Ende öffnet sich die Haustür.
   const steps =
     mode === "reset"
@@ -270,6 +288,40 @@ function AuthPage() {
         <h1 className="font-brand text-4xl">{t(`auth.title.${mode}`)}</h1>
         <p className="mt-2 text-muted-foreground">{t(`auth.subtitle.${mode}`)}</p>
 
+        {mode === "signin" && options.loading ? (
+          <p role="status" className="mt-6 min-h-60 text-sm text-muted-foreground">{t("common.loading")}</p>
+        ) : chooser && method !== "password" ? (
+          <div className="mt-6 space-y-3">
+            {method === "email" ? (
+              <EmailLogin email={email} onEmail={setEmail} next={afterAuthUrl === "/dashboard" ? undefined : afterAuthUrl} />
+            ) : (
+              <>
+                {method === "ask" && (
+                  <>
+                    <Button type="button" size="lg" className="w-full" onClick={() => choose("email")}>
+                      <Mail aria-hidden />
+                      {t("app.emailLogin.methodEmail")}
+                    </Button>
+                    <Button type="button" size="lg" variant="outline" className="w-full" onClick={() => choose("password")}>
+                      <KeyRound aria-hidden />
+                      {t("app.emailLogin.methodPassword")}
+                    </Button>
+                  </>
+                )}
+                <Button type="button" size="lg" variant="outline" className="w-full" onClick={onGoogle}>
+                  <GoogleMark />
+                  {t("auth.google")}
+                </Button>
+                {error && (
+                  <p role="alert" className="text-sm text-destructive">
+                    {tm(error)}
+                  </p>
+                )}
+              </>
+            )}
+            {otherWay}
+          </div>
+        ) : (
         <form onSubmit={onSubmit} className="mt-6 space-y-4">
           {mode === "signup" && signupClosed && (
             <p role="status" className="rounded-lg border border-warning-line bg-warning-soft p-3 text-sm">
@@ -370,7 +422,7 @@ function AuthPage() {
                   : t("auth.signup")}
           </Button>
           {/* Ein neues Eltern-Konto über Google wüsste nichts von den Eltern und fragte nach Helfer oder Kunde. */}
-          {mode !== "reset" && !(mode === "signup" && (signupClosed || isGuardianSignup)) && (
+          {mode !== "reset" && !chooser && !(mode === "signup" && (signupClosed || isGuardianSignup)) && (
             <>
               {/* Am Handy kann hier schon der Baum dahinter stehen: statt Linien ein kleiner Fleck Himmel hinter dem Wort. */}
               <div className="flex items-center justify-center gap-3 text-sm text-muted-foreground lg:before:h-px lg:before:flex-1 lg:before:bg-current lg:before:opacity-40 lg:after:h-px lg:after:flex-1 lg:after:bg-current lg:after:opacity-40">
@@ -382,7 +434,9 @@ function AuthPage() {
               </Button>
             </>
           )}
+          {chooser && otherWay}
         </form>
+        )}
         {/* Eltern kommen mit einem festen Anliegen aus einer Einladung oder Mail, für sie ist das nichts. */}
         {mode !== "reset" && !invite && !next && !isGuardianSignup && (
           <GuestButton side={role === "helper" ? "helper" : "customer"} className="mt-4" />

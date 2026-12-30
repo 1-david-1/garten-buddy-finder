@@ -24,12 +24,8 @@ import {
 import { formatEuros } from "@/lib/utils";
 import { SERVICE_TYPES } from "@/lib/service-types";
 import { parseEuroToCents } from "@/lib/money";
-import {
-  EMPTY_JOB_ADDRESS,
-  isJobAddressComplete,
-  JobAddressFields,
-  type JobAddress,
-} from "@/components/booking/job-address-fields";
+import { JobAddressFields, isJobAddressComplete } from "@/components/booking/job-address-fields";
+import { RememberAddress, useJobAddress } from "@/components/booking/saved-address";
 import { useAuth } from "@/lib/auth";
 import { QueryErrorCard } from "@/components/query-error-card";
 import {
@@ -82,7 +78,7 @@ function ServiceListingDetailPage() {
   const [bookingEnd, setBookingEnd] = useState("");
   const [bookingMessage, setBookingMessage] = useState("");
   // Gilt für Buchung, Preisvorschlag, Gebot und Sofortpreis auf dieser Seite
-  const [jobAddress, setJobAddress] = useState<JobAddress>(EMPTY_JOB_ADDRESS);
+  const { place: jobAddress, setPlace: setJobAddress, remember, rememberIfWanted } = useJobAddress();
   const [buyNowOpen, setBuyNowOpen] = useState(false);
   const [hasTriedAutoEnd, setHasTriedAutoEnd] = useState(false);
   const [activePhoto, setActivePhoto] = useState(0);
@@ -143,6 +139,7 @@ function ServiceListingDetailPage() {
     mutationFn: async () => purchaseFn({ data: { listingId: id, buyNow: true, expectedPriceCents: listing?.buyNowPriceCents ?? undefined, ...requireAddress() } }),
     onSuccess: (gig) => {
       toast.success(t("app.listingDetail.bookedNowSuggestAnAppointment"));
+      rememberIfWanted();
       if (gig.guardian) toast.info(tm(gig.guardian.message));
       navigate({ to: "/my-gigs" });
     },
@@ -168,6 +165,7 @@ function ServiceListingDetailPage() {
     onSuccess: (gig) => {
       if (gig.guardian) toast.info(tm(gig.guardian.message));
       toast.success(t("app.listingDetail.requestSentTheHelperWill"));
+      rememberIfWanted();
       setBookingDialogOpen(false);
       navigate({ to: "/my-gigs" });
     },
@@ -194,6 +192,7 @@ function ServiceListingDetailPage() {
       placeBidFn({ data: { listingId: id, amountCents: cents, ...requireAddress() } }),
     onSuccess: () => {
       toast.success(t("app.listingDetail.bidPlaced"));
+      rememberIfWanted();
       setBidDialogOpen(false);
       setBidAmount("");
       queryClient.invalidateQueries({ queryKey: ["service-listing", id] });
@@ -214,6 +213,7 @@ function ServiceListingDetailPage() {
       }),
     onSuccess: () => {
       toast.success(t("app.listingDetail.priceOfferSentYoullFind"));
+      rememberIfWanted();
       queryClient.invalidateQueries({ queryKey: ["my-offers"] });
       setOfferDialogOpen(false);
       setOfferAmount("");
@@ -550,6 +550,7 @@ function ServiceListingDetailPage() {
               )}
             </div>
             <JobAddressFields value={jobAddress} onChange={setJobAddress} />
+            <RememberAddress {...remember} />
             <p className="text-xs text-muted-foreground">
               {t("app.listingDetail.yourBidIsBindingIf")}
             </p>
@@ -596,6 +597,7 @@ function ServiceListingDetailPage() {
               />
             </div>
             <JobAddressFields value={jobAddress} onChange={setJobAddress} />
+            <RememberAddress {...remember} />
           </div>
           <DialogFooter>
             <Button
@@ -646,6 +648,7 @@ function ServiceListingDetailPage() {
               />
             </div>
             <JobAddressFields value={jobAddress} onChange={setJobAddress} />
+            <RememberAddress {...remember} />
           </div>
           <DialogFooter>
             <Button
@@ -668,6 +671,7 @@ function ServiceListingDetailPage() {
               {t("app.listingDetail.forThisEndsTheAuction", { title: listing.title, buyNowPriceCents: formatEuros(listing.buyNowPriceCents, intl) })}
             </p>
             <JobAddressFields value={jobAddress} onChange={setJobAddress} />
+            <RememberAddress {...remember} />
           </div>
           <DialogFooter>
             <Button onClick={() => purchaseMutation.mutate()} disabled={!addressOk || purchaseMutation.isPending}>

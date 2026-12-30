@@ -31,7 +31,7 @@ export function GuestGate({ wish, role, onClose }: { wish: GuestWish | null; rol
     <Dialog open={!!wish} onOpenChange={(open) => !open && onClose()}>
       <DialogContent
         {...focus}
-        className="gap-5 motion-reduce:animate-none! sm:max-w-md [&>button:last-child]:size-11"
+        className="gap-5 motion-reduce:animate-none! sm:max-w-md [&>[data-close]>button]:size-11"
       >
         <DialogTitle className="pr-10 font-brand text-2xl leading-tight text-balance">{t(`guest.gate.${shown}`)}</DialogTitle>
         <DialogDescription asChild>

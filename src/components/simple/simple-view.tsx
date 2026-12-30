@@ -398,6 +398,7 @@ export function SimpleView({
                     </p>
                     <Link
                       to="/profile"
+                      hash="verification"
                       className="flex min-h-12 items-center font-semibold underline underline-offset-4"
                     >
                       {t("app.simpleView.uploadIdInYourProfile")}

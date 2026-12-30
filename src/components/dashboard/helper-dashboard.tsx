@@ -48,8 +48,9 @@ import { startConversation } from "@/lib/messaging.functions";
 import { createReview, getGigReview, updateReview } from "@/lib/reviews.functions";
 import { useI18n } from "@/lib/i18n";
 import { toast } from "sonner";
-import { GuardianConsentBanner } from "@/components/verification-card";
+import { IdCheckNotice } from "@/components/verification-card";
 import { publicLocationLabel } from "@/lib/gig-location";
+import { useGuest } from "@/components/guest/guest-context";
 import { useReturnFocus } from "@/components/guest/use-return-focus";
 import { RecurringBlocksCard } from "@/components/booking/recurring-blocks-card";
 import { ServiceTile } from "@/components/service-icon";
@@ -139,6 +140,7 @@ function ageFromISO(iso: string): number {
 }
 
 export function HelperDashboard() {
+  const guest = useGuest();
   const { t, tm, locale } = useI18n();
   const intlLocale = locale === "de" ? "de-DE" : "en-GB";
   const navigate = useNavigate();
@@ -665,11 +667,7 @@ export function HelperDashboard() {
             </Alert>
           </div>
         )}
-        {isYouth && (
-          <div className="mt-6 empty:hidden">
-            <GuardianConsentBanner />
-          </div>
-        )}
+        {!guest && <IdCheckNotice className="mt-6" />}
         {isYouth && (
           <div>
             <Alert className="mt-6 border-primary/30 bg-primary/5">

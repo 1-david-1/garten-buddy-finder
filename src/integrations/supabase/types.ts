@@ -325,6 +325,43 @@ export type Database = {
         Relationships: [
         ];
       };
+      email_logins: {
+        Row: {
+          id: string;
+          user_id: string;
+          link_hash: string;
+          device_hash: string;
+          code_hash: string | null;
+          attempts: number;
+          created_at: string;
+          expires_at: string;
+          used_at: string | null;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          link_hash: string;
+          device_hash: string;
+          code_hash?: string | null;
+          attempts?: number;
+          created_at?: string;
+          expires_at?: string;
+          used_at?: string | null;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          link_hash?: string;
+          device_hash?: string;
+          code_hash?: string | null;
+          attempts?: number;
+          created_at?: string;
+          expires_at?: string;
+          used_at?: string | null;
+        };
+        Relationships: [
+        ];
+      };
       escrow_transactions: {
         Row: {
           id: string;
@@ -1150,6 +1187,31 @@ export type Database = {
           { foreignKeyName: "reviews_gig_id_fkey"; columns: ["gig_id"]; isOneToOne: false; referencedRelation: "gigs"; referencedColumns: ["id"] },
         ];
       };
+      saved_addresses: {
+        Row: {
+          user_id: string;
+          address: string;
+          postal_code: string;
+          district: string;
+          updated_at: string;
+        };
+        Insert: {
+          user_id: string;
+          address: string;
+          postal_code: string;
+          district: string;
+          updated_at?: string;
+        };
+        Update: {
+          user_id?: string;
+          address?: string;
+          postal_code?: string;
+          district?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+        ];
+      };
       service_listings: {
         Row: {
           id: string;
@@ -1532,6 +1594,7 @@ export type Database = {
       contains_street_address: { Args: { _text: string | null }; Returns: boolean };
       counter_service_offer: { Args: { p_offer_id: string | null; p_amount_cents: number | null }; Returns: Database["public"]["Tables"]["offers"]["Row"] };
       create_listing_gig: { Args: { p_listing: Database["public"]["Tables"]["service_listings"]["Row"] | null; p_buyer: string | null; p_price: number | null; p_scheduled_at: string | null; p_minutes: number | null; p_message: string | null }; Returns: Database["public"]["Tables"]["gigs"]["Row"] };
+      email_login_allowed: { Args: { _user_id: string | null }; Returns: boolean };
       end_auction_listing: { Args: { p_listing_id: string | null }; Returns: { ended: boolean; winner_id: string; winning_bid_cents: number; reserve_not_met: boolean; gig_id: string }[] };
       get_open_gigs_for_helper: { Args: { _helper_id: string | null }; Returns: Database["public"]["Tables"]["gigs"]["Row"][] };
       get_public_settings: { Args: Record<PropertyKey, never>; Returns: Json };
@@ -1550,6 +1613,7 @@ export type Database = {
       max_gig_budget: { Args: Record<PropertyKey, never>; Returns: number };
       minor_contact_allowed: { Args: { p_a: string | null; p_b: string | null }; Returns: boolean };
       normalize_contact_text: { Args: { _text: string | null }; Returns: string };
+      open_email_login: { Args: { _link_hash: string | null; _device_hash: string | null; _code_hash: string | null }; Returns: Json };
       orphaned_files: { Args: Record<PropertyKey, never>; Returns: { bucket_id: string; name: string }[] };
       place_auction_bid: { Args: { p_listing_id: string | null; p_amount_cents: number | null; p_address: string | null; p_postal_code: string | null; p_district?: string | null }; Returns: Database["public"]["Tables"]["auction_bids"]["Row"] };
       propose_gig_date: { Args: { p_gig_id: string | null; p_scheduled_at: string | null }; Returns: Database["public"]["Tables"]["gigs"]["Row"] };
@@ -1557,11 +1621,13 @@ export type Database = {
       purchase_service_listing: { Args: { p_listing_id: string | null; p_buy_now: boolean | null; p_address: string | null; p_postal_code: string | null; p_district?: string | null; p_expected_price_cents?: number | null }; Returns: Database["public"]["Tables"]["gigs"]["Row"] };
       purchase_with_schedule: { Args: { p_listing_id: string | null; p_scheduled_at: string | null; p_scheduled_end: string | null; p_message: string | null; p_address: string | null; p_postal_code: string | null; p_district?: string | null; p_expected_price_cents?: number | null }; Returns: Database["public"]["Tables"]["gigs"]["Row"] };
       purge_expired_legal_data: { Args: Record<PropertyKey, never>; Returns: Json };
+      redeem_email_login_code: { Args: { _device_hash: string | null; _code_hash: string | null }; Returns: string };
       release_source_listing: { Args: { p_gig: Database["public"]["Tables"]["gigs"]["Row"] | null }; Returns: undefined };
       respond_reschedule: { Args: { p_proposal_id: string | null; p_accept: boolean | null }; Returns: Database["public"]["Tables"]["gig_reschedule_proposals"]["Row"] };
       respond_to_booking: { Args: { p_gig_id: string | null; p_accept: boolean | null; p_expected_scheduled_at?: string | null }; Returns: Database["public"]["Tables"]["gigs"]["Row"] };
       save_booking_address: { Args: { p_listing_id: string | null; p_address: string | null; p_postal_code: string | null; p_district: string | null }; Returns: undefined };
       setting_is_true: { Args: { p_key: string | null; p_default: boolean | null }; Returns: boolean };
+      start_email_login: { Args: { _email: string | null; _link_hash: string | null; _device_hash: string | null }; Returns: string };
       strip_unsafe_chars: { Args: { v: string | null; max_len: number | null }; Returns: string };
       sync_youth_to_adult: { Args: { _user_id?: string | null }; Returns: number };
       users_blocked: { Args: { _a: string | null; _b: string | null }; Returns: boolean };

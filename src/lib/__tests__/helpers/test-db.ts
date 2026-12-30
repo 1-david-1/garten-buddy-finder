@@ -27,10 +27,16 @@ export async function createTestDb() {
     }
   }
 
-  /** Führt SQL als angemeldeter Nutzer aus - genau die Rechte, die jeder mit dem öffentlichen Schlüssel hat. */
-  async function as(userId: string | null, sql: string, params: unknown[] = []): Promise<Row[]> {
+  /**
+   * Führt SQL als angemeldeter Nutzer aus - genau die Rechte, die jeder mit dem öffentlichen Schlüssel hat.
+   * aal: Ohne Angabe sind Admins mit zweitem Schritt angemeldet (aal2), alle anderen nur mit dem ersten. null: Claim fehlt.
+   */
+  async function as(userId: string | null, sql: string, params: unknown[] = [], aal?: "aal1" | "aal2" | null): Promise<Row[]> {
     await db.exec("BEGIN");
     try {
+      const admin = await db.query("SELECT 1 FROM public.user_roles WHERE user_id = $1 AND role = 'admin'", [userId]);
+      const level = aal === undefined ? (admin.rows.length ? "aal2" : "aal1") : aal;
+      await db.query("SELECT set_config('request.jwt.claim.aal', $1, true)", [level ?? ""]);
       await db.exec(`SET LOCAL ROLE ${userId ? "authenticated" : "anon"}`);
       await db.query("SELECT set_config('request.jwt.claim.sub', $1, true)", [userId ?? ""]);
       const res = await db.query<Row>(sql, params as any[]);

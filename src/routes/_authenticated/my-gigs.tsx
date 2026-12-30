@@ -28,7 +28,9 @@ import { GardenOverview } from "@/components/dashboard/garden-overview";
 import { JobList } from "@/components/dashboard/job-overview";
 import { sortJobs } from "@/lib/job-overview";
 import { isUrgent, jobAction, jobHeadline } from "@/lib/job-scene";
-import { openPoints, openText, sentToHelper, shownWork, visitMode, type CheckId } from "@/lib/job-walk";
+import { openPoints, openText, sentToHelper, shownWork, visitMode, type CheckId,
+  wishesOf,
+} from "@/lib/job-walk";
 import { objectOf } from "@/lib/garden-scenes";
 import { lightAt } from "@/lib/sunlight";
 import { useTheme } from "@/lib/theme";
@@ -94,8 +96,11 @@ export const Route = createFileRoute("/_authenticated/my-gigs")({
   validateSearch: (search: Record<string, unknown>): {
     gig?: string;
     tab?: "active" | "past";
+    /** Gleich bei den Wünschen an den Helfer anfangen */
+    wishes?: true;
   } => ({
     ...(typeof search.gig === "string" ? { gig: search.gig } : {}),
+    ...(search.wishes ? { wishes: true as const } : {}),
     ...(search.tab === "past" || search.tab === "active" ? { tab: search.tab } : {}),
   }),
 });
@@ -113,7 +118,7 @@ function MyGigsPage() {
   const { t, tm, intl } = useI18n();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { gig: searchGig, tab: searchTab } = Route.useSearch();
+  const { gig: searchGig, tab: searchTab, wishes: searchWishes } = Route.useSearch();
   const [selectedGig, setSelectedGig] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<string>(searchTab === "past" ? "past" : "active");
   const [reviewGig, setReviewGig] = useState<{
@@ -188,6 +193,7 @@ function MyGigsPage() {
   }, [searchTab]);
 
   const handledDeepLinkRef = useRef<string | null>(null);
+  const openWishes = useRef(false);
   useEffect(() => {
     if (!searchGig) {
       handledDeepLinkRef.current = null;
@@ -215,11 +221,12 @@ function MyGigsPage() {
       void handleReview(gig.assigned_helper_id, gig.helper_name ?? t("app.common.helper"), gig.id, gig.title);
     } else {
       setSelectedGig(gig.id);
+      openWishes.current = !!searchWishes;
     }
 
     // Search-Params entfernen, damit ein Reload nicht nochmal triggert
     navigate({ to: "/my-gigs", search: {}, replace: true });
-  }, [searchGig, gigsQuery.data, gigsQuery.isFetching, handleReview, navigate, t]);
+  }, [searchGig, searchWishes, gigsQuery.data, gigsQuery.isFetching, handleReview, navigate, t]);
 
   const selectedGigData = gigsQuery.data?.gigs.find(
     (g) => g.id === selectedGig,
@@ -416,8 +423,14 @@ function MyGigsPage() {
   const visits = useVisits(gigsQuery.data?.gigs ?? []);
   const [stop, setStop] = useState<CheckId | null>(null);
   useEffect(() => {
-    setStop(null);
+    // Von der Übersicht aus geht es direkt zur ersten Frage, wenn es zu diesem Auftrag noch etwas zu fragen gibt.
+    if (!selectedGig) return setStop(null);
+    const first = openWishes.current && view && selectedGigData && visitMode(view.headline) === "brief";
+    openWishes.current = false;
+    setStop(first ? walkRoute(selectedGigData.service_type, visits.of(selectedGigData.id), "brief")[0] : null);
     setDateProposal("");
+    // Nur beim Wechsel des Auftrags
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedGig]);
   const jobFocus = useReturnFocus();
   const confirmFocus = useReturnFocus();
@@ -483,7 +496,12 @@ function MyGigsPage() {
       },
       new Date(),
     );
-    return { ...gig, headline, urgent: isUrgent(headline) };
+    return {
+      ...gig,
+      headline,
+      urgent: isUrgent(headline),
+      wishesMissing: visitMode(headline) === "brief" && wishesOf(gig.service_type, visits.of(gig.id)).length === 0,
+    };
   };
   const activeJobs = sortJobs(activeGigs.map(toJob));
   const pastJobs = pastGigs.map(toJob);
@@ -568,13 +586,14 @@ function MyGigsPage() {
         onOpenChange={(open) => !open && setSelectedGig(null)}
       >
         <DialogContent
+          flush
           {...jobFocus}
           onEscapeKeyDown={(e) => {
             if (!walk?.at) return;
             e.preventDefault();
             setStop(null);
           }}
-          className="flex flex-col gap-0 overflow-x-hidden bg-background p-0 sm:max-w-lg sm:p-0 lg:h-[min(48rem,calc(100%-3rem))] lg:max-w-5xl lg:flex-row lg:overflow-hidden max-sm:h-dvh max-sm:max-h-dvh max-sm:w-full max-sm:rounded-none max-sm:border-0 [&>button:last-child]:z-20 [&>button:last-child]:size-11 [&>button:last-child]:rounded-full [&>button:last-child]:border-2 [&>button:last-child]:border-[#16241b] [&>button:last-child]:bg-white [&>button:last-child]:text-[#16241b] [&>button:last-child_svg]:opacity-100"
+          className="flex flex-col gap-0 overflow-x-hidden bg-background p-0 sm:max-w-lg sm:p-0 lg:h-[min(48rem,calc(100%-3rem))] lg:max-w-5xl lg:flex-row lg:overflow-hidden lg:[&>[data-close]]:absolute lg:[&>[data-close]]:inset-x-0 max-sm:h-dvh max-sm:max-h-dvh max-sm:w-full max-sm:rounded-none max-sm:border-0 [&>[data-close]>button]:size-11 [&>[data-close]>button]:rounded-full [&>[data-close]>button]:border-2 [&>[data-close]>button]:border-[#16241b] [&>[data-close]>button]:bg-white [&>[data-close]>button]:text-[#16241b] [&>[data-close]>button_svg]:opacity-100"
         >
           <DialogHeader
             className={
@@ -586,7 +605,8 @@ function MyGigsPage() {
             <DialogTitle
               className={
                 view && view.headline !== "cancelled"
-                  ? "w-fit rounded-xl border-2 border-[#16241b] bg-white px-3 py-1.5 font-brand text-xl leading-tight text-[#16241b] shadow-[3px_3px_0_#16241b]"
+                  ? // Beim Beantworten einzeilig, sonst verdeckt ein langer Titel die Schilder im kleineren Bild.
+                    `w-fit max-w-full rounded-xl border-2 border-[#16241b] bg-white px-3 font-brand leading-tight text-[#16241b] shadow-[3px_3px_0_#16241b] ${walk?.at ? "truncate py-1 text-sm sm:text-base lg:text-xl" : "py-1.5 text-xl"}`
                   : "font-brand text-xl"
               }
             >
@@ -610,7 +630,8 @@ function MyGigsPage() {
                   light={light}
                   look={walk.shown.look}
                   onPick={setStop}
-                  className="h-[46svh] max-h-[27rem] min-h-64 w-full shrink-0 lg:h-full lg:max-h-none lg:w-[56%]"
+                  // Beim Beantworten zählen die Fragen, da darf das Bild kleiner sein.
+                  className={`${walk.at ? "h-[32svh] min-h-40" : "h-[46svh] min-h-64"} max-h-[27rem] w-full shrink-0 lg:h-full lg:max-h-none lg:w-[56%]`}
                 >
                   {walk.at ? (
                     (walk.shown.preview || walk.at === walk.ids[0]) && (
@@ -637,13 +658,16 @@ function MyGigsPage() {
                       at={walk.at}
                       visit={walk.visit}
                       onChange={(next) => visits.change(selectedGigData.id, next)}
+                      onClose={() => setStop(null)}
                     />
                   </div>
                   <div className="sticky bottom-0 mt-auto flex gap-3 border-t border-border bg-background px-5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
-                    <Button size="lg" variant="outline" className="flex-1" onClick={() => goToStop(-1)}>
-                      {t(walk.ids[0] === walk.at ? "app.walk.finish" : "app.walk.back")}
-                    </Button>
-                    <Button size="lg" className="flex-1" onClick={() => goToStop(1)}>
+                    {walk.ids[0] !== walk.at && (
+                      <Button size="lg" variant="outline" className="min-w-0 flex-1 px-3" onClick={() => goToStop(-1)}>
+                        {t("app.walk.back")}
+                      </Button>
+                    )}
+                    <Button size="lg" className="min-w-0 flex-1 px-3" onClick={() => goToStop(1)}>
                       {t(walk.ids.at(-1) === walk.at ? "app.walk.done" : "app.walk.next")}
                     </Button>
                   </div>
@@ -657,12 +681,6 @@ function MyGigsPage() {
                   </h2>
                   {view.sentence && <p className="leading-relaxed text-muted-foreground">{view.sentence}</p>}
                 </div>
-
-                <JobSteps
-                  status={selectedGigData.status}
-                  paymentState={selectedGigData.payment_state}
-                  urgent={view.urgent}
-                />
 
                 {walk.mode !== "look" && (
                   <WalkSummary
@@ -682,6 +700,12 @@ function MyGigsPage() {
                     }
                   />
                 )}
+
+                <JobSteps
+                  status={selectedGigData.status}
+                  paymentState={selectedGigData.payment_state}
+                  urgent={view.urgent}
+                />
 
                 {view.headline === "moved" && (
                   <RescheduleBox gigId={selectedGigData.id} status={selectedGigData.status} scheduledAt={selectedGigData.scheduled_at} />

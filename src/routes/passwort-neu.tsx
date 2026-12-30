@@ -2,6 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { AuthLayout } from "@/components/auth/auth-layout";
+import { SecondStepCode } from "@/components/auth/second-step";
 import { Button } from "@/components/ui/button";
 import { PasswordInput } from "@/components/password-input";
 import { Label } from "@/components/ui/label";
@@ -9,6 +10,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
 import { useI18n } from "@/lib/i18n";
 import { authErrorText, MIN_PASSWORD_LENGTH } from "@/lib/auth-errors";
+import { hasSecondFactor, secondStepDone } from "@/lib/second-step";
 
 export const Route = createFileRoute("/passwort-neu")({
   ssr: false,
@@ -19,7 +21,7 @@ export const Route = createFileRoute("/passwort-neu")({
 /** Ziel des Links aus der E-Mail „Passwort vergessen“. Der Link meldet an, hier wird das neue Passwort gesetzt. */
 function NewPasswordPage() {
   const { t, tm } = useI18n();
-  const { user, loading } = useAuth();
+  const { user, session, loading } = useAuth();
   const navigate = useNavigate();
   const [password, setPassword] = useState("");
   const [repeat, setRepeat] = useState("");
@@ -93,6 +95,11 @@ function NewPasswordPage() {
                 {t("auth.newPassword.newLink")}
               </Link>
             </Button>
+          </div>
+        ) : hasSecondFactor(user) && !secondStepDone(session?.access_token) ? (
+          <div className="mt-6 space-y-5">
+            <p className="text-sm">{t("app.secondStep.passwordFirst")}</p>
+            <SecondStepCode />
           </div>
         ) : (
           <form

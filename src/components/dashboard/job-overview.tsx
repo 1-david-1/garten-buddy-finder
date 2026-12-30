@@ -1,4 +1,4 @@
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, ListChecks } from "lucide-react";
 import { EDGE } from "@/components/landing/scroll";
 import { ServiceTile } from "@/components/service-icon";
 import { formatBerlinDate } from "@/lib/berlin-time";
@@ -16,6 +16,8 @@ export type OverviewJob = {
   helper_name?: string | null;
   headline: JobHeadline;
   urgent: boolean;
+  /** Der Auftraggeber könnte dem Helfer noch sagen, worauf es ankommt. */
+  wishesMissing?: boolean;
 };
 
 /** Alle Aufträge untereinander. Eine Zeile öffnet den Auftrag, dort steht die eine Aktion. */
@@ -73,6 +75,12 @@ export function JobList({
                 >
                   {t(`app.jobHeadline.${job.headline}`)}
                 </span>
+                {job.wishesMissing && (
+                  <span className="mt-1 flex items-center gap-1.5 text-sm font-medium text-primary">
+                    <ListChecks aria-hidden className="size-4 shrink-0" />
+                    {t("app.walk.missingHint")}
+                  </span>
+                )}
               </span>
               <ChevronRight
                 aria-hidden

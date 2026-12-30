@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { BadgeCheck, CheckCircle2, Clock, Loader2, MailCheck, ShieldAlert, Users } from "lucide-react";
+import { BadgeCheck, CheckCircle2, Clock, IdCard, Loader2, MailCheck, ShieldAlert, Users } from "lucide-react";
 import { toast } from "sonner";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -20,12 +20,13 @@ import {
   type RequestState,
 } from "@/lib/verification.functions";
 import { useI18n } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
 
 const QUERY_KEY = ["my-verification"] as const;
 
-export function useVerification() {
+export function useVerification({ enabled = true }: { enabled?: boolean } = {}) {
   const fn = useServerFn(getMyVerification);
-  return useQuery({ queryKey: QUERY_KEY, queryFn: () => fn() });
+  return useQuery({ queryKey: QUERY_KEY, queryFn: () => fn(), enabled });
 }
 
 function formatDate(iso: string | null | undefined, intl: string) {
@@ -105,10 +106,10 @@ export function VerificationCard() {
   return (
     <Card id="verification" data-tour="verification" className="scroll-mt-20 border-border bg-card">
       <CardContent className="space-y-4 pt-[var(--card-pad)]">
-        <p className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
-          <BadgeCheck className="size-3.5" />
+        <h2 className="flex items-center gap-2 font-semibold">
+          <IdCard aria-hidden className="size-4" />
           {t("app.verificationCard.verification")}
-        </p>
+        </h2>
 
         {isLoading && <p className="text-sm text-muted-foreground">{t("app.common.loading2")}</p>}
         {isError && (
@@ -237,6 +238,29 @@ export function VerificationCard() {
               <GuardianInviteStep account={data.guardianAccount} onChanged={refresh} />
             )}
 
+            {/* Die Hauptsache zuerst: Der Knopf stand früher unter den langen Sicherheitsinformationen. */}
+            {data.identity && (data.status === "reverification_required" || !data.verifiedAt) && data.identity.state !== "pending" && (
+              <>
+                {showIdForm ? (
+                  <div className="space-y-3">
+                    <IdentityDocumentForm
+                      onSubmitted={() => {
+                        setShowIdForm(false);
+                        refresh();
+                      }}
+                    />
+                    <Button variant="ghost" size="sm" onClick={() => setShowIdForm(false)}>
+                      {t("app.common.cancel")}
+                    </Button>
+                  </div>
+                ) : (
+                  <Button className="w-full" onClick={() => setShowIdForm(true)}>
+                    {t("app.verificationCard.startIdCheck")}
+                  </Button>
+                )}
+              </>
+            )}
+
             {/* Sicherheitsinformationen (Helfer) bzw. Kinderschutzregeln (Auftraggeber) */}
             {(data.kind === "youth" || data.kind === "adult" || data.kind === "pro") && (
               <ConsentAcknowledgement
@@ -309,28 +333,6 @@ export function VerificationCard() {
               </div>
             )}
 
-            {data.identity && (data.status === "reverification_required" || !data.verifiedAt) && data.identity.state !== "pending" && (
-              <>
-                {showIdForm ? (
-                  <div className="space-y-3">
-                    <IdentityDocumentForm
-                      onSubmitted={() => {
-                        setShowIdForm(false);
-                        refresh();
-                      }}
-                    />
-                    <Button variant="ghost" size="sm" onClick={() => setShowIdForm(false)}>
-                      {t("app.common.cancel")}
-                    </Button>
-                  </div>
-                ) : (
-                  <Button className="w-full" onClick={() => setShowIdForm(true)}>
-                    {t("app.verificationCard.startIdCheck")}
-                  </Button>
-                )}
-              </>
-            )}
-
             {data.guardianAccount && <YouthProtectionRules />}
           </>
         )}
@@ -340,35 +342,54 @@ export function VerificationCard() {
 }
 
 /**
- * Hinweis fürs Dashboard: nur für Jugendliche, die noch nicht verifiziert sind,
- * weil sie bis dahin nicht bieten können. Führt zur Unterlagen-Einreichung im Profil.
+ * Steht oben auf Übersicht und Suche, bis der Ausweis geprüft ist: Vorher lehnt die App Aufträge, Gebote und Nachrichten ab.
+ * Führt zur Karte im Profil.
  */
-export function GuardianConsentBanner() {
+export function IdCheckNotice({ className }: { className?: string }) {
   const { t } = useI18n();
   const { data } = useVerification();
+  // Eltern-Konten haben ihren eigenen Ablauf, gesperrten Konten hilft kein neuer Ausweis.
+  if (!data?.kind || data.status === "verified" || data.status === "suspended") return null;
 
-  if (!data || data.kind !== "youth" || data.verifiedAt || !data.guardian) return null;
-  const pending = data.guardian.state === "pending";
+  const youth = data.kind === "youth";
+  const pending = data.status === "in_review" || (youth && data.guardian?.state === "pending");
+  const [title, body] = pending
+    ? youth
+      ? ["app.verificationCard.wereCheckingYourDocuments", "app.verificationCard.onceOurTeamHasChecked"]
+      : ["app.idCheck.reviewTitle", "app.idCheck.reviewBody"]
+    : youth
+      ? ["app.verificationCard.verificationMissing", "app.verificationCard.inviteYourParentsToThe"]
+      : [
+          data.status === "rejected"
+            ? "app.idCheck.rejectedTitle"
+            : data.status === "reverification_required"
+              ? "app.idCheck.againTitle"
+              : "app.idCheck.missingTitle",
+          "app.idCheck.missingBody",
+        ];
 
   return (
-    <div className="flex flex-col gap-3 rounded-2xl border border-warning-line bg-warning-soft p-4 sm:flex-row sm:items-center sm:justify-between">
+    <div
+      className={cn(
+        "flex flex-col gap-3 rounded-2xl border border-warning-line bg-warning-soft p-4 sm:flex-row sm:items-center sm:justify-between",
+        className,
+      )}
+    >
       <div className="flex items-start gap-3">
-        <ShieldAlert className="mt-0.5 size-5 shrink-0 text-warning" />
+        {pending ? (
+          <Clock aria-hidden className="mt-0.5 size-5 shrink-0 text-warning" />
+        ) : (
+          <IdCard aria-hidden className="mt-0.5 size-5 shrink-0 text-warning" />
+        )}
         <div>
-          <p className="text-sm font-semibold">
-            {pending ? t("app.verificationCard.wereCheckingYourDocuments") : t("app.verificationCard.verificationMissing")}
-          </p>
-          <p className="text-xs text-muted-foreground">
-            {pending
-              ? t("app.verificationCard.onceOurTeamHasChecked")
-              : t("app.verificationCard.inviteYourParentsToThe")}
-          </p>
+          <p className="font-semibold">{t(title)}</p>
+          <p className="text-sm">{t(body)}</p>
         </div>
       </div>
       {!pending && (
-        <Button asChild size="sm">
+        <Button asChild className="shrink-0">
           <Link to="/profile" hash="verification">
-            {t("app.verificationCard.startNow")}
+            {t(youth ? "app.verificationCard.startNow" : "app.idCheck.start")}
           </Link>
         </Button>
       )}

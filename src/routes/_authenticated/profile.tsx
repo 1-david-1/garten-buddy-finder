@@ -1,6 +1,6 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { checkName } from "@/lib/sanitize";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -49,15 +49,20 @@ import {
 import { toast } from "sonner";
 import { TourStartButton, useAppTour } from "@/components/tour/app-tour";
 import { OwnTrustCard } from "@/components/trust-badge";
-import { VerificationCard } from "@/components/verification-card";
+import { VerificationCard, useVerification } from "@/components/verification-card";
+import { useLoginOptions } from "@/hooks/use-login-options";
 import { RecurringBlocksCard } from "@/components/booking/recurring-blocks-card";
 import { FREIBURG_AREA_ERROR, isWithinFreiburgArea } from "@/lib/freiburg-area";
 import { AddressCard } from "@/components/address-choice";
+import { LoginMethodCard } from "@/components/auth/login-method-card";
+import { SavedAddressCard } from "@/components/booking/saved-address";
 import { useI18n } from "@/lib/i18n";
 
 export const Route = createFileRoute("/_authenticated/profile")({
   component: ProfilePage,
 });
+
+const jumpTo = (id: string) => document.getElementById(id)?.scrollIntoView({ block: "start" });
 
 function ProfilePage() {
   const { t, tm, intl } = useI18n();
@@ -178,6 +183,23 @@ function ProfilePage() {
     gigUpdates: rawPrefs.gig_updates ?? true,
   };
 
+  const verification = useVerification();
+  const idFirst = !!verification.data?.kind && verification.data.status !== "verified";
+  const { emailLogin } = useLoginOptions();
+  const sections: [string, string][] = [
+    ["verification", "app.verificationCard.verification"],
+    ...(isHelper ? [["sperrzeiten", "app.profile.jumpTimes"] as [string, string]] : []),
+    ...(emailLogin ? [["anmeldung", "app.emailLogin.cardTitle"] as [string, string]] : []),
+    ["benachrichtigungen", "app.common.notifications"],
+    ["anrede", "app.profile.jumpAddress"],
+  ];
+  // Wer über „Ausweisprüfung“ kommt, landet dort. Beim Öffnen gibt es die Karte noch nicht, deshalb erst, wenn alles geladen ist.
+  const ready = !!profile && !verification.isLoading;
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (ready && hash) jumpTo(hash);
+  }, [ready, hash]);
+
   return (
     <DashboardShell title={t("app.common.myProfile")} navItems={navItems} activeKey="profile">
       <div className="flex items-center justify-between mb-6">
@@ -202,6 +224,27 @@ function ProfilePage() {
           {t("app.profile.theProfileCouldntBeLoaded")}
         </p>
       ) : (
+        <>
+        <nav aria-label={t("app.profile.jumpTo")} className="-mt-2 mb-6 flex flex-wrap gap-2">
+          {sections.map(([id, label]) => (
+            <Link
+              key={id}
+              to="/profile"
+              hash={id}
+              // Ein zweiter Tipp auf dieselbe Stelle ändert die Adresse nicht mehr, soll aber wieder hinführen.
+              onClick={() => jumpTo(id)}
+              className="inline-flex min-h-11 items-center rounded-full border border-input bg-card px-4 text-sm font-medium hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {t(label)}
+            </Link>
+          ))}
+        </nav>
+        {/* Solange der Ausweis fehlt, ist er das Wichtigste auf dieser Seite. */}
+        {idFirst && (
+          <div className="mb-6">
+            <VerificationCard />
+          </div>
+        )}
         <div className="grid gap-6 lg:grid-cols-3">
           {/* Hauptprofil */}
           <div className="lg:col-span-2 space-y-6">
@@ -497,9 +540,13 @@ function ProfilePage() {
 
             {isHelper && <OwnTrustCard />}
 
-            <VerificationCard />
+            {!idFirst && <VerificationCard />}
+
+            {isCustomer && <SavedAddressCard />}
 
             <AddressCard />
+
+            <LoginMethodCard isAdmin={isAdmin} />
 
             {tour && (
               <Card className="border-border bg-card">
@@ -511,7 +558,7 @@ function ProfilePage() {
               </Card>
             )}
 
-            <Card className="border-border bg-card">
+            <Card id="benachrichtigungen" className="scroll-mt-20 border-border bg-card">
               <CardContent className="pt-[var(--card-pad)] space-y-3">
                 <p className="font-semibold flex items-center gap-1.5">
                   <Bell className="size-3.5" />
@@ -679,6 +726,7 @@ function ProfilePage() {
             )}
           </div>
         </div>
+        </>
       )}
     </DashboardShell>
   );

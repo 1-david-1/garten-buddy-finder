@@ -14,6 +14,7 @@ import {
 import { useGuest } from "@/components/guest/guest-context";
 import { useReturnFocus } from "@/components/guest/use-return-focus";
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
+import { IdCheckNotice } from "@/components/verification-card";
 import { useAppNavItems } from "@/lib/use-app-nav";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -215,6 +216,8 @@ function MarketplacePage() {
           {t("app.marketplace.findJobsNearYouAnd")}
         </p>
       </div>
+
+      {!guest && <IdCheckNotice className="mb-6" />}
 
       {/* Tabs */}
       <div className="flex gap-2 mb-6">

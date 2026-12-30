@@ -6,6 +6,7 @@ import {
   isJobAddressComplete,
   type JobAddress,
 } from "@/components/booking/job-address-fields";
+import { RememberAddress, useJobAddress } from "@/components/booking/saved-address";
 import { ContractNotice } from "@/components/contract-notice";
 import { AddressFields } from "@/components/simple/address-fields";
 import { Step } from "@/components/simple/booking-form";
@@ -82,7 +83,7 @@ export function PostJobForm({
   const [description, setDescription] = useState("");
   const [date, setDate] = useState("");
   const [time, setTime] = useState("10:00");
-  const [place, setPlace] = useState<JobAddress>(lastAddress);
+  const { place, setPlace, remember, rememberIfWanted } = useJobAddress({ fallback: lastAddress });
   const [hours, setHours] = useState(2);
   const [price, setPrice] = useState("");
   const [youth, setYouth] = useState(true);
@@ -153,6 +154,7 @@ export function PostJobForm({
         text: t("app.postJobForm.yourWorkHasBeenPosted"),
       });
       void queryClient.invalidateQueries({ queryKey: ["my-gigs"] });
+      rememberIfWanted();
       onSent();
     },
     onError: (e) => notify({ tone: "bad", text: problemText(e, t, tm) }),
@@ -236,6 +238,7 @@ export function PostJobForm({
           onChange={setPlace}
           hint={t("app.postJobForm.atFirstHelpersOnlySee")}
         />
+        <RememberAddress {...remember} big />
       </Step>
 
       <Step n={5} title={t("app.postJobForm.aboutHowLongWillIt")}>
