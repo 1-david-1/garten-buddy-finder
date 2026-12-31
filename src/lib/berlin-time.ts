@@ -131,3 +131,12 @@ export function berlinDateTimeLocalValue(date: Date): string {
   const p = berlinParts(date);
   return `${p.year}-${pad2(p.month)}-${pad2(p.day)}T${pad2(p.hour)}:${pad2(p.minute)}`;
 }
+
+/** Gegenstück dazu: Eingabe eines datetime-local-Feldes als deutsche Ortszeit lesen, egal in welcher Zeitzone das Gerät steht. */
+export function berlinInputToIso(value: string): string | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(value);
+  if (!m) return null;
+  const [y, mo, d, h, mi] = m.slice(1).map(Number);
+  const date = berlinWallTimeToDate(y, mo, d, h, mi);
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+}

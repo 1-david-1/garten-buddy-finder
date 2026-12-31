@@ -86,10 +86,40 @@ describe("andere Nachrichten", () => {
       expect(readOpen("rasenmähen", body)).toEqual([]);
     },
   );
-  it("Unbekanntes wird nicht erraten", () => {
-    expect(readBrief("rasenmähen", "Rundgang zu „Rasen“\n• Schnitthöhe: 3 cm\n• Zugang: bitte klingeln")).toEqual([
+  it("eigene Worte kommen so an, wie sie dastehen; was nicht zur Leistung gehört, bleibt weg", () => {
+    expect(
+      readBrief("rasenmähen", "Rundgang zu „Rasen“\n• Schnitthöhe: 3 cm\n• Krone: ab\n• Grünabfall: \n• Zugang: bitte klingeln"),
+    ).toEqual([
+      { id: "height", option: "other", text: "3 cm" },
       { id: "access", option: "ring", text: null },
     ]);
+  });
+});
+
+describe.each(VOICES)("Etwas anderes auf %s", (_, say) => {
+  it.each(SERVICE_TYPES.map((s) => s.value))("%s: eigene Worte erreichen den Helfer an jeder Station", (service) => {
+    const ids = stopsFor(service).filter((s) => s.options.length).map((s) => s.id);
+    const own = Object.fromEntries(ids.map((id) => [id, `Mein Wunsch: ${id} • 100 %`]));
+    const v = visit({ wishes: Object.fromEntries(ids.map((id) => [id, "other"])), others: own, note: NOTE });
+    const body = briefText(service, v, TITLE, say);
+    expect(readBrief(service, body)).toEqual(wishesOf(service, v));
+    const seen = list(service, walk(body)).flatMap((s) => s.wishes.map((r) => r.text));
+    for (const id of ids) expect(seen).toContain(`${t(`app.walk.${id}`)}: ${own[id]}`);
+
+    const checks = Object.fromEntries(checksFor(service, v).map((id) => [id, "open" as const]));
+    const points = readOpen(service, openPointsText(service, { ...v, checks }, TITLE, say));
+    expect(points.map((p) => p.id)).toEqual(checksFor(service, v));
+    for (const p of points) if (p.wish) expect(p.wish.text).toBe(own[p.id]);
+  });
+  it("eine mehrzeilige Anmerkung bleibt ganz, auch wenn sie wie ein Punkt beginnt", () => {
+    const note = `${say("app.walkOpen.height")}: auch hinter dem Haus\nund neben der Garage`;
+    const body = openPointsText("rasenmähen", visit({ note, checks: { note: "open" } }), "x", say);
+    expect(readOpen("rasenmähen", body)).toEqual([{ id: "note", wish: null, text: note }]);
+  });
+  it("ein geänderter Text verliert seinen Haken", () => {
+    const key = (text: string) =>
+      section(list("rasenmähen", walk(briefText("rasenmähen", visit({ wishes: { height: "other" }, others: { height: text } }), "x", say))), "work")!.wishes[0].key;
+    expect(key("nur vorne")).not.toBe(key("nur hinten"));
   });
 });
 

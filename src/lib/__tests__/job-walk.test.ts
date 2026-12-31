@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import { dicts } from "@/lib/i18n";
 import {
   EMPTY_VISIT,
+  NOTE_LIMIT,
+  OTHER,
+  OTHER_LIMIT,
   briefText,
   checksFor,
   isVisits,
@@ -11,8 +14,10 @@ import {
   sentToHelper,
   shownWork,
   stopsFor,
+  tooLong,
   visitMode,
   wishCount,
+  wordCount,
   type Visit,
 } from "@/lib/job-walk";
 import { SERVICE_TYPES } from "@/lib/service-types";
@@ -232,5 +237,50 @@ describe("sentToHelper: ein neuer Helfer hat die alte Nachricht nicht bekommen",
       expect(now.sentOpen).toBeUndefined();
       expect(now.wishes).toEqual(sent.wishes);
     }
+  });
+});
+
+describe("Etwas anderes: eigene Worte statt einer Antwort", () => {
+  const own = visit({ wishes: { waste: OTHER, access: "ring" }, others: { waste: "  hinter den\n Schuppen ", access: "alt" } });
+
+  it("steht in einer Zeile in der Nachricht, und nur dort, wo es gewählt ist", () => {
+    expect(briefText("rasenmähen", own, "x", t)).toBe(
+      "Rundgang zu „x“\n• Grünabfall: hinter den Schuppen\n• Zugang: bitte klingeln",
+    );
+  });
+  it("ohne Text ist nichts angegeben", () => {
+    for (const others of [undefined, {}, { waste: "  " }])
+      expect(wishCount("rasenmähen", visit({ wishes: { waste: OTHER }, others }))).toBe(0);
+  });
+  it("zeigt im Garten keine Vorschau", () => {
+    const v = visit({ wishes: { height: OTHER }, others: { height: "nur vorne" } });
+    expect(shownWork("rasenmähen", v, "ready", "height")).toEqual({ look: null, preview: false });
+  });
+  it("kommt beim nächsten Auftrag wieder mit", () => {
+    const jobs = [
+      { id: "neu", service_type: "rasenmähen", created_at: "2027-06-10" },
+      { id: "alt", service_type: "rasenmähen", created_at: "2027-04-10" },
+    ];
+    expect(lastWishes({ alt: own }, jobs[0], jobs)?.others).toEqual(own.others);
+  });
+  it("früher Gespeichertes ohne eigene Worte bleibt gültig, Kaputtes nicht", () => {
+    expect(isVisits({ a: own })).toBe(true);
+    expect(isVisits({ a: { ...own, others: { waste: 3 } } })).toBe(false);
+  });
+});
+
+describe("Begrenzte Wortzahl", () => {
+  it("zählt Wörter, nicht Abstände", () => {
+    expect(wordCount("  ein   Wort\n")).toBe(2);
+    expect(wordCount("  ")).toBe(0);
+  });
+  it("nennt die erste Station mit zu viel Text, sonst keine", () => {
+    const words = (n: number) => "wort ".repeat(n);
+    const v = (n: number, note = 0) => visit({ wishes: { waste: OTHER }, others: { waste: words(n) }, note: words(note) });
+    expect(tooLong("rasenmähen", v(OTHER_LIMIT.words, NOTE_LIMIT.words))).toBeUndefined();
+    expect(tooLong("rasenmähen", v(OTHER_LIMIT.words + 1, 99))).toBe("waste");
+    expect(tooLong("rasenmähen", v(1, NOTE_LIMIT.words + 1))).toBe("note");
+    // Nicht mehr gewählt: zählt nicht
+    expect(tooLong("rasenmähen", { ...v(99), wishes: { waste: "bin" } })).toBeUndefined();
   });
 });

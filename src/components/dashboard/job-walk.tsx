@@ -1,19 +1,23 @@
 import { Check, Footprints, ListChecks, Send, X } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ComponentProps } from "react";
 import type { Sign } from "@/components/dashboard/walk-scene";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { formatBerlinTime } from "@/lib/berlin-time";
+import { CONTACT_WARNING, containsPrivateContact } from "@/lib/contact-detection";
 import { useI18n } from "@/lib/i18n";
 import {
-  NOTE_LENGTH,
+  NOTE_LIMIT,
+  OTHER,
+  OTHER_LIMIT,
   checkText,
   checksFor,
   openPoints,
   stopsFor,
   wishText,
   wishesOf,
+  wordCount,
   type CheckId,
   type StopId,
   type Visit,
@@ -50,7 +54,8 @@ export function walkSigns(
     return {
       id,
       label: t(`app.walk.${id}`),
-      text: wish && wishText(wish, t),
+      // Eigene Worte sind für ein Schild zu lang und wären abgeschnitten.
+      text: wish && (wish.option === OTHER ? t("app.walk.other") : wish.text ? undefined : wishText(wish, t)),
     };
   });
 }
@@ -61,6 +66,73 @@ const CHOSEN =
   "border-[#16241b] bg-primary text-primary-foreground shadow-[3px_3px_0_var(--edge-shadow)]";
 const FREE = "border-input bg-card hover:border-foreground";
 
+/** Ein Feld für eigene Worte. Wie viele es sein dürfen, steht darunter. */
+function OwnWords({
+  id,
+  label,
+  value,
+  limit,
+  onChange,
+  ...props
+}: {
+  id: string;
+  label: string;
+  value: string;
+  limit: typeof NOTE_LIMIT;
+  onChange: (text: string) => void;
+} & Pick<ComponentProps<"textarea">, "rows" | "autoFocus">) {
+  const { t, tm } = useI18n();
+  const box = useRef<HTMLDivElement>(null);
+  const contact = containsPrivateContact(value);
+  // Am Handy läge das neue Feld sonst hinter der Knopfleiste, ebenso die Warnung darunter.
+  useEffect(() => {
+    if (props.autoFocus || contact) box.current?.scrollIntoView({ block: "end" });
+  }, [props.autoFocus, contact]);
+  const words = wordCount(value);
+  const over = words - limit.words;
+  const problem =
+    over > 0
+      ? t(over === 1 ? "app.walk.wordTooMany" : "app.walk.wordsTooMany", { n: over })
+      : value.length >= limit.chars
+        ? t("app.walk.wordsFull")
+        : "";
+  return (
+    <div ref={box} className="scroll-mb-4 space-y-2">
+      <Label htmlFor={id} className="font-normal leading-snug text-muted-foreground">
+        {label}
+      </Label>
+      <Textarea
+        {...props}
+        id={id}
+        aria-describedby={`${id}-count`}
+        aria-invalid={over > 0}
+        maxLength={limit.chars}
+        // Wächst mit dem Text. Browser, die das nicht können, zeigen so viele Zeilen wie rows.
+        className="min-h-24 field-sizing-content"
+        value={value}
+        // Zu viele Wörter werden gemeldet, nicht verschluckt: Sonst gingen beim Tippen Teile des Textes verloren.
+        onChange={(e) => onChange(e.target.value)}
+      />
+      <div className="flex flex-wrap justify-between gap-x-3 text-sm">
+        <p role="status" className={over > 0 ? "font-medium text-destructive" : "font-medium"}>
+          {problem}
+        </p>
+        <p id={`${id}-count`} className="ml-auto tabular-nums text-muted-foreground">
+          {t("app.walk.words", { n: words, max: limit.words })}
+        </p>
+      </div>
+      {contact && (
+        <p role="status" className="text-sm text-destructive">
+          {tm(CONTACT_WARNING)}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** So lange ist die angetippte Antwort markiert zu sehen, bevor die nächste Frage kommt. */
+const NEXT_AFTER = 450;
+
 /** Eine Station: die Frage und ihre Antworten */
 export function WalkStop({
   service,
@@ -68,6 +140,7 @@ export function WalkStop({
   at,
   visit,
   onChange,
+  onAnswered,
   onClose,
 }: {
   service: string;
@@ -75,13 +148,28 @@ export function WalkStop({
   at: CheckId;
   visit: Visit;
   onChange: (next: Partial<Visit>) => void;
+  /** Eine Antwort ist angetippt: Es geht ohne weiteren Knopf zur nächsten Station. */
+  onAnswered: () => void;
   /** Zurück zum Auftrag. Alles Angegebene bleibt. */
   onClose: () => void;
 }) {
   const { t } = useI18n();
   const title = useRef<HTMLHeadingElement>(null);
   // Vorleseprogramme und Tastatur gehen mit zur nächsten Station.
-  useEffect(() => title.current?.focus({ preventScroll: true }), [at]);
+  const pickedOther = useRef<CheckId | null>(null);
+  useEffect(() => {
+    pickedOther.current = null;
+    title.current?.focus({ preventScroll: true });
+    // Wer für die letzte Antwort nach unten gescrollt hat, soll die neue Frage trotzdem sehen.
+    title.current?.scrollIntoView({ block: "nearest" });
+  }, [at]);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  // Wer inzwischen selbst weitergeht oder schließt, überspringt dadurch keine Frage.
+  useEffect(() => () => clearTimeout(timer.current), [at]);
+  const answered = () => {
+    clearTimeout(timer.current);
+    timer.current = setTimeout(onAnswered, NEXT_AFTER);
+  };
 
   const ids = walkRoute(service, visit, mode);
   const wish = wishesOf(service, visit).find((w) => w.id === at);
@@ -106,7 +194,7 @@ export function WalkStop({
           ref={title}
           tabIndex={-1}
           id="walk-question"
-          className="font-brand text-2xl leading-tight outline-none"
+          className="scroll-mt-20 font-brand text-2xl leading-tight outline-none"
         >
           {mode === "check" ? checkText(at, visit, t) : t(`app.walk.${at}Ask`)}
         </h2>
@@ -131,11 +219,10 @@ export function WalkStop({
                 key={state}
                 type="button"
                 aria-pressed={on}
-                onClick={() =>
-                  onChange({
-                    checks: { ...visit.checks, [at]: on ? undefined : state },
-                  })
-                }
+                onClick={() => {
+                  onChange({ checks: { ...visit.checks, [at]: state } });
+                  answered();
+                }}
                 className={cn(CHOICE, on ? CHOSEN : FREE)}
               >
                 {t(state === "ok" ? "app.walk.ok" : "app.walk.missing")}
@@ -145,48 +232,57 @@ export function WalkStop({
           })}
         </div>
       ) : at === "note" ? (
-        <div className="space-y-2">
-          <Label
-            htmlFor="walk-note"
-            className="font-normal text-muted-foreground"
-          >
-            {t("app.walk.noteHint")}
-          </Label>
-          <Textarea
-            id="walk-note"
-            rows={3}
-            maxLength={NOTE_LENGTH}
-            value={visit.note}
-            onChange={(e) => onChange({ note: e.target.value })}
-          />
-        </div>
+        <OwnWords
+          id="walk-note"
+          label={t("app.walk.noteHint")}
+          rows={4}
+          limit={NOTE_LIMIT}
+          value={visit.note}
+          onChange={(note) => onChange({ note })}
+        />
       ) : (
         <div
           role="group"
           aria-labelledby="walk-question"
           className="grid gap-2.5"
         >
-          {options.map((option) => {
+          {[...options, OTHER].map((option) => {
             const on = visit.wishes[at as StopId] === option;
             return (
               <button
                 key={option}
                 type="button"
                 aria-pressed={on}
-                onClick={() =>
-                  onChange({
-                    wishes: { ...visit.wishes, [at]: on ? undefined : option },
-                  })
-                }
+                onClick={() => {
+                  const own = option === OTHER;
+                  pickedOther.current = !on && own ? at : null;
+                  // Noch einmal dieselbe Antwort heißt: dabei bleiben. Nur das Textfeld lässt sich wieder zuklappen.
+                  onChange({ wishes: { ...visit.wishes, [at]: on && own ? undefined : option } });
+                  if (own) clearTimeout(timer.current);
+                  else answered();
+                }}
                 className={cn(CHOICE, on ? CHOSEN : FREE)}
               >
                 <span className="first-letter:uppercase">
-                  {t(`app.walk.${at}.${option}`)}
+                  {t(option === OTHER ? "app.walk.other" : `app.walk.${at}.${option}`)}
                 </span>
                 {on && <Check aria-hidden="true" className="size-5 shrink-0" />}
               </button>
             );
           })}
+          {visit.wishes[at as StopId] === OTHER && (
+            <OwnWords
+              key={at}
+              id="walk-other"
+              label={t("app.walk.otherHint")}
+              rows={4}
+              // Nur beim Antippen, nicht beim Zurückblättern: Sonst springt am Handy die Tastatur auf.
+              autoFocus={pickedOther.current === at}
+              limit={OTHER_LIMIT}
+              value={visit.others?.[at as StopId] ?? ""}
+              onChange={(text) => onChange({ others: { ...visit.others, [at]: text } })}
+            />
+          )}
         </div>
       )}
     </div>

@@ -1,5 +1,5 @@
 import { dicts } from "@/lib/i18n";
-import { stopsFor, wishText, type CheckId, type StopId, type Wish } from "@/lib/job-walk";
+import { OTHER, stopsFor, wishText, type CheckId, type StopId, type Wish } from "@/lib/job-walk";
 
 /*
  * Erinnerungen für den Helfer: was er vor, bei und nach der Arbeit nicht vergessen soll. Die Wünsche des Auftraggebers stehen nur in
@@ -35,6 +35,10 @@ function read(kind: Kind, body: string) {
   return null;
 }
 
+/** Eigene Worte hinter „Grünabfall: “, wenn dort keine der Antworten zur Auswahl steht */
+const ownWords = (line: string, start: string) =>
+  line.startsWith(`${start}: `) ? line.slice(start.length + 2).trim() : "";
+
 /** Die Wünsche aus der Nachricht zum Rundgang. Was nicht zur Leistung passt, bleibt weg. */
 export function readBrief(service: string, body: string): Wish[] {
   const message = read("brief", body);
@@ -53,7 +57,10 @@ export function readBrief(service: string, body: string): Wish[] {
       const option = options.find(
         (o) => line === `${BULLET}${texts[`app.walk.${id}`]}: ${texts[`app.walk.${id}.${o}`]}`,
       );
-      if (option && !wishes.some((w) => w.id === id)) wishes.push({ id, option, text: null });
+      if (wishes.some((w) => w.id === id)) continue;
+      const own = option ? "" : ownWords(line, `${BULLET}${texts[`app.walk.${id}`]}`);
+      if (option) wishes.push({ id, option, text: null });
+      else if (own) wishes.push({ id, option: OTHER, text: own });
     }
   }
   return wishes;
@@ -74,10 +81,14 @@ export function readOpen(service: string, body: string): OpenPoint[] {
       .flatMap((id): OpenPoint[] => {
         const start = `${BULLET}${texts[`app.walkOpen.${id}`]}`;
         if (line === start) return [{ id, wish: null, text: null }];
-        const option = stopsFor(service)
-          .find((s) => s.id === id)
-          ?.options.find((o) => line === `${start}: ${texts[`app.walk.${id}.${o}`]}`);
-        return option ? [{ id, wish: { id: id as StopId, option, text: null }, text: null }] : [];
+        const stop = stopsFor(service).find((s) => s.id === id);
+        if (!stop) return [];
+        const option = stop.options.find((o) => line === `${start}: ${texts[`app.walk.${id}.${o}`]}`);
+        if (option) return [{ id, wish: { id: stop.id, option, text: null }, text: null }];
+        // Eigene Worte stehen immer in einer Zeile. Geht es ohne neuen Punkt weiter, ist es der freie Punkt.
+        const next = lines[i + 1];
+        const own = next === undefined || next.startsWith(BULLET) ? ownWords(line, start) : "";
+        return own ? [{ id, wish: { id: stop.id, option: OTHER, text: own }, text: null }] : [];
       })
       .at(0);
     // Heißt der freie Punkt wie ein bekannter, kommt er danach.
@@ -145,7 +156,7 @@ export function remindersFor(
       .filter((w) => (WHEN[w.id] ?? "work") === when)
       .map((w) => ({
         // Mit der Antwort im Schlüssel verliert ein geänderter Wunsch seinen Haken.
-        key: `wish:${w.id}:${w.option ?? w.text}`,
+        key: `wish:${w.id}:${w.text ?? w.option}`,
         text: w.id === "note" ? wishText(w, t) : `${t(`app.walk.${w.id}`)}: ${wishText(w, t)}`,
       }));
   const point = (key: string): Reminder => ({ key, text: t(key) });

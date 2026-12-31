@@ -9,6 +9,9 @@
 
 /** Oberfläche mit „Sie“ */
 export const KEYS_SIE: Record<string, string> = {
+  "app.walk.otherHint": "In eigenen Worten. Ihr Helfer bekommt es mit Ihren Wünschen.",
+  "app.walk.noteHint": "Zum Beispiel: Der Rosenstock bleibt stehen. Ihr Helfer sieht das, sobald Sie die Wünsche schicken.",
+  "app.walk.noteAsk": "Anmerkungen: Was ist Ihnen noch wichtig?",
   "app.walk.title": "Ihre Wünsche an den Helfer",
   "app.walk.intro": "Grünabfall, Werkzeug, Zugang: Sagen Sie Ihrem Helfer, worauf es Ihnen ankommt.",
   "app.walk.sentToast": "Ihre Wünsche sind bei {name}.",

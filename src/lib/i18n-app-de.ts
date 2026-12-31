@@ -83,6 +83,7 @@ export const appDe: Record<string, string> = {
   "app.chat.noAppointmentSetYet": "Noch kein Termin festgelegt",
   "app.chat.noMessagesYetWriteThe":
     "Noch keine Nachrichten. Schreibe die erste Nachricht.",
+  "app.chat.olderMessages": "Ältere Nachrichten laden",
   "app.chat.requestDeclined": "Anfrage abgelehnt.",
   "app.chat.sendMessage": "Nachricht senden",
   "app.chat.theMessageCouldntBeSent": "Nachricht konnte nicht gesendet werden.",
@@ -1042,7 +1043,7 @@ export const appDe: Record<string, string> = {
     "Keine Plattformgebühr – GreenMatch ist aktuell kostenlos.",
   "app.marketplace.offerSubmitted": "Angebot erfolgreich abgegeben!",
   "app.marketplace.openJobs": "Offene Aufträge",
-  "app.marketplace.placePostalCode": "Ort / PLZ",
+  "app.marketplace.placePostalCode": "Stadtteil",
   "app.marketplace.platformFee": "Plattform-Gebühr ({x}%)",
   "app.marketplace.sendOffer": "Angebot abschicken",
   "app.marketplace.sending": "Wird gesendet…",
@@ -1364,6 +1365,7 @@ export const appDe: Record<string, string> = {
   "app.postJobForm.hours": "Stunden",
   "app.postJobForm.oneOrTwoSentencesAre":
     "Ein bis zwei Sätze reichen. Wie groß ist die Fläche? Ist Werkzeug da?",
+  "app.postJobForm.timeMissing": "Zum Tag fehlt noch die Uhrzeit.",
   "app.postJobForm.pleaseConfirmBelowThatThe":
     "Bitte bestätige unten, dass die Arbeit ungefährlich ist.",
   "app.postJobForm.pleaseConfirmTheChildProtection":
@@ -1665,6 +1667,7 @@ export const appDe: Record<string, string> = {
   "app.serviceListingForm.pleaseDontEnterYourAddress":
     "Bitte nicht deine Adresse: Das sehen alle. Gearbeitet wird beim Kunden.",
   "app.serviceListingForm.postalCode": "PLZ",
+  "app.serviceListingForm.typeLocked": "Die Art des Angebots steht fest. Für eine andere Art ist ein neues Angebot nötig.",
   "app.serviceListingForm.pricing": "Preisgestaltung",
   "app.serviceListingForm.reservePriceOptional": "Mindestpreis (optional)",
   "app.serviceListingForm.serviceArea": "Einsatzgebiet",
@@ -1767,6 +1770,7 @@ export const appDe: Record<string, string> = {
   "app.verificationCard.on": " am {sentAt}",
   "app.verificationCard.onceOurTeamHasChecked":
     "Sobald unser Team alles geprüft hat, kannst du bieten und Angebote einstellen.",
+  "app.verificationCard.addressSavedMailFailed": "Adresse gespeichert. Die E-Mail an die Eltern konnten wir aber nicht verschicken. Bitte selbst Bescheid geben.",
   "app.verificationCard.parentEmailSavedOpenApproval":
     "Eltern-E-Mail gespeichert. Offene Freigabe-Anfragen gehen beim nächsten Annehmen an die neue Adresse.",
   "app.verificationCard.parentalConfirmationPendingYourParents":
@@ -2172,10 +2176,17 @@ export const appDe: Record<string, string> = {
   "app.walk.missing": "Fehlt noch",
   "app.walk.next": "Weiter",
   "app.walk.note": "Außerdem",
-  "app.walk.noteAsk": "Worauf kommt es noch an?",
-  "app.walk.noteHint": "Zum Beispiel: Der Rosenstock bleibt stehen.",
+  "app.walk.noteAsk": "Anmerkungen: Was ist dir noch wichtig?",
+  "app.walk.noteHint": "Zum Beispiel: Der Rosenstock bleibt stehen. Dein Helfer sieht das, sobald du die Wünsche schickst.",
   "app.walk.ok": "Passt",
   "app.walk.openHead": "Beim Rundgang zu „{title}“ ist noch offen:",
+  "app.walk.other": "etwas anderes",
+  "app.walk.otherHint": "In eigenen Worten. Dein Helfer bekommt es mit deinen Wünschen.",
+  "app.walk.words": "{n} von {max} Wörtern",
+  "app.walk.wordsFull": "Feld ist voll",
+  "app.walk.tooLong": "Hier stehen noch zu viele Wörter.",
+  "app.walk.wordTooMany": "{n} Wort zu viel",
+  "app.walk.wordsTooMany": "{n} Wörter zu viel",
   "app.walk.plan": "Umgestaltung",
   "app.walk.plan.begin": "direkt nach Beschreibung",
   "app.walk.plan.talk": "erst gemeinsam ansehen",

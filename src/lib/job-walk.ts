@@ -49,9 +49,14 @@ export const stopsFor = (service: string): Stop[] => [
   NOTE,
 ];
 
+/** Antwort „Etwas anderes“: Was gemeint ist, steht in Visit.others. */
+export const OTHER = "other";
+
 export type Visit = {
   /** Gewählte Antwort je Station */
   wishes: Partial<Record<StopId, string>>;
+  /** Eigene Worte je Station. Sie gelten nur, solange dort OTHER gewählt ist. Bei früher Gespeichertem fehlt das Feld. */
+  others?: Partial<Record<StopId, string>>;
   note: string;
   checks: Partial<Record<CheckId, "ok" | "open">>;
   /** Wortlaut der zuletzt geschickten Nachricht: So fällt auf, wenn sich danach etwas geändert hat. */
@@ -63,7 +68,12 @@ export type Visit = {
 };
 export type Visits = Record<string, Visit>;
 export const EMPTY_VISIT: Visit = { wishes: {}, note: "", checks: {} };
-export const NOTE_LENGTH = 200;
+
+type Limit = { words: number; chars: number };
+export const NOTE_LIMIT: Limit = { words: 40, chars: 300 };
+export const OTHER_LIMIT: Limit = { words: 12, chars: 120 };
+
+export const wordCount = (text: string) => text.match(/\S+/g)?.length ?? 0;
 
 const isTexts = (v: unknown) =>
   typeof v === "object" &&
@@ -80,6 +90,7 @@ export const isVisits = (value: unknown): value is Visits =>
       typeof v === "object" &&
       v !== null &&
       isTexts(v.wishes) &&
+      (v.others === undefined || isTexts(v.others)) &&
       isTexts(v.checks) &&
       typeof v.note === "string",
   );
@@ -106,10 +117,21 @@ export const wishesOf = (service: string, visit: Visit): Wish[] =>
     if (id === "note")
       return visit.note.trim() ? [{ id, option: null, text: visit.note.trim() }] : [];
     const option = visit.wishes[id];
+    if (option === OTHER) {
+      // Eine Zeile, denn der Helfer bekommt je Punkt eine (lib/job-reminders.ts).
+      const text = (visit.others?.[id] ?? "").replace(/\s+/g, " ").trim();
+      return text ? [{ id, option, text }] : [];
+    }
     return option && options.includes(option) ? [{ id, option, text: null }] : [];
   });
 export const wishCount = (service: string, visit: Visit) =>
   wishesOf(service, visit).length;
+
+/** Die erste Station, an der zu viel steht. So lange wird nichts geschickt: Gekürzt wird vom Auftraggeber, nicht von der App. */
+export const tooLong = (service: string, visit: Visit): StopId | undefined =>
+  wishesOf(service, visit).find(
+    ({ id, text }) => !!text && wordCount(text) > (id === "note" ? NOTE_LIMIT : OTHER_LIMIT).words,
+  )?.id;
 
 type Translate = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -171,8 +193,8 @@ export function lastWishes(visits: Visits, job: Job, jobs: Job[]): Visit | null 
     .sort((a, b) => b.created_at.localeCompare(a.created_at))
     .at(0);
   if (!before) return null;
-  const { wishes, note } = visits[before.id];
-  return { ...EMPTY_VISIT, wishes, note };
+  const { wishes, others, note } = visits[before.id];
+  return { ...EMPTY_VISIT, wishes, others, note };
 }
 
 /**
@@ -218,6 +240,6 @@ export function shownWork(
   if (finished) return { look: done, preview: false };
   // Was die Antwort im Garten nicht verändert, bekommt auch keine Vorschau.
   const preview =
-    headline !== "check" && at === object && !!done && !!wish && wish !== "ask";
+    headline !== "check" && at === object && !!done && !!wish && wish !== "ask" && wish !== OTHER;
   return { look: preview ? done : wild ? "wild" : null, preview };
 }

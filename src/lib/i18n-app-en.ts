@@ -78,6 +78,7 @@ export const appEn: Record<string, string> = {
   "app.chat.messagesCouldntBeLoaded": "Messages couldn't be loaded.",
   "app.chat.noAppointmentSetYet": "No appointment set yet",
   "app.chat.noMessagesYetWriteThe": "No messages yet. Write the first one.",
+  "app.chat.olderMessages": "Load older messages",
   "app.chat.requestDeclined": "Request declined.",
   "app.chat.sendMessage": "Send message",
   "app.chat.theMessageCouldntBeSent": "The message couldn't be sent.",
@@ -1031,7 +1032,7 @@ export const appEn: Record<string, string> = {
     "No platform fee – GreenMatch is currently free.",
   "app.marketplace.offerSubmitted": "Offer submitted!",
   "app.marketplace.openJobs": "Open jobs",
-  "app.marketplace.placePostalCode": "Place / postal code",
+  "app.marketplace.placePostalCode": "District",
   "app.marketplace.platformFee": "Platform fee ({x}%)",
   "app.marketplace.sendOffer": "Send offer",
   "app.marketplace.sending": "Sending…",
@@ -1342,6 +1343,7 @@ export const appEn: Record<string, string> = {
   "app.postJobForm.hours": "hours",
   "app.postJobForm.oneOrTwoSentencesAre":
     "One or two sentences are enough. How big is the area? Are there tools?",
+  "app.postJobForm.timeMissing": "The day still needs a time.",
   "app.postJobForm.pleaseConfirmBelowThatThe":
     "Please confirm below that the work is safe.",
   "app.postJobForm.pleaseConfirmTheChildProtection":
@@ -1638,6 +1640,7 @@ export const appEn: Record<string, string> = {
   "app.serviceListingForm.pleaseDontEnterYourAddress":
     "Please don't enter your address: everyone can see this. The work takes place at the customer's.",
   "app.serviceListingForm.postalCode": "Postal code",
+  "app.serviceListingForm.typeLocked": "The type of a listing is fixed. A different type needs a new listing.",
   "app.serviceListingForm.pricing": "Pricing",
   "app.serviceListingForm.reservePriceOptional": "Reserve price (optional)",
   "app.serviceListingForm.serviceArea": "Service area",
@@ -1739,6 +1742,7 @@ export const appEn: Record<string, string> = {
   "app.verificationCard.on": " on {sentAt}",
   "app.verificationCard.onceOurTeamHasChecked":
     "Once our team has checked everything, you can place bids and create listings.",
+  "app.verificationCard.addressSavedMailFailed": "Address saved. But we couldn't send the email to the parents. Please let them know yourself.",
   "app.verificationCard.parentEmailSavedOpenApproval":
     "Parent email saved. Open approval requests will go to the new address the next time you accept a job.",
   "app.verificationCard.parentalConfirmationPendingYourParents":
@@ -2138,10 +2142,17 @@ export const appEn: Record<string, string> = {
   "app.walk.missing": "Still missing",
   "app.walk.next": "Next",
   "app.walk.note": "Also",
-  "app.walk.noteAsk": "What else matters?",
-  "app.walk.noteHint": "For example: Leave the rose bush standing.",
+  "app.walk.noteAsk": "Notes: What else matters to you?",
+  "app.walk.noteHint": "For example: The rose bush stays. Your helper sees this once you send your wishes.",
   "app.walk.ok": "Looks good",
   "app.walk.openHead": "Still open from the walk-through for “{title}”:",
+  "app.walk.other": "something else",
+  "app.walk.otherHint": "In your own words. Your helper gets it with your wishes.",
+  "app.walk.words": "{n} of {max} words",
+  "app.walk.wordsFull": "field is full",
+  "app.walk.tooLong": "There are still too many words here.",
+  "app.walk.wordTooMany": "{n} word too many",
+  "app.walk.wordsTooMany": "{n} words too many",
   "app.walk.plan": "Redesign",
   "app.walk.plan.begin": "straight from the description",
   "app.walk.plan.talk": "look at it together first",

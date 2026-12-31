@@ -29,6 +29,7 @@ import { JobList } from "@/components/dashboard/job-overview";
 import { sortJobs } from "@/lib/job-overview";
 import { isUrgent, jobAction, jobHeadline } from "@/lib/job-scene";
 import { openPoints, openText, sentToHelper, shownWork, visitMode, type CheckId,
+  tooLong,
   wishesOf,
 } from "@/lib/job-walk";
 import { objectOf } from "@/lib/garden-scenes";
@@ -78,13 +79,13 @@ import {
 import { describeGigStatus } from "@/lib/gig-status";
 import { isPaymentReleasable } from "@/lib/partners";
 import { publicLocationLabel } from "@/lib/gig-location";
-import { berlinDateTimeLocalValue, formatBerlinDateTime } from "@/lib/berlin-time";
+import { berlinDateTimeLocalValue, berlinInputToIso, formatBerlinDateTime } from "@/lib/berlin-time";
 import { parseEuroToCents } from "@/lib/money";
 import { toastForPayout } from "@/lib/payout-toast";
 import { useI18n } from "@/lib/i18n";
 
 /** Auftrag aus getMyGigs: Zeile aus der Datenbank plus Zahlungsstatus, Name des Helfers und Bewertungs-Richtungen */
-type MyGig = Omit<Tables<"gigs">, "cancelled_at" | "cancelled_by" | "cancellation_reason"> & {
+type MyGig = Omit<Tables<"gigs">, "cancelled_at" | "cancelled_by" | "original_budget_cents" | "cancellation_reason"> & {
   payment_state?: string | null;
   helper_name?: string | null;
   pending_offers: number;
@@ -278,6 +279,7 @@ function MyGigsPage() {
       queryClient.invalidateQueries({
         queryKey: ["negotiations", selectedGig],
       });
+      queryClient.invalidateQueries({ queryKey: ["my-gigs"] });
       setCounterNegId(null);
       setCounterAmount("");
     },
@@ -437,7 +439,7 @@ function MyGigsPage() {
   const reviewFocus = useReturnFocus();
   const { theme } = useTheme();
   // Licht wie zur gewählten Uhrzeit, sonst wie zum Termin, sonst wie jetzt.
-  const planned = dateProposal || selectedGigData?.scheduled_at || "";
+  const planned = berlinInputToIso(dateProposal) || selectedGigData?.scheduled_at || "";
   const plannedAt = planned ? new Date(planned).getTime() : NaN;
   const light = useMemo(() => {
     if (plannedAt > Date.now()) return lightAt(new Date(plannedAt));
@@ -468,6 +470,17 @@ function MyGigsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [selectedGigData?.id, selectedGigData?.service_type, walk?.visit, walk?.mode, t],
   );
+  /** Wünsche schicken. Steht irgendwo zu viel, geht es erst dorthin zurück. */
+  const sendWishes = () => {
+    if (!walk || !selectedGigData) return;
+    const long = tooLong(selectedGigData.service_type, walk.visit);
+    if (long) {
+      setStop(long);
+      toast.error(t("app.walk.tooLong"));
+      return;
+    }
+    visits.send.mutate({ job: selectedGigData, field: "sent", body: walk.brief });
+  };
   const goToStop = (step: number) => {
     if (!walk?.at) return;
     setStop(walk.ids[walk.ids.indexOf(walk.at) + step] ?? null);
@@ -593,7 +606,7 @@ function MyGigsPage() {
             e.preventDefault();
             setStop(null);
           }}
-          className="flex flex-col gap-0 overflow-x-hidden bg-background p-0 sm:max-w-lg sm:p-0 lg:h-[min(48rem,calc(100%-3rem))] lg:max-w-5xl lg:flex-row lg:overflow-hidden lg:[&>[data-close]]:absolute lg:[&>[data-close]]:inset-x-0 max-sm:h-dvh max-sm:max-h-dvh max-sm:w-full max-sm:rounded-none max-sm:border-0 [&>[data-close]>button]:size-11 [&>[data-close]>button]:rounded-full [&>[data-close]>button]:border-2 [&>[data-close]>button]:border-[#16241b] [&>[data-close]>button]:bg-white [&>[data-close]>button]:text-[#16241b] [&>[data-close]>button_svg]:opacity-100"
+          className="flex scroll-pb-24 flex-col gap-0 overflow-x-hidden bg-background p-0 sm:max-w-lg sm:p-0 lg:h-[min(48rem,calc(100%-3rem))] lg:max-w-5xl lg:flex-row lg:overflow-hidden lg:[&>[data-close]]:absolute lg:[&>[data-close]]:inset-x-0 max-sm:h-dvh max-sm:max-h-dvh max-sm:w-full max-sm:rounded-none max-sm:border-0 [&>[data-close]>button]:size-11 [&>[data-close]>button]:rounded-full [&>[data-close]>button]:border-2 [&>[data-close]>button]:border-[#16241b] [&>[data-close]>button]:bg-white [&>[data-close]>button]:text-[#16241b] [&>[data-close]>button_svg]:opacity-100"
         >
           {!(selectedGigData && view && walk) && (
             <DialogHeader className="px-5 pr-16 pt-4">
@@ -626,7 +639,7 @@ function MyGigsPage() {
                 </WalkScene>
               )}
 
-              <div className="flex min-w-0 grow flex-col lg:overflow-y-auto">
+              <div className="flex min-w-0 grow flex-col lg:overflow-y-auto lg:scroll-pb-24">
               {/* Titel, Preis und Stand stehen unter dem Bild, nicht darauf: Auf manchen Geräten legt sich das bewegte Bild über alles, was darauf liegt. */}
               <DialogHeader className={`px-5 text-left lg:pr-16 lg:pt-5 ${view.headline === "cancelled" ? "pr-16 pt-4" : "pt-4"}`}>
                 <DialogTitle
@@ -650,6 +663,7 @@ function MyGigsPage() {
                       at={walk.at}
                       visit={walk.visit}
                       onChange={(next) => visits.change(selectedGigData.id, next)}
+                      onAnswered={() => goToStop(1)}
                       onClose={() => setStop(null)}
                     />
                   </div>
@@ -659,7 +673,12 @@ function MyGigsPage() {
                         {t("app.walk.back")}
                       </Button>
                     )}
-                    <Button size="lg" className="min-w-0 flex-1 px-3" onClick={() => goToStop(1)}>
+                    <Button
+                      size="lg"
+                      className="min-w-0 flex-1 px-3"
+                      disabled={walk.mode === "brief" && tooLong(selectedGigData.service_type, walk.visit) === walk.at}
+                      onClick={() => goToStop(1)}
+                    >
                       {t(walk.ids.at(-1) === walk.at ? "app.walk.done" : "app.walk.next")}
                     </Button>
                   </div>
@@ -688,7 +707,7 @@ function MyGigsPage() {
                     onStart={(at) => setStop(at ?? walk.ids[0])}
                     onLast={() => visits.change(selectedGigData.id, visits.last(selectedGigData) ?? {})}
                     onSend={(field) =>
-                      visits.send.mutate({ job: selectedGigData, field, body: field === "sent" ? walk.brief : walk.open })
+                      field === "sent" ? sendWishes() : visits.send.mutate({ job: selectedGigData, field, body: walk.open })
                     }
                   />
                 )}
@@ -723,7 +742,7 @@ function MyGigsPage() {
                       onClick={() =>
                         proposeDateMutation.mutate({
                           gigId: selectedGigData.id,
-                          scheduledAt: new Date(dateProposal).toISOString(),
+                          scheduledAt: berlinInputToIso(dateProposal) ?? dateProposal,
                         })
                       }
                     >
@@ -1014,8 +1033,7 @@ function MyGigsPage() {
                     className="h-auto min-h-12 w-full whitespace-normal py-2"
                     disabled={completeMutation.isPending || messageMutation.isPending || visits.send.isPending}
                     onClick={() => {
-                      if (view.action === "message" && walk.unsent)
-                        visits.send.mutate({ job: selectedGigData, field: "sent", body: walk.brief });
+                      if (view.action === "message" && walk.unsent) sendWishes();
                       else if (view.action === "complete") setConfirmGigId(selectedGigData.id);
                       else if (view.action === "message") messageHelper();
                       else {
