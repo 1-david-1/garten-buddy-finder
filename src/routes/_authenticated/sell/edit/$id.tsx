@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronLeft } from "lucide-react";
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
 import { useAppNavItems } from "@/lib/use-app-nav";
@@ -30,6 +30,7 @@ function EditListingPage() {
   const navigate = useNavigate();
   const [value, setValue] = useState<ServiceListingInput>(EMPTY_LISTING_INPUT);
   const [loaded, setLoaded] = useState(false);
+  const queryClient = useQueryClient();
 
   const getListingFn = useServerFn(getServiceListingById);
   const updateFn = useServerFn(updateServiceListing);
@@ -40,7 +41,8 @@ function EditListingPage() {
   });
 
   useEffect(() => {
-    if (listingQuery.data && !loaded) {
+    // Erst mit frischen Daten füllen: Ein alter Stand aus dem Zwischenspeicher würde beim Speichern neuere Änderungen überschreiben.
+    if (listingQuery.data && !listingQuery.isFetching && !listingQuery.error && !loaded) {
       const l = listingQuery.data;
       setValue({
         title: l.title,
@@ -59,18 +61,20 @@ function EditListingPage() {
       });
       setLoaded(true);
     }
-  }, [listingQuery.data, loaded]);
+  }, [listingQuery.data, listingQuery.isFetching, listingQuery.error, loaded]);
 
   const updateMutation = useMutation({
     mutationFn: () => updateFn({ data: { id, data: value } }),
     onSuccess: () => {
+      for (const queryKey of [["service-listing", id], ["my-service-listings"], ["service-listings"]])
+        void queryClient.invalidateQueries({ queryKey });
       toast.success(t("app.sellEdit.listingUpdated"));
       navigate({ to: "/sell" });
     },
     onError: (err) => toast.error(tm((err as Error).message)),
   });
 
-  if (listingQuery.isLoading || (listingQuery.data && !loaded)) {
+  if (!loaded && (listingQuery.isFetching || listingQuery.isPending || (listingQuery.data && !listingQuery.error))) {
     return (
       <DashboardShell
         title={t("app.sellEdit.editListing")}
@@ -82,7 +86,7 @@ function EditListingPage() {
     );
   }
 
-  if (listingQuery.isLoadingError) {
+  if (!loaded && listingQuery.error) {
     return (
       <DashboardShell
         title={t("app.sellEdit.editListing")}
@@ -135,6 +139,7 @@ function EditListingPage() {
             onChange={(patch) => setValue((v) => ({ ...v, ...patch }))}
             helperId={listingQuery.data.helperId}
             listingId={id}
+            typeLocked
           />
           <div className="mt-6">
             <Button

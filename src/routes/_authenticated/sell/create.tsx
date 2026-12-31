@@ -93,7 +93,7 @@ function CreateListingPage() {
           {t("app.sellCreate.saveAsDraft")}
         </Button>
         {draftError && (
-          <p className="w-full text-sm text-muted-foreground sm:w-auto">{draftError}</p>
+          <p className="w-full text-sm text-muted-foreground sm:w-auto">{tm(draftError)}</p>
         )}
       </div>
     </DashboardShell>

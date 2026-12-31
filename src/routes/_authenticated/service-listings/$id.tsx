@@ -39,6 +39,7 @@ import {
 } from "@/lib/service-listings.functions";
 import { startConversation } from "@/lib/messaging.functions";
 import { toast } from "sonner";
+import { berlinInputToIso } from "@/lib/berlin-time";
 import { useI18n } from "@/lib/i18n";
 
 export const Route = createFileRoute("/_authenticated/service-listings/$id")({
@@ -148,14 +149,15 @@ function ServiceListingDetailPage() {
 
   const bookingMutation = useMutation({
     mutationFn: async () => {
-      const start = new Date(bookingStart);
-      const end = bookingEnd ? new Date(bookingEnd) : null;
+      const start = berlinInputToIso(bookingStart);
+      const end = berlinInputToIso(bookingEnd);
+      if (!start) throw new Error(t("app.postJobForm.timeMissing"));
       if (end && end <= start) throw new Error(t("app.listingDetail.theEndHasToBe"));
       return purchaseWithScheduleFn({
         data: {
           listingId: id,
-          scheduledAt: start.toISOString(),
-          scheduledEnd: end?.toISOString(),
+          scheduledAt: start,
+          scheduledEnd: end ?? undefined,
           message: bookingMessage,
           expectedPriceCents: listing?.priceCents ?? undefined,
           ...requireAddress(),
@@ -222,7 +224,7 @@ function ServiceListingDetailPage() {
     onError: (err) => toast.error(tm((err as Error).message)),
   });
 
-  if (listingQuery.isLoading) {
+  if (listingQuery.isPending && !listingQuery.isLoadingError) {
     return (
       <DashboardShell
         title={t("app.common.listing")}
@@ -465,7 +467,7 @@ function ServiceListingDetailPage() {
                           {t("app.listingDetail.placeBid")}
                         </Button>
                       )}
-                      {listing.buyNowPriceCents && !auctionEnded && (
+                      {listing.buyNowPriceCents && !auctionEnded && (listing.currentPriceCents ?? 0) < listing.buyNowPriceCents && (
                         <Button
                           variant="outline"
                           className="w-full"

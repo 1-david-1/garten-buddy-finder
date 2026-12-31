@@ -186,30 +186,33 @@ function GuardianVerificationBlock({
   verification,
   onChanged,
 }: {
-  verification: { status: keyof typeof VERIFICATION_STATUS_LABEL; rejectedReason: string | null };
+  verification: { status: keyof typeof VERIFICATION_STATUS_LABEL; rejectedReason: string | null; underReview: boolean };
   onChanged: () => void;
 }) {
   const { t, tm } = useI18n();
+  // Bei einer verlangten erneuten Prüfung bleibt der Status stehen, auch wenn der neue Ausweis schon vorliegt.
+  const inReview = verification.status === "in_review" || (verification.status === "reverification_required" && verification.underReview);
   const needsUpload =
-    verification.status === "not_started" ||
-    verification.status === "rejected" ||
-    verification.status === "reverification_required";
+    !inReview &&
+    (verification.status === "not_started" ||
+      verification.status === "rejected" ||
+      verification.status === "reverification_required");
   return (
     <Card data-tour="guardian-id" className="border-border bg-card">
       <CardContent className="space-y-4 pt-[var(--card-pad)]">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="font-semibold">{t("app.parents.verificationOfYourParentAccount")}</p>
           <Badge variant={verification.status === "verified" ? "default" : "outline"}>
-            {verification.status === "verified" ? t("app.common.verificationComplete") : tm(VERIFICATION_STATUS_LABEL[verification.status])}
+            {verification.status === "verified" ? t("app.common.verificationComplete") : tm(VERIFICATION_STATUS_LABEL[inReview ? "in_review" : verification.status])}
           </Badge>
         </div>
         {verification.status === "verified" && (
           <p className="text-xs text-muted-foreground">{t("app.parents.identityAndAgeHaveBeen")}</p>
         )}
-        {verification.status === "rejected" && verification.rejectedReason && (
+        {needsUpload && verification.rejectedReason && (
           <p className="text-sm text-destructive">{t("app.parents.rejected", { rejectedReason: verification.rejectedReason })}</p>
         )}
-        {verification.status === "in_review" && (
+        {inReview && (
           <p className="text-sm text-muted-foreground">{t("app.parents.wereCheckingYourIdCopy")}</p>
         )}
         {verification.status === "suspended" && (

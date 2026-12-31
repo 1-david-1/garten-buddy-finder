@@ -36,13 +36,17 @@ function NewPasswordPage() {
   // Unsere Mail-Vorlage (docs/anmeldung) verlinkt direkt hierher und gibt den Einmal-Code als token_hash mit.
   const [checking, setChecking] = useState(() => new URLSearchParams(window.location.search).has("token_hash"));
   const [heldCode, setHeldCode] = useState<string | null>(null);
+  // Supabase wirft bei einem verbrauchten Link nicht, sondern meldet den Fehler. Wer schon angemeldet war, käme sonst ins Formular für das
+  // falsche Konto.
+  const [expired, setExpired] = useState(false);
   const started = useRef(false);
   const redeem = (token_hash: string) => {
     setHeldCode(null);
     setChecking(true);
     supabase.auth
       .verifyOtp({ type: "recovery", token_hash })
-      .catch(() => undefined) // Ohne gültige Anmeldung zeigt die Seite „Link abgelaufen“.
+      .then(({ error }) => setExpired(!!error))
+      .catch(() => setExpired(true))
       .finally(() => setChecking(false));
   };
   useEffect(() => {
@@ -88,7 +92,7 @@ function NewPasswordPage() {
             <p>{t("auth.newPassword.switch", { email: user?.email ?? "" })}</p>
             <Button onClick={() => redeem(heldCode)}>{t("auth.newPassword.switchConfirm")}</Button>
           </div>
-        ) : !user ? (
+        ) : !user || expired ? (
           <div className="mt-6 space-y-4 text-sm">
             <p>{t("auth.newPassword.expired")}</p>
             <Button asChild>

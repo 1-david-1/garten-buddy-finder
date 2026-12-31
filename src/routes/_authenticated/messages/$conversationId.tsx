@@ -1,6 +1,6 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Send } from "lucide-react";
 import { toast } from "sonner";
@@ -25,6 +25,8 @@ import {
 import { respondToBooking } from "@/lib/service-listings.functions";
 import { useAppNavItems } from "@/lib/use-app-nav";
 import { supabase } from "@/integrations/supabase/client";
+import { mergeMessages } from "@/lib/chat-messages";
+import { berlinInputToIso } from "@/lib/berlin-time";
 import { useI18n } from "@/lib/i18n";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -38,6 +40,8 @@ export const Route = createFileRoute(
   loader: ({ params }) =>
     getConversationDetail({ data: { conversationId: params.conversationId } }),
   component: ConversationDetail,
+  // Jeder Chat bekommt eine frische Seite. Sonst stünde ein angefangener Text beim Wechsel im nächsten Chat.
+  remountDeps: ({ params }) => params,
 });
 
 function ConversationDetail() {
@@ -59,6 +63,8 @@ function ConversationDetail() {
   const [isLoading, setIsLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [hasOlder, setHasOlder] = useState(false);
+  const [loadingOlder, setLoadingOlder] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [dateProposal, setDateProposal] = useState("");
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -107,16 +113,56 @@ function ConversationDetail() {
     setLoadFailed(false);
     setIsLoading(true);
     getMessages({ data: { conversationId } })
-      .then(({ messages: loadedMessages }) => {
-        if (active) setMessages(loadedMessages);
+      .then((page) => {
+        if (!active) return;
+        setMessages((current) => mergeMessages(page.messages, current));
+        setHasOlder(page.hasOlder);
       })
       .catch(() => active && setLoadFailed(true))
       .finally(() => active && setIsLoading(false));
-    void markRead({ data: { conversationId } });
     return () => {
       active = false;
     };
-  }, [conversationId, getMessages, markRead, attempt]);
+  }, [conversationId, getMessages, attempt]);
+
+  // Gelesen ist nur, was wirklich zu sehen ist: nicht in einem Tab im Hintergrund.
+  const seen = useCallback(() => {
+    if (document.visibilityState !== "visible") return;
+    markRead({ data: { conversationId } })
+      .then(() => queryClient.invalidateQueries({ queryKey: ["notifications"] }))
+      .catch(() => undefined);
+  }, [conversationId, markRead, queryClient]);
+  // Nach einer Unterbrechung (Funkloch, Tab im Hintergrund) nachladen, was der Live-Kanal verpasst hat.
+  const catchUp = useCallback(() => {
+    getMessages({ data: { conversationId } })
+      .then((page) => setMessages((current) => mergeMessages(current, page.messages)))
+      .catch(() => undefined);
+  }, [conversationId, getMessages]);
+  useEffect(() => {
+    seen();
+    const onVisible = () => {
+      if (document.visibilityState !== "visible") return;
+      seen();
+      catchUp();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [seen, catchUp]);
+
+  async function loadOlder() {
+    const first = messages[0];
+    if (!first || loadingOlder) return;
+    setLoadingOlder(true);
+    try {
+      const page = await getMessages({ data: { conversationId, before: first.createdAt } });
+      setMessages((current) => mergeMessages(page.messages, current));
+      setHasOlder(page.hasOlder);
+    } catch (error) {
+      toast.error(tm((error as Error).message));
+    } finally {
+      setLoadingOlder(false);
+    }
+  }
 
   useEffect(() => {
     const channel = supabase
@@ -149,18 +195,22 @@ function ConversationDetail() {
                   },
                 ],
           );
-          void markRead({ data: { conversationId } });
+          seen();
         },
       )
-      .subscribe();
+      .subscribe((status) => {
+        if (status === "SUBSCRIBED") catchUp();
+      });
     return () => {
       void supabase.removeChannel(channel);
     };
-  }, [conversationId, markRead]);
+  }, [conversationId, seen, catchUp]);
 
+  // Nur bei einer neuen Nachricht nach unten springen, nicht beim Nachladen älterer.
+  const newestId = messages.at(-1)?.id;
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-  }, [messages]);
+  }, [newestId]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -223,7 +273,7 @@ function ConversationDetail() {
                 </span>
                 <span className="text-sm text-muted-foreground">
                   {gigQuery.data.gig.scheduled_at
-                    ? new Date(gigQuery.data.gig.scheduled_at).toLocaleString(intl, { dateStyle: "medium", timeStyle: "short" })
+                    ? new Date(gigQuery.data.gig.scheduled_at).toLocaleString(intl, { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Berlin" })
                     : t("app.chat.noAppointmentSetYet")}
                 </span>
               </div>
@@ -246,7 +296,7 @@ function ConversationDetail() {
                       onClick={() =>
                         proposeDateMutation.mutate({
                           gigId: conversation.gigId!,
-                          scheduledAt: new Date(dateProposal).toISOString(),
+                          scheduledAt: berlinInputToIso(dateProposal) ?? dateProposal,
                         })
                       }
                     >
@@ -296,6 +346,13 @@ function ConversationDetail() {
           )}
         </header>
         <div role="log" aria-label={t("app.common.messages")} aria-busy={isLoading} className="flex-1 space-y-3 overflow-y-auto p-4">
+          {hasOlder && !isLoading && (
+            <div className="text-center">
+              <Button type="button" variant="outline" size="sm" disabled={loadingOlder} onClick={() => void loadOlder()}>
+                {t("app.chat.olderMessages")}
+              </Button>
+            </div>
+          )}
           {isLoading ? (
             <p className="py-8 text-center text-sm text-muted-foreground">
               {t("app.chat.loadingMessages")}

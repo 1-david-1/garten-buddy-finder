@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 import { GuestApp } from "@/components/guest/guest-app";
 import { LoadingGate, LoadingScreen } from "@/components/loading-screen";
@@ -35,7 +36,7 @@ export const Route = createFileRoute("/_authenticated")({
 });
 
 function AuthenticatedLayout() {
-  const { guest } = Route.useRouteContext();
+  const { guest, user } = Route.useRouteContext();
   if (guest) {
     return (
       <MaintenanceGate>
@@ -52,7 +53,10 @@ function AuthenticatedLayout() {
       <MaintenanceGate>
         <TermsGate>
           <AppTourProvider>
-            <Outlet />
+            {/* Wechselt in einem anderen Tab die Person, entsteht die Seite neu. Eingaben der vorigen bleiben nicht stehen. */}
+            <Fragment key={user?.id}>
+              <Outlet />
+            </Fragment>
           </AppTourProvider>
         </TermsGate>
       </MaintenanceGate>

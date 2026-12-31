@@ -42,6 +42,7 @@ import { berlinDateKey } from "@/lib/berlin-time";
 import { SERVICE_TYPES } from "@/lib/service-types";
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
+import { berlinInputToIso } from "@/lib/berlin-time";
 import { useI18n } from "@/lib/i18n";
 
 export const Route = createFileRoute("/_authenticated/create-gig")({
@@ -120,11 +121,7 @@ function CreateGigPage() {
   const [submitted, setSubmitted] = useState(false);
   const durationMinutes = Math.round(parseFloat(durationHours.replace(",", ".")) * 60) || 0;
   const budgetCents = parseEuroToCents(budgetEuros) ?? 0;
-  const scheduledIso = (() => {
-    if (!scheduledDate) return null;
-    const d = new Date(`${scheduledDate}T${scheduledTime}`);
-    return Number.isNaN(d.getTime()) ? null : d.toISOString();
-  })();
+  const scheduledIso = berlinInputToIso(`${scheduledDate}T${scheduledTime}`);
   const check = useMemo(
     () =>
       checkGigPosting({
@@ -544,7 +541,7 @@ function CreateGigPage() {
                   <span className="text-muted-foreground">{t("app.common.appointment")}</span>
                   <span className="font-medium">
                     {scheduledDate
-                      ? new Date(scheduledDate).toLocaleDateString(intl)
+                      ? new Date(scheduledDate).toLocaleDateString(intl, { timeZone: "UTC" })
                       : t("app.common.flexible")}
                   </span>
                 </div>

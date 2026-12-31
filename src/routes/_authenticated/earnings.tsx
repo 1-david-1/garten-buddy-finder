@@ -30,7 +30,7 @@ function EarningsPage() {
     >
       <h1 className="font-brand text-3xl">{t("dashboard.nav.earnings")}</h1>
 
-      {q.isLoading ? (
+      {q.isPending ? (
         <p className="mt-6 text-sm text-muted-foreground">
           {t("common.loading")}
         </p>
@@ -41,12 +41,12 @@ function EarningsPage() {
       ) : (
         <div className="mt-6 space-y-5">
           <EarningsWidget
-            chart={q.data!.chart}
-            months={q.data!.earningsMonths}
-            stats={q.data!.stats}
+            chart={q.data.chart}
+            months={q.data.earningsMonths}
+            stats={q.data.stats}
             locale={intlLocale}
           />
-          <HelperStats stats={q.data!.stats} locale={intlLocale} />
+          <HelperStats stats={q.data.stats} locale={intlLocale} />
         </div>
       )}
     </DashboardShell>

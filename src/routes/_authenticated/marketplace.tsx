@@ -196,10 +196,11 @@ function MarketplacePage() {
   const filteredGigs = gigs.filter((gig: any) => {
     if (serviceFilter !== "all" && gig.service_type !== serviceFilter)
       return false;
-    if (locationFilter.trim()) {
+    const place = locationFilter.trim().toLowerCase();
+    if (place) {
       const loc =
         `${gig.district ?? ""} ${gig.profiles?.city ?? ""} freiburg`.toLowerCase();
-      if (!loc.includes(locationFilter.toLowerCase())) return false;
+      if (!loc.includes(place)) return false;
     }
     return true;
   });
@@ -315,6 +316,7 @@ function MarketplacePage() {
                     if (guest) return guest.ask("customer");
                     setSelectedGig(gig);
                     setBidAmount(String(gig.budget_cents / 100));
+                    setBidMessage("");
                   }}
                 >
                   <CardContent className="pt-[var(--card-pad)]">
@@ -358,6 +360,7 @@ function MarketplacePage() {
                               <Calendar className="size-3" />
                               {new Date(gig.scheduled_at).toLocaleDateString(
                                 intl,
+                              { timeZone: "Europe/Berlin" },
                               )}
                             </span>
                           )}
@@ -467,6 +470,7 @@ function MarketplacePage() {
                         <Calendar className="size-3" />
                         {new Date(neg.gigs.scheduled_at).toLocaleDateString(
                           intl,
+                        { timeZone: "Europe/Berlin" },
                         )}
                       </span>
                     )}
@@ -590,6 +594,7 @@ function MarketplacePage() {
                       <Calendar className="size-3.5" />
                       {new Date(selectedGig.scheduled_at).toLocaleDateString(
                         intl,
+                        { timeZone: "Europe/Berlin" },
                       )}
                     </div>
                   )}
