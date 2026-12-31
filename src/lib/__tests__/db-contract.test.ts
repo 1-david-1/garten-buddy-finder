@@ -53,8 +53,12 @@ describe("Zugriffe mit dem Zugang des Nutzers", () => {
     const migration = (name: string) => readFileSync(resolve(process.cwd(), "supabase/migrations", name), "utf-8");
     const sql = migration("20261225000000_security_lockdown.sql");
     const later = migration("20261225173604_reschedule_proposals.sql");
+    const agreement = migration("20261231110000_agreement_and_deletion.sql");
+    const rest = migration("20261231130000_remaining_fixes.sql");
     const granted = new Set([
+      ...[...rest.matchAll(/GRANT EXECUTE ON FUNCTION public\.(\w+)\(/g)].map((m) => m[1]),
       ...[...sql.slice(sql.indexOf("GRANT EXECUTE ON FUNCTION public.get_public_settings")).matchAll(/public\.(\w+)\(/g)].map((m) => m[1]),
+      ...[...agreement.matchAll(/GRANT EXECUTE ON FUNCTION public\.(\w+)\(/g)].map((m) => m[1]),
       ...[...later.matchAll(/GRANT EXECUTE ON FUNCTION public\.(\w+)\(/g)].map((m) => m[1]),
     ]);
     const called = files(src).flatMap((path) =>

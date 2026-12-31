@@ -1,3 +1,4 @@
+import { onVacation } from "@/lib/vacation";
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { TrustLevel } from "@/lib/trust";
@@ -38,38 +39,42 @@ export const getAvailableHelpers = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const { supabase } = context;
 
-    const { data: roles, error: rolesErr } = await supabase
-      .from("user_roles")
-      .select("user_id, role")
-      .in("role", ["helper_youth", "helper_adult", "helper_pro"]);
-    if (rolesErr) throw rolesErr;
+    const { allRows, inChunks, rowsOf } = await import("@/lib/chunks");
+    const roles = await allRows((from, to) =>
+      supabase
+        .from("user_roles")
+        .select("user_id, role")
+        .in("role", ["helper_youth", "helper_adult", "helper_pro"])
+        .order("user_id")
+        .order("role")
+        .range(from, to),
+    );
 
-    const helperIds = [...new Set((roles ?? []).map((r) => r.user_id))];
+    const helperIds = [...new Set(roles.map((r) => r.user_id))];
     if (helperIds.length === 0) return { helpers: [] as MarketplaceHelper[] };
 
-    const roleByUserId = new Map((roles ?? []).map((r) => [r.user_id, r.role]));
+    const roleByUserId = new Map(roles.map((r) => [r.user_id, r.role]));
 
-    const { data: visible, error: profilesErr } = await supabase
-      .from("profiles")
-      .select(
-        "id, display_name, city, bio, business_name, available_today, vacation_mode",
-      )
-      .in("id", helperIds)
-      .or("vacation_mode.is.null,vacation_mode.eq.false");
-    if (profilesErr) throw profilesErr;
+    const listed = await inChunks(helperIds, (ids) =>
+      rowsOf(
+        supabase
+          .from("profiles")
+          .select("id, display_name, city, bio, business_name, available_today, vacation_mode, vacation_return_date")
+          .in("id", ids),
+      ),
+    );
+    const visible = listed.filter((p) => !onVacation(p));
 
     const { fetchHelperRatings } = await import("@/lib/server/ratings.server");
     const ratingsByHelper = await fetchHelperRatings(helperIds);
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: internalRows, error: internalErr } = await supabaseAdmin
-      .from("profiles")
-      .select("id, postal_code, suspended_at")
-      .in("id", (visible ?? []).map((p) => p.id));
-    if (internalErr) throw internalErr;
-    const internalById = new Map((internalRows ?? []).map((p) => [p.id, p]));
+    const internalRows = await inChunks(visible.map((p) => p.id), (ids) =>
+      rowsOf(supabaseAdmin.from("profiles").select("id, postal_code, suspended_at").in("id", ids)),
+    );
+    const internalById = new Map(internalRows.map((p) => [p.id, p]));
     // Gesperrte Helfer gehören nicht in die Suche.
-    const profiles = (visible ?? []).filter((p) => internalById.get(p.id)?.suspended_at === null);
+    const profiles = visible.filter((p) => internalById.get(p.id)?.suspended_at === null);
     // PLZ für die Umkreissuche: nur von Erwachsenen. Bei Jugendlichen bleibt es bei der Stadt.
     const postalById = new Map(
       profiles
@@ -79,16 +84,24 @@ export const getAvailableHelpers = createServerFn({ method: "GET" })
 
     // Angebote der Helfer: damit Kunden nach Leistung filtern und einen "ab"-Preis sehen können.
     // Reine Zusatzinfo - schlägt das fehl, bleibt die Helferliste trotzdem nutzbar.
-    const { data: listings, error: listingsErr } = await supabase
-      .from("service_listings")
-      .select("helper_id, service_type, price_cents, start_price_cents")
-      .eq("status", "active")
-      .in("helper_id", helperIds);
-    if (listingsErr) console.error("[marketplace] service_listings:", listingsErr.message);
+    const listings = await inChunks(helperIds, (ids) =>
+      allRows((from, to) =>
+        supabase
+          .from("service_listings")
+          .select("helper_id, service_type, price_cents, start_price_cents")
+          .eq("status", "active")
+          .in("helper_id", ids)
+          .order("id")
+          .range(from, to),
+      ),
+    ).catch((e: unknown) => {
+      console.error("[marketplace] service_listings:", e);
+      return [];
+    });
 
     const typesByHelper = new Map<string, Set<string>>();
     const fromPriceByHelper = new Map<string, number>();
-    for (const l of listings ?? []) {
+    for (const l of listings) {
       const types = typesByHelper.get(l.helper_id) ?? new Set<string>();
       types.add(l.service_type);
       typesByHelper.set(l.helper_id, types);

@@ -321,7 +321,9 @@ export const createDirectBookingRequest = createServerFn({ method: "POST" })
       },
     });
 
-    return { gig };
+    // Jugendliche: Die Eltern werden wie bei allen anderen Buchungswegen sofort gefragt.
+    const { requestJobApprovalIfNeeded } = await import("@/lib/server/verification.server");
+    return { gig, guardian: await requestJobApprovalIfNeeded(gig.id) };
   });
 
 export interface GigReviewRef {
@@ -348,21 +350,18 @@ export const getMyGigs = createServerFn({ method: "GET" })
     const withLocations = await attachGigLocations(supabase, gigs ?? []);
 
     // Zahlungsstatus je Auftrag (Treuhand), damit die Oberfläche zeigen kann, ob die Zahlung schon freigegeben ist.
-    const { data: escrows } = await supabase
-      .from("escrow_transactions")
-      .select("gig_id, state")
-      .in("gig_id", withLocations.map((g) => g.id));
-    const paymentByGig = new Map((escrows ?? []).map((e) => [e.gig_id, e.state as string]));
+    const { inChunks, rowsOf } = await import("@/lib/chunks");
+    const escrows = await inChunks(withLocations.map((g) => g.id), (ids) =>
+      rowsOf(supabase.from("escrow_transactions").select("gig_id, state").in("gig_id", ids)),
+    );
+    const paymentByGig = new Map(escrows.map((e) => [e.gig_id, e.state as string]));
 
     // Offene Gebote: Nur bei ihnen ist der Kunde am Zug, nach einem Gegenangebot der Helfer.
-    const { data: offers, error: offersError } = await supabase
-      .from("negotiations")
-      .select("gig_id")
-      .eq("status", "pending")
-      .in("gig_id", withLocations.filter((g) => g.status === "negotiating").map((g) => g.id));
-    if (offersError) throw offersError;
+    const offers = await inChunks(withLocations.filter((g) => g.status === "negotiating").map((g) => g.id), (ids) =>
+      rowsOf(supabase.from("negotiations").select("gig_id").eq("status", "pending").in("gig_id", ids)),
+    );
     const offersByGig = new Map<string, number>();
-    for (const o of offers ?? []) offersByGig.set(o.gig_id, (offersByGig.get(o.gig_id) ?? 0) + 1);
+    for (const o of offers) offersByGig.set(o.gig_id, (offersByGig.get(o.gig_id) ?? 0) + 1);
 
     // Name des gewählten Helfers (für Bewertung, Nachrichten und die Anzeige in der Liste)
     const helperProfiles = await fetchProfilesByIds(

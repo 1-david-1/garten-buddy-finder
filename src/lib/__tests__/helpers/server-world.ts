@@ -12,10 +12,10 @@ export const S = {
 };
 const enc = (v: any) => (v !== null && typeof v === "object" && !Array.isArray(v) ? JSON.stringify(v) : v);
 export class Q {
-  w: any[] = []; p: any[] = []; op = "select"; cols = "*"; body: any; ord = ""; lim = ""; mode = "many"; conflict = "id"; count = false; back = false;
+  w: any[] = []; p: any[] = []; op = "select"; cols = "*"; body: any; ord = ""; lim = ""; mode = "many"; conflict = "id"; count = false; back = false; ret = "id";
   constructor(public table: string, private run: (sql: string, p: any[]) => Promise<any[]>, public server: boolean) {}
   a(v: any) { this.p.push(enc(v)); return `$${this.p.length}`; }
-  select(c = "*", o?: any) { if (this.op === "select") { this.cols = c; if (o?.count) this.count = true; } else this.back = true; return this; }
+  select(c = "*", o?: any) { if (this.op === "select") { this.cols = c; if (o?.count) this.count = true; } else { this.back = true; if (c !== "*") this.ret = c; } return this; }
   insert(b: any) { this.op = "insert"; this.body = b; return this; }
   upsert(b: any, o?: any) { this.op = "upsert"; this.body = b; this.conflict = o?.onConflict ?? "id"; return this; }
   update(b: any) { this.op = "update"; this.body = b; return this; }
@@ -30,7 +30,8 @@ export class Q {
   is(c: string, _v: null) { this.w.push([c, "isnull", 0]); return this; }
   not(c: string, _o: string, _v: null) { this.w.push([c, "notnull", 0]); return this; }
   or(s: string) { this.w.push([s, "or", 0]); return this; }
-  order(c: string, o?: any) { this.ord = ` order by ${c} ${o?.ascending === false ? "desc" : "asc"}`; return this; }
+  order(c: string, o?: any) { this.ord += `${this.ord ? "," : " order by"} ${c} ${o?.ascending === false ? "desc" : "asc"}`; return this; }
+  range(from: number, to: number) { this.lim = ` limit ${to - from + 1} offset ${from}`; return this; }
   limit(n: number) { this.lim = ` limit ${n}`; return this; }
   maybeSingle() { this.mode = "maybe"; return this; }
   single() { this.mode = "one"; return this; }
@@ -49,14 +50,14 @@ export class Q {
     if (this.op === "select") {
       const cols = this.cols.includes("gigs (") ? "t.*, (select row_to_json(g) from gigs g where g.id = t.gig_id) gigs" : this.cols;
       sql = `select ${cols} from ${this.table} t${this.where()}${this.ord}${this.lim}`;
-    } else if (this.op === "delete") sql = `delete from ${this.table}${this.where()} returning *`;
+    } else if (this.op === "delete") sql = `delete from ${this.table}${this.where()}${this.server ? " returning *" : this.back ? ` returning ${this.ret}` : ""}`;
     else if (this.op === "update") {
       const set = Object.entries(this.body).map(([k, v]) => `${k}=${this.a(v)}`).join(",");
-      sql = `update ${this.table} set ${set}${this.where()}${this.server ? " returning *" : ""}`;
+      sql = `update ${this.table} set ${set}${this.where()}${this.server ? " returning *" : this.back ? ` returning ${this.ret}` : ""}`;
     } else {
       const k = Object.keys(this.body);
       const up = this.op === "upsert" ? ` on conflict (${this.conflict}) do update set ${k.map((x) => `${x}=excluded.${x}`).join(",")}` : "";
-      sql = `insert into ${this.table}(${k.join(",")}) values(${k.map((x) => this.a(this.body[x])).join(",")})${up}${this.server ? " returning *" : this.back ? " returning id" : ""}`;
+      sql = `insert into ${this.table}(${k.join(",")}) values(${k.map((x) => this.a(this.body[x])).join(",")})${up}${this.server ? " returning *" : this.back ? ` returning ${this.ret}` : ""}`;
     }
     try {
       const rows = JSON.parse(JSON.stringify(await this.run(sql, this.p)));
@@ -67,10 +68,14 @@ export class Q {
   }
   then(a: any, b: any) { return this.exec().then(a, b); }
 }
+/** Funktionen mit RETURNS TABLE liefern wie bei Supabase Zeilen als Objekte. */
+const TABLES = new Set(["end_auction_listing"]);
 const rpcOn = (run: (sql: string, p: any[]) => Promise<any[]>) => async (f: string, args: any = {}) => {
   try {
     const k = Object.keys(args);
-    const r = await run(`select ${f}(${k.map((x, i) => `${x} => $${i + 1}`).join(",")}) v`, k.map((x) => enc(args[x])));
+    const call = `${f}(${k.map((x, i) => `${x} => $${i + 1}`).join(",")})`;
+    if (TABLES.has(f)) return { data: await run(`select * from ${call}`, k.map((x) => enc(args[x]))), error: null };
+    const r = await run(`select ${call} v`, k.map((x) => enc(args[x])));
     return { data: r[0]?.v, error: null };
   } catch (e: any) { return { data: null, error: e }; }
 };

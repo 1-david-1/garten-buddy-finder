@@ -576,6 +576,14 @@ export const MESSAGES_EN: Record<string, string> = {
     "To publish you first need your parents' consent (Profile → Verification).",
   "Dein Eltern-Konto ist nicht aktiv (nicht verknüpft oder pausiert) oder dein Konto ist gesperrt. Bitte prüfe Profil → Verifizierung.":
     "Your parent account isn't active (not linked or paused) or your account is blocked. Please check Profile → Verification.",
+  "Es gibt schon ein Gebot, das mindestens so hoch ist wie der Sofortpreis. Möglich ist nur noch ein höheres Gebot.":
+    "There's already a bid at or above the buy-now price. Only a higher bid is possible now.",
+  "Eine Auktion mit Geboten kann erst gelöscht werden, wenn sie beendet ist.":
+    "An auction with bids can only be deleted once it has ended.",
+  "Die Anfrage steht im Eltern-Konto. Die E-Mail an die Eltern konnten wir aber nicht verschicken. Bitte selbst Bescheid geben.":
+    "Your parents can see the request in their parent account. We couldn't send them the email. Please tell them yourself.",
+  "Diese USt-ID stimmt nicht. Eine deutsche USt-ID besteht aus DE und 9 Ziffern.":
+    "This VAT ID isn't valid. A German VAT ID consists of DE and 9 digits.",
   "Verkaufte Angebote können nicht gelöscht werden.":
     "Sold listings can't be deleted.",
   "Auktionen mit Geboten können nicht mehr pausiert werden.":
@@ -942,6 +950,13 @@ export const MESSAGES_EN: Record<string, string> = {
   "Helfer kann den Auftrag nicht übernehmen": "Helper can't take on the job",
   "„{title}“: keine Freigabe der Eltern. {next}":
     "“{title}”: no approval from the parents. {next}",
+  "„{title}“: Der Helfer steht zurzeit nicht zur Verfügung. {next}":
+    "“{title}”: The helper is currently unavailable. {next}",
+  "Der Helfer steht zurzeit nicht zur Verfügung.":
+    "The helper is currently unavailable.",
+  "Der Auftrag findet nicht statt": "The job isn't happening",
+  "„{title}“: Der Auftraggeber ist nicht mehr bei GreenMatch.":
+    "“{title}”: The customer is no longer on GreenMatch.",
   "Dein Auftrag ist wieder offen, andere Helfer können dir ein Gebot machen.":
     "Your job is open again and other helpers can bid on it.",
   "Die Buchung wurde deshalb abgebrochen. Du kannst einen anderen Helfer buchen.":

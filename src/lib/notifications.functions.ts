@@ -22,14 +22,18 @@ export const getNotifications = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const { supabase, userId } = context;
 
-    const { data, error } = await supabase
-      .from("notifications")
-      .select("id, category, title, body, link, read_at, created_at")
-      .eq("user_id", userId)
-      .order("created_at", { ascending: false })
-      .limit(30);
+    const [{ data, error }, { count, error: countError }] = await Promise.all([
+      supabase
+        .from("notifications")
+        .select("id, category, title, body, link, read_at, created_at")
+        .eq("user_id", userId)
+        .order("created_at", { ascending: false })
+        .limit(30),
+      supabase.from("notifications").select("id", { count: "exact", head: true }).eq("user_id", userId).is("read_at", null),
+    ]);
 
     if (error) throw error;
+    if (countError) throw countError;
 
     const notifications: AppNotification[] = (data ?? []).map((n) => ({
       id: n.id,
@@ -43,7 +47,7 @@ export const getNotifications = createServerFn({ method: "GET" })
 
     return {
       notifications,
-      unreadCount: notifications.filter((n) => !n.readAt).length,
+      unreadCount: count ?? 0,
     };
   });
 

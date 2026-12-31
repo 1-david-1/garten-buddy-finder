@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { attachGigLocations, GIG_PUBLIC_COLUMNS } from "@/lib/gig-location";
+import { inChunks, rowsOf } from "@/lib/chunks";
 import { fetchProfilesByIds } from "@/lib/profile-lookup";
 import {
   summarizePartners,
@@ -41,11 +42,10 @@ export const getMyPartners = createServerFn({ method: "GET" })
     if (error) throw error;
     const gigs = (gigRows ?? []) as PartnerGigRow[];
 
-    const { data: escrowRows } = await supabase
-      .from("escrow_transactions")
-      .select("gig_id, state, bid_cents")
-      .in("gig_id", gigs.map((g) => g.id));
-    const escrows = (escrowRows ?? []).map((e) => ({ gig_id: e.gig_id, state: String(e.state), bid_cents: e.bid_cents })) as PartnerEscrowRow[];
+    const escrowRows = await inChunks(gigs.map((g) => g.id), (ids) =>
+      rowsOf(supabase.from("escrow_transactions").select("gig_id, state, bid_cents").in("gig_id", ids)),
+    );
+    const escrows = escrowRows.map((e) => ({ gig_id: e.gig_id, state: String(e.state), bid_cents: e.bid_cents })) as PartnerEscrowRow[];
 
     const partnerIds = gigs.map((g) => (relation === "customers" ? g.customer_id : g.assigned_helper_id));
     const profiles = await fetchProfilesByIds(supabase, partnerIds);
@@ -107,11 +107,10 @@ export const getPartnerDetail = createServerFn({ method: "GET" })
     // Die Adresse liefert die Datenbank nur, wo du sie sehen darfst (gig_locations, siehe Adressschutz).
     const withLocations = await attachGigLocations(supabase, gigRows);
 
-    const { data: escrowRows } = await supabase
-      .from("escrow_transactions")
-      .select("gig_id, state, bid_cents, paid_out_at")
-      .in("gig_id", withLocations.map((g) => g.id));
-    const escrowByGig = new Map((escrowRows ?? []).map((e) => [e.gig_id, e]));
+    const escrowRows = await inChunks(withLocations.map((g) => g.id), (ids) =>
+      rowsOf(supabase.from("escrow_transactions").select("gig_id, state, bid_cents, paid_out_at").in("gig_id", ids)),
+    );
+    const escrowByGig = new Map(escrowRows.map((e) => [e.gig_id, e]));
 
     const profiles = await fetchProfilesByIds(supabase, [partnerId]);
     const profile = profiles.get(partnerId);

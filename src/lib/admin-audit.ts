@@ -7,7 +7,7 @@
  * die Funktion bei Fehlern (der Eingriff selbst ist dann bereits geschehen).
  */
 
-type AuditMetadata = Record<string, string | number | boolean | null>;
+type AuditMetadata = Record<string, string | number | boolean | string[] | null>;
 
 interface AuditRpcClient {
   rpc: (

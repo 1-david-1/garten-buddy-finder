@@ -238,6 +238,18 @@ export const decideIdentityVerification = createServerFn({ method: "POST" })
       .eq("id", request.id);
     if (updateError) throw updateError;
 
+    // Ausweiskopie löschen (Datensparsamkeit) - bei Freigabe UND Ablehnung. Klappt es nicht, holt es der Aufräumlauf nach.
+    const docs = (request.documents ?? {}) as StoredDocuments;
+    const paths = Object.values(docs.files ?? {});
+    const { error: removeError } = paths.length > 0 ? await supabaseAdmin.storage.from(BUCKET).remove(paths) : { error: null };
+    if (removeError) console.error("[Ausweisprüfung] Kopie nicht gelöscht:", { request_id: request.id }, removeError);
+    else if (paths.length > 0) {
+      await supabaseAdmin
+        .from("verification_requests")
+        .update({ documents: { deletedAt: nowIso, ...(docs.consent ? { consent: docs.consent } : {}) } })
+        .eq("id", request.id);
+    }
+
     // Datensparsames Prüfergebnis: nur Status, geprüfte Rolle, Altersstatus, Datum, Verfahren.
     const [{ data: roleRows }, { data: guardianRow }] = await Promise.all([
       supabaseAdmin.from("user_roles").select("role").eq("user_id", request.user_id),
@@ -259,30 +271,13 @@ export const decideIdentityVerification = createServerFn({ method: "POST" })
         age_status: "adult",
         checked_at: nowIso,
         method: "id_document_review",
-        document_deleted_at: nowIso,
+        document_deleted_at: removeError ? null : nowIso,
       },
       { onConflict: "user_id" },
     );
 
-    // Ausweiskopie löschen (Datensparsamkeit) - bei Freigabe UND Ablehnung.
-    const docs = (request.documents ?? {}) as StoredDocuments;
-    const paths = Object.values(docs.files ?? {});
-    if (paths.length > 0) {
-      const { error: removeError } = await supabaseAdmin.storage.from(BUCKET).remove(paths);
-      if (!removeError) {
-        await supabaseAdmin
-          .from("verification_requests")
-          .update({ documents: { deletedAt: nowIso, ...(docs.consent ? { consent: docs.consent } : {}) } })
-          .eq("id", request.id);
-      }
-    }
-
-    await context.supabase.rpc("log_admin_action", {
-      _action: data.decision === "approve" ? "user.verify" : "user.verify_rejected",
-      _target_type: "user",
-      _target_id: request.user_id,
-      _metadata: null,
-    });
+    const { logAdminAction } = await import("@/lib/admin-audit");
+    await logAdminAction(context.supabase, data.decision === "approve" ? "user.verify" : "user.verify_rejected", "user", request.user_id, null);
 
     const approved = data.decision === "approve";
     await notifyUserByEmail({

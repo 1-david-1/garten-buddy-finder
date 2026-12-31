@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { inChunks } from "@/lib/chunks";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { ADDRESS_IN_TEXT_MESSAGE, containsStreetAddress } from "@/lib/gig-location";
@@ -23,6 +24,9 @@ export interface MessageItem {
 }
 
 const conversationIdSchema = z.object({ conversationId: z.string().uuid() });
+/** So viele Nachrichten auf einmal, ältere auf Knopfdruck. */
+export const MESSAGE_PAGE = 200;
+const messagesSchema = conversationIdSchema.extend({ before: z.string().datetime({ offset: true }).optional() });
 const sendMessageSchema = conversationIdSchema.extend({
   body: z
     .string()
@@ -91,85 +95,44 @@ export const getMyConversations = createServerFn({ method: "GET" })
     if (!conversations?.length)
       return { conversations: [] as ConversationSummary[] };
 
-    const conversationIds = conversations.map(
-      (conversation) => conversation.id,
-    );
-    const otherUserIds = conversations.map((conversation) =>
-      otherParticipant(conversation, userId),
-    );
-    const [
-      { data: profiles, error: profilesError },
-      { data: messages, error: messagesError },
-      { data: reads, error: readsError },
-    ] = await Promise.all([
-      supabase
-        .from("profiles")
-        .select("id, display_name")
-        .in("id", otherUserIds),
-      supabase
-        .from("messages")
-        .select("conversation_id, sender_id, body, created_at")
-        .in("conversation_id", conversationIds)
-        .order("created_at", { ascending: false }),
-      supabase
-        .from("conversation_reads")
-        .select("conversation_id, last_read_at")
-        .eq("user_id", userId)
-        .in("conversation_id", conversationIds),
+    const titles = async (table: "gigs" | "service_listings", ids: (string | null)[]) => {
+      const rows = await inChunks(ids.filter((id): id is string => !!id), async (part) => {
+        const { data, error: titleError } = await supabase.from(table).select("id, title").in("id", part);
+        if (titleError) throw titleError;
+        return data ?? [];
+      });
+      return new Map(rows.map((r) => [r.id, r.title]));
+    };
+    const [names, overview, gigTitles, listingTitles] = await Promise.all([
+      inChunks(conversations.map((c) => otherParticipant(c, userId)), async (part) => {
+        const { data, error: profilesError } = await supabase.from("profiles").select("id, display_name").in("id", part);
+        if (profilesError) throw profilesError;
+        return data ?? [];
+      }).then((rows) => new Map(rows.map((p) => [p.id, p.display_name]))),
+      // Letzte Nachricht und ungelesene je Chat zählt die Datenbank, statt alle Nachrichten hierher zu laden.
+      supabase.rpc("my_chat_overview").then(({ data, error: overviewError }) => {
+        if (overviewError) throw overviewError;
+        return new Map((data ?? []).map((row) => [row.conversation_id, row]));
+      }),
+      titles("gigs", conversations.map((c) => c.gig_id)),
+      titles("service_listings", conversations.map((c) => c.listing_id)),
     ]);
-    if (profilesError) throw profilesError;
-    if (messagesError) throw messagesError;
-    if (readsError) throw readsError;
-
-    const names = new Map(
-      (profiles ?? []).map((profile) => [profile.id, profile.display_name]),
-    );
-    const lastRead = new Map(
-      (reads ?? []).map((read) => [read.conversation_id, read.last_read_at]),
-    );
-    const perConversation = new Map<string, typeof messages>();
-    for (const message of messages ?? []) {
-      const current = perConversation.get(message.conversation_id) ?? [];
-      current.push(message);
-      perConversation.set(message.conversation_id, current);
-    }
 
     return {
-      conversations: await Promise.all(
-        conversations.map(async (conversation) => {
-          const conversationMessages =
-            perConversation.get(conversation.id) ?? [];
-          const latest = conversationMessages[0] ?? null;
-          const readAt = lastRead.get(conversation.id);
-          const unreadCount = conversationMessages.filter(
-            (message) =>
-              message.sender_id !== userId &&
-              (!readAt || new Date(message.created_at) > new Date(readAt)),
-          ).length;
-          const otherUserId = otherParticipant(conversation, userId);
-          return {
-            id: conversation.id,
-            lastMessageAt: conversation.last_message_at,
-            otherUser: {
-              id: otherUserId,
-              displayName: names.get(otherUserId) || "Unbekannt",
-            },
-            lastMessage: latest
-              ? {
-                  body: latest.body,
-                  senderId: latest.sender_id,
-                  createdAt: latest.created_at,
-                }
-              : null,
-            unreadCount,
-            contextLabel: await getContextLabel(
-              supabase,
-              conversation.gig_id,
-              conversation.listing_id,
-            ),
-          } satisfies ConversationSummary;
-        }),
-      ),
+      conversations: conversations.map((conversation): ConversationSummary => {
+        const latest = overview.get(conversation.id);
+        const gigTitle = gigTitles.get(conversation.gig_id ?? "");
+        const listingTitle = listingTitles.get(conversation.listing_id ?? "");
+        const otherUserId = otherParticipant(conversation, userId);
+        return {
+          id: conversation.id,
+          lastMessageAt: conversation.last_message_at,
+          otherUser: { id: otherUserId, displayName: names.get(otherUserId) || "Unbekannt" },
+          lastMessage: latest ? { body: latest.body, senderId: latest.sender_id, createdAt: latest.created_at } : null,
+          unreadCount: latest?.unread ?? 0,
+          contextLabel: gigTitle ? `Auftrag: ${gigTitle}` : listingTitle ? `Angebot: ${listingTitle}` : null,
+        };
+      }),
     };
   });
 
@@ -212,7 +175,7 @@ export const getConversationDetail = createServerFn({ method: "GET" })
 
 export const getConversationMessages = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .validator((data: unknown) => conversationIdSchema.parse(data))
+  .validator((data: unknown) => messagesSchema.parse(data))
   .handler(async ({ context, data }) => {
     const { supabase, userId } = context;
     const { data: conversation, error: conversationError } = await supabase
@@ -223,14 +186,17 @@ export const getConversationMessages = createServerFn({ method: "GET" })
     if (conversationError) throw conversationError;
     if (!conversation) throw new Error("Konversation nicht gefunden.");
     assertParticipant(conversation, userId);
-    const { data: messages, error } = await supabase
+    // Die neuesten zuerst holen: Die Datenbank liefert höchstens 1000 Zeilen, von vorn gelesen fehlten sonst die neuen.
+    let query = supabase
       .from("messages")
       .select("id, sender_id, body, created_at")
-      .eq("conversation_id", data.conversationId)
-      .order("created_at", { ascending: true });
+      .eq("conversation_id", data.conversationId);
+    if (data.before) query = query.lt("created_at", data.before);
+    const { data: messages, error } = await query.order("created_at", { ascending: false }).limit(MESSAGE_PAGE);
     if (error) throw error;
     return {
-      messages: (messages ?? []).map((message): MessageItem => ({
+      hasOlder: (messages ?? []).length === MESSAGE_PAGE,
+      messages: (messages ?? []).reverse().map((message): MessageItem => ({
         id: message.id,
         senderId: message.sender_id,
         body: message.body,
@@ -255,27 +221,19 @@ export const sendMessage = createServerFn({ method: "POST" })
     if (!conversation) throw new Error("Konversation nicht gefunden.");
     assertParticipant(conversation, userId);
 
-    // Adressschutz: Eine genaue Adresse darf im Chat erst genannt werden, wenn der Auftrag angenommen ist - und nur
-    // zwischen dem Auftraggeber und dem zugewiesenen Helfer dieses Auftrags.
+    // Adressschutz: Eine genaue Adresse darf im Chat erst genannt werden, wenn zwischen genau diesen beiden ein Auftrag
+    // zugesagt ist. Der Chat selbst muss nicht zu diesem Auftrag gehören (z. B. weil er auf der Angebotsseite begann).
     if (containsStreetAddress(data.body)) {
-      // (Typ von Hand, weil die generierten Typen die Tabelle conversations noch nicht kennen)
-      const convo = conversation as unknown as { participant_a: string; participant_b: string; gig_id: string | null };
-      let accepted = false;
-      if (convo.gig_id) {
-        const { data: gig } = await supabase
-          .from("gigs")
-          .select("status, assigned_helper_id, customer_id")
-          .eq("id", convo.gig_id)
-          .maybeSingle();
-        const parties = [convo.participant_a, convo.participant_b];
-        accepted =
-          !!gig &&
-          ["assigned", "in_progress", "completed"].includes(gig.status) &&
-          !!gig.assigned_helper_id &&
-          parties.includes(gig.assigned_helper_id) &&
-          parties.includes(gig.customer_id);
-      }
-      if (!accepted) throw new Error(ADDRESS_IN_TEXT_MESSAGE);
+      const parties = [conversation.participant_a, conversation.participant_b];
+      const { data: shared, error: sharedError } = await supabase
+        .from("gigs")
+        .select("id")
+        .in("customer_id", parties)
+        .in("assigned_helper_id", parties)
+        .in("status", ["assigned", "in_progress", "completed"])
+        .limit(1);
+      if (sharedError) throw sharedError;
+      if (!shared?.length) throw new Error(ADDRESS_IN_TEXT_MESSAGE);
     }
 
     // Bewusst ohne .single(): Verwirft die Datenbank die Nachricht (private Kontaktdaten in Chats mit Jugendlichen), kommt keine Zeile
@@ -370,6 +328,14 @@ export const markConversationRead = createServerFn({ method: "POST" })
       { onConflict: "conversation_id,user_id" },
     );
     if (error) throw error;
+    // Wer den Chat liest, hat auch die Hinweise in der Glocke dazu gesehen.
+    const { error: bellError } = await supabase
+      .from("notifications")
+      .update({ read_at: new Date().toISOString() })
+      .eq("user_id", userId)
+      .eq("link", `/messages/${data.conversationId}`)
+      .is("read_at", null);
+    if (bellError) console.error("[chat] Hinweise nicht als gelesen markiert:", bellError.message);
     return { success: true };
   });
 

@@ -49,8 +49,8 @@ export const changeGuardianEmailFn = createServerFn({ method: "POST" })
     const { enforceUserRateLimit } = await import("@/lib/server/rate-limit.server");
     await enforceUserRateLimit(context.userId, "guardian_email_change", 5, 3600);
     const { changeGuardianEmail } = await import("@/lib/server/guardian.server");
-    await changeGuardianEmail(context.userId, data.email);
-    return { ok: true as const };
+    const { emailSent } = await changeGuardianEmail(context.userId, data.email);
+    return { ok: true as const, emailSent };
   });
 
 // ---- Einladung (öffentlich lesen, Annehmen nur angemeldet) -----------------

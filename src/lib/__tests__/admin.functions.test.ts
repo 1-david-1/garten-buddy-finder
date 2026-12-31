@@ -1,192 +1,99 @@
-import { describe, it, expect } from "vitest";
+/* eslint-disable @typescript-eslint/no-explicit-any */
+// Admin-Bereich: die echten Serverfunktionen gegen die Test-Datenbank.
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { P, S, gig, login, seed } from "./helpers/server-world";
+import { createTestDb, type TestDb } from "./helpers/test-db";
+vi.mock("@tanstack/react-start", async () => (await import("./helpers/server-world")).startMock());
+vi.mock("@/integrations/supabase/client.server", async () => ({ supabaseAdmin: (await import("./helpers/server-world")).supabaseAdmin }));
+vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
 
-describe("admin.functions", () => {
-  describe("getAdminOverview", () => {
-    it("should count active gigs by status correctly", () => {
-      const activeStatuses = new Set([
-        "open",
-        "negotiating",
-        "assigned",
-        "in_progress",
-      ]);
-      const gigs = [
-        { status: "open" },
-        { status: "negotiating" },
-        { status: "completed" },
-        { status: "cancelled" },
-        { status: "assigned" },
-      ];
-      const activeGigs = gigs.filter((g) =>
-        activeStatuses.has(g.status),
-      ).length;
+const { C, V, H, Y, A } = P;
+let t: TestDb, day: string;
+beforeAll(async () => {
+  t = await createTestDb();
+  day = await seed(t);
+}, 120_000);
+beforeEach(() => {
+  S.fail = null;
+  login(A);
+});
+const admin = () => import("../admin.functions");
+const verifiedAt = async (u: string) => (await t.sys("select verified_at from profiles where id=$1", [u]))[0].verified_at;
 
-      expect(activeGigs).toBe(3);
-    });
-
-    it("should only sum gross volume and fees for paid_out escrow rows", () => {
-      const escrow = [
-        {
-          bid_cents: 10000,
-          customer_fee_cents: 500,
-          helper_fee_cents: 300,
-          state: "paid_out",
-        },
-        {
-          bid_cents: 5000,
-          customer_fee_cents: 200,
-          helper_fee_cents: 100,
-          state: "held",
-        },
-        {
-          bid_cents: 8000,
-          customer_fee_cents: 400,
-          helper_fee_cents: 250,
-          state: "paid_out",
-        },
-      ];
-      const paidOut = escrow.filter((e) => e.state === "paid_out");
-      const grossVolumeCents = paidOut.reduce((s, e) => s + e.bid_cents, 0);
-      const platformFeesCents = paidOut.reduce(
-        (s, e) => s + e.customer_fee_cents + e.helper_fee_cents,
-        0,
-      );
-
-      expect(grossVolumeCents).toBe(18000);
-      expect(platformFeesCents).toBe(1450);
-    });
-
-    it("should count open disputes from escrow state", () => {
-      const escrow = [
-        { state: "disputed" },
-        { state: "held" },
-        { state: "disputed" },
-      ];
-      const openDisputes = escrow.filter((e) => e.state === "disputed").length;
-
-      expect(openDisputes).toBe(2);
-    });
-
-    it("should bucket helper vs customer roles for the users KPI", () => {
-      const helperRoleSet = new Set([
-        "helper_youth",
-        "helper_adult",
-        "helper_pro",
-      ]);
-      const roles = [
-        { user_id: "a", role: "customer" },
-        { user_id: "b", role: "helper_pro" },
-        { user_id: "c", role: "helper_youth" },
-        { user_id: "b", role: "customer" }, // same user can hold both roles
-      ];
-      const helperIds = new Set(
-        roles.filter((r) => helperRoleSet.has(r.role)).map((r) => r.user_id),
-      );
-      const customerIds = new Set(
-        roles.filter((r) => r.role === "customer").map((r) => r.user_id),
-      );
-
-      expect(helperIds.size).toBe(2);
-      expect(customerIds.size).toBe(2);
-    });
+describe("Übersicht", () => {
+  it("zählt Anfragen, die auf den Helfer warten, als aktiv und führt sie einzeln auf", async () => {
+    const before = await (await admin()).getAdminOverview();
+    await gig(C, day, { status: "pending_helper", assigned_helper_id: H });
+    const after = await (await admin()).getAdminOverview();
+    expect(after.kpis.activeGigs).toBe(before.kpis.activeGigs + 1);
+    expect(after.gigStatusBreakdown.find((s) => s.status === "pending_helper")?.count).toBe(1);
+    expect(after.kpis.totalUsers).toBe(8);
+    expect(after.kpis.totalHelpers).toBe(2);
   });
-
-  describe("adjustTrustScore", () => {
-    it("should clamp the trust score to a maximum of 100", () => {
-      const current = 98;
-      const delta = 5;
-      const nextScore = Math.max(0, Math.min(100, current + delta));
-
-      expect(nextScore).toBe(100);
-    });
-
-    it("should clamp the trust score to a minimum of 0", () => {
-      const current = 3;
-      const delta = -10;
-      const nextScore = Math.max(0, Math.min(100, current + delta));
-
-      expect(nextScore).toBe(0);
-    });
-
-    it("should apply a normal in-range delta unchanged", () => {
-      const current = 50;
-      const delta = -5;
-      const nextScore = Math.max(0, Math.min(100, current + delta));
-
-      expect(nextScore).toBe(45);
-    });
+  it("ordnet Anmeldungen dem deutschen Kalendertag zu", async () => {
+    const { growthChart } = await (await admin()).getAdminOverview();
+    expect(growthChart).toHaveLength(14);
+    expect(growthChart.at(-1)?.signups).toBe(8);
+    expect(growthChart.at(-1)?.label).toBe(new Date().toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", timeZone: "Europe/Berlin" }));
   });
+});
 
-  describe("setUserVerified", () => {
-    it("should set verified_at to null when unverifying", () => {
-      const input = { verified: false };
-      const verifiedAt = input.verified ? new Date().toISOString() : null;
-
-      expect(verifiedAt).toBeNull();
-    });
-
-    it("should set verified_at to an ISO timestamp when verifying", () => {
-      const input = { verified: true };
-      const verifiedAt = input.verified ? new Date().toISOString() : null;
-
-      expect(verifiedAt).not.toBeNull();
-      expect(new Date(verifiedAt as string).toString()).not.toBe(
-        "Invalid Date",
-      );
-    });
+describe("Listen", () => {
+  it("Nutzer kommen vollständig, Jugendliche mit den Daten der Eltern", async () => {
+    const { users } = await (await admin()).getAdminUsers();
+    expect(users).toHaveLength(8);
+    expect(users.find((u) => u.id === Y)?.youthDetails?.guardianAccountEmail).toBe("g@test.de");
   });
-
-  describe("updateAdminSetting", () => {
-    it("should accept boolean, number, string and string[] values", () => {
-      const values: Array<string | number | boolean | string[]> = [
-        true,
-        42,
-        "hello",
-        ["a@example.com", "b@example.com"],
-      ];
-      for (const v of values) {
-        const isValid =
-          typeof v === "boolean" ||
-          typeof v === "number" ||
-          typeof v === "string" ||
-          (Array.isArray(v) && v.every((x) => typeof x === "string"));
-        expect(isValid).toBe(true);
-      }
-    });
+  it("Aufträge lassen sich nach „Wartet auf Helfer“ filtern", async () => {
+    await gig(C, day);
+    const { gigs, truncated } = await (await admin()).getAdminGigs({ data: { status: "pending_helper" } });
+    expect(gigs.map((g) => g.status)).toEqual(["pending_helper"]);
+    expect(truncated).toBe(false);
   });
+  it("alte offene Meldungen verschwinden nicht hinter neuen erledigten", async () => {
+    await t.sys("insert into user_reports(reporter_id,reported_user_id,reason,created_at) values($1,$2,'other',now()-interval '1 year')", [C, H]);
+    await t.db.exec(`insert into user_reports(reporter_id,reported_user_id,reason,status) select '${V}','${H}','other','dismissed' from generate_series(1,105)`);
+    const { items } = await (await import("../safety.functions")).listReports();
+    expect(items[0].status).toBe("open");
+    expect(items).toHaveLength(101);
+  });
+});
 
-  describe("getAdminGigs", () => {
-    it("should merge negotiation counts per gig", () => {
-      const negotiations = [
-        { gig_id: "g1" },
-        { gig_id: "g1" },
-        { gig_id: "g2" },
-      ];
-      const negotiationCountByGig = new Map<string, number>();
-      for (const n of negotiations) {
-        negotiationCountByGig.set(
-          n.gig_id,
-          (negotiationCountByGig.get(n.gig_id) ?? 0) + 1,
-        );
-      }
+describe("Vertrauenswert", () => {
+  it("bleibt zwischen 0 und 100 und steht im Protokoll", async () => {
+    const { adjustTrustScore } = await admin();
+    expect((await adjustTrustScore({ data: { userId: H, delta: 100 } })).trustScore).toBe(100);
+    expect((await adjustTrustScore({ data: { userId: H, delta: -100 } })).trustScore).toBe(0);
+    expect((await adjustTrustScore({ data: { userId: H, delta: 40 } })).trustScore).toBe(40);
+    expect(await t.sys("select 1 from admin_audit_log where action='user.adjust_trust_score' and target_id=$1", [H])).toHaveLength(3);
+  });
+});
 
-      expect(negotiationCountByGig.get("g1")).toBe(2);
-      expect(negotiationCountByGig.get("g2")).toBe(1);
-      expect(negotiationCountByGig.get("g3")).toBeUndefined();
-    });
+describe("Verifizierung", () => {
+  it("nicht ohne geprüften Ausweis", async () => {
+    const { setUserVerified } = await admin();
+    await setUserVerified({ data: { userId: C, verified: false } });
+    expect(await verifiedAt(C)).toBeNull();
+    await expect(setUserVerified({ data: { userId: C, verified: true } })).rejects.toThrow(/Ausweis/);
+    expect(await verifiedAt(C)).toBeNull();
+  });
+  it("eine zurückgenommene Prüfung kommt nicht mit einem Klick wieder", async () => {
+    const { setUserVerified } = await admin();
+    await setUserVerified({ data: { userId: V, verified: false } });
+    await expect(setUserVerified({ data: { userId: V, verified: true } })).rejects.toThrow(/Ausweis/);
+  });
+  it("nicht, solange ein neuer Ausweis auf die Prüfung wartet", async () => {
+    await t.sys("update verification_results set status='verified' where user_id=$1", [V]);
+    await t.sys("insert into verification_requests(user_id,kind,status) values($1,'identity','pending')", [V]);
+    await expect((await admin()).setUserVerified({ data: { userId: V, verified: true } })).rejects.toThrow(/neuer Ausweis/);
+  });
+});
 
-    it("should filter by status unless 'all' is requested", () => {
-      const gigs = [
-        { status: "open" },
-        { status: "completed" },
-        { status: "open" },
-      ];
-      const filterStatus: string = "open";
-      const filtered =
-        filterStatus === "all"
-          ? gigs
-          : gigs.filter((g) => g.status === filterStatus);
-
-      expect(filtered).toHaveLength(2);
-    });
+describe("Einstellungen", () => {
+  it("nimmt nur passende Werte an", async () => {
+    const { updateAdminSetting } = await admin();
+    await expect(updateAdminSetting({ data: { key: "max_gig_budget_cents", value: 5 } })).rejects.toThrow(/Betrag/);
+    await expect(updateAdminSetting({ data: { key: "maintenance_mode", value: "ja" } })).rejects.toThrow(/nicht möglich/);
+    expect(await updateAdminSetting({ data: { key: "max_gig_budget_cents", value: 90_000 } })).toEqual({ ok: true });
   });
 });

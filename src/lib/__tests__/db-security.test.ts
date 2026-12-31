@@ -321,8 +321,8 @@ describe("Schutz von Jugendlichen", () => {
   });
   it("Angebote von Jugendlichen sieht ein ungeprüftes Konto nicht", async () => {
     await sys("insert into service_listings(helper_id,title,service_type,listing_type,price_cents,status) values($1,'Laub','sonstiges','fixed_price',1000,'active')", [Y]);
-    expect(await as(N, "select * from service_listings")).toHaveLength(0);
-    expect(await as(V, "select * from service_listings")).toHaveLength(1);
+    expect(await as(N, "select id from service_listings")).toHaveLength(0);
+    expect(await as(V, "select id from service_listings")).toHaveLength(1);
   });
   it("Preisvorschlag an Jugendliche nur nach persönlichem Abgleich", async () => {
     const [l] = await sys("insert into service_listings(helper_id,title,service_type,listing_type,price_cents,status) values($1,'Laub','sonstiges','negotiable',1000,'active') returning id", [Y]);
@@ -417,9 +417,9 @@ describe("Rechte allgemein", () => {
       and has_function_privilege('authenticated',p.oid,'execute')
       and not exists(select 1 from pg_depend d where d.objid=p.oid and d.deptype='e') order by 1`);
     expect(fns.map((f) => f.proname)).toEqual([
-      "accept_service_offer", "can_place_bid", "can_publish_listing", "can_view_gig_location", "can_view_person", "cancel_gig", "close_service_offer",
+      "accept_negotiation", "accept_service_offer", "can_place_bid", "can_publish_listing", "can_view_gig_location", "can_view_person", "cancel_gig", "close_service_offer",
       "complete_gig_and_release", "counter_service_offer", "end_auction_listing", "get_public_settings", "has_role", "is_helper",
-      "log_admin_action", "make_service_offer", "place_auction_bid", "propose_gig_date", "propose_reschedule",
+      "log_admin_action", "make_service_offer", "my_chat_overview", "place_auction_bid", "propose_gig_date", "propose_reschedule",
       "purchase_service_listing", "purchase_with_schedule", "respond_reschedule", "respond_to_booking", "strip_unsafe_chars",
       "withdraw_reschedule",
     ]);

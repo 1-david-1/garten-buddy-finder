@@ -66,8 +66,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           }
           // Auch beim Anmelden: Die zuletzt offene Seite wandert erst beim Verlassen in den Speicher des Routers.
           router.clearCache();
-          // In einem anderen Tab abgemeldet: Der Seitenschutz läuft neu und schließt offene persönliche Seiten.
-          if (previousId && !nextId && !signingOut.current) void router.invalidate();
+          // In einem anderen Tab abgemeldet oder als jemand anderes angemeldet: Der Seitenschutz läuft neu und schließt
+          // offene persönliche Seiten samt halb ausgefüllter Formulare.
+          if (previousId && (nextId || !signingOut.current)) void router.invalidate();
         }
         const address = addressOf(s?.user.user_metadata);
         if (address) setAddress(address);

@@ -1,3 +1,5 @@
+import { onVacation } from "@/lib/vacation";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { createServerFn } from "@tanstack/react-start";
 import { rpcError } from "@/lib/rpc-errors";
@@ -11,10 +13,6 @@ import {
   parseInput,
   rebidSchema,
 } from "@/lib/validation";
-import {
-  PLATFORM_FEE_CUSTOMER_RATE,
-  PLATFORM_FEE_HELPER_RATE,
-} from "@/lib/platform-fees";
 
 export interface NegotiationInput {
   gigId: string;
@@ -59,11 +57,11 @@ export const createBid = createServerFn({ method: "POST" })
 
     const { data: helperProfile, error: profileError } = await supabase
       .from("profiles")
-      .select("display_name, vacation_mode")
+      .select("display_name, vacation_mode, vacation_return_date")
       .eq("id", userId)
       .maybeSingle();
     if (profileError) throw profileError;
-    if (helperProfile?.vacation_mode) {
+    if (helperProfile && onVacation(helperProfile)) {
       throw new Error(
         "Du hast den Urlaubsmodus aktiviert und kannst aktuell keine Gebote abgeben.",
       );
@@ -228,13 +226,20 @@ async function reopenGigIfNoActiveBids(
   supabaseAdmin: Awaited<ReturnType<typeof loadNegotiation>>["supabaseAdmin"],
   gigId: string,
 ) {
-  const { count } = await supabaseAdmin
+  const { count, error } = await supabaseAdmin
     .from("negotiations")
     .select("id", { count: "exact", head: true })
     .eq("gig_id", gigId)
     .in("status", ["pending", "countered"]);
+  // Ohne Antwort der Datenbank wissen wir nicht, ob noch Gebote offen sind: dann nichts ändern.
+  if (error) throw error;
   if (!count) {
-    await supabaseAdmin.from("gigs").update({ status: "open" }).eq("id", gigId).eq("status", "negotiating");
+    const { error: openError } = await supabaseAdmin
+      .from("gigs")
+      .update({ status: "open" })
+      .eq("id", gigId)
+      .eq("status", "negotiating");
+    if (openError) throw openError;
   }
 }
 
@@ -282,72 +287,29 @@ async function assertMayNegotiate(
 }
 
 /**
- * Preis vereinbart: Verhandlung beenden, Helfer zuweisen (wartet auf die finale Bestätigung / Eltern-Freigabe
- * bei Jugendlichen), Zahlungsvorgang anlegen und alle übrigen Gebote auf diesen Auftrag schließen.
+ * Preis vereinbart: Die Datenbank beendet die Verhandlung, weist den Helfer zu (wartet auf die finale Bestätigung / Eltern-Freigabe
+ * bei Jugendlichen), legt den Zahlungsvorgang an und schließt alle übrigen Gebote - alles oder nichts. Der Aufruf läuft mit dem Zugang
+ * der annehmenden Person, damit Terminkonflikte und Jugendschutz schon hier auffallen.
  */
 async function finalizeAgreement(
+  supabase: SupabaseClient<Database>,
   ctx: Awaited<ReturnType<typeof loadNegotiation>>,
   amountCents: number,
 ): Promise<void> {
   const { supabaseAdmin, n, gig } = ctx;
 
-  const { data: claimed } = await supabaseAdmin
+  const { data, error } = await supabase.rpc("accept_negotiation", { p_negotiation_id: n.id, p_expected_cents: amountCents });
+  if (error) throw rpcError(error);
+  const { acceptedAt } = data as { acceptedAt: string };
+
+  // Die Vereinbarung steht. Ein Fehler beim Benachrichtigen darf sie nicht als gescheitert erscheinen lassen.
+  const { data: others, error: othersError } = await supabaseAdmin
     .from("negotiations")
-    .update({ status: "accepted" })
-    .eq("id", n.id)
-    .in("status", ["pending", "countered"])
-    .select("id");
-  if (!claimed || claimed.length === 0) throw new Error(CHANGED_MSG);
-
-  const { data: assigned, error: gigError } = await supabaseAdmin
-    .from("gigs")
-    .update({ assigned_helper_id: n.helper_id, status: "pending_helper", budget_cents: amountCents })
-    .eq("id", n.gig_id)
-    .in("status", ["open", "negotiating"])
-    .select("id");
-  if (gigError || !assigned || assigned.length === 0) {
-    // Auftrag ist nicht mehr offen (z. B. schon vergeben) oder eine Regel in der Datenbank (Jugendschutz,
-    // Sperre, Verifizierung) lehnt die Zuweisung ab: Verhandlung wieder zurückstellen und den
-    // echten Grund melden (vorher kam immer "nicht mehr offen", auch bei Jugendschutz-Ablehnung).
-    await supabaseAdmin.from("negotiations").update({ status: n.status }).eq("id", n.id);
-    if (gigError) throw rpcError(gigError);
-    throw new Error("Dieser Auftrag ist nicht mehr offen und wurde bereits vergeben oder beendet.");
-  }
-
-  const { data: existingEscrow } = await supabaseAdmin
-    .from("escrow_transactions")
-    .select("id")
+    .select("helper_id")
     .eq("gig_id", n.gig_id)
-    .maybeSingle();
-  const fees = {
-    customer_fee_cents: Math.round(amountCents * PLATFORM_FEE_CUSTOMER_RATE),
-    helper_fee_cents: Math.round(amountCents * PLATFORM_FEE_HELPER_RATE),
-  };
-  if (existingEscrow) {
-    await supabaseAdmin
-      .from("escrow_transactions")
-      .update({ helper_id: n.helper_id, bid_cents: amountCents, ...fees })
-      .eq("id", existingEscrow.id);
-  } else {
-    const { error: escrowError } = await supabaseAdmin.from("escrow_transactions").insert({
-      gig_id: n.gig_id,
-      customer_id: gig.customer_id,
-      helper_id: n.helper_id,
-      bid_cents: amountCents,
-      ...fees,
-      state: "pending",
-    });
-    if (escrowError) throw escrowError;
-  }
-
-  // Alle übrigen offenen Gebote auf diesen Auftrag sind erledigt.
-  const { data: others } = await supabaseAdmin
-    .from("negotiations")
-    .update({ status: "declined" })
-    .eq("gig_id", n.gig_id)
-    .neq("id", n.id)
-    .in("status", ["pending", "countered"])
-    .select("helper_id");
+    .eq("status", "declined")
+    .gte("updated_at", acceptedAt);
+  if (othersError) console.error("[Gebot] Übrige Bieter nicht benachrichtigt:", { gig_id: n.gig_id }, othersError);
   for (const o of others ?? []) {
     await notify(
       o.helper_id,
@@ -422,7 +384,7 @@ export const acceptBid = createServerFn({ method: "POST" })
     if (n.status !== "pending") throw new Error(CHANGED_MSG);
 
     await assertMayNegotiate(ctx, n.bid_cents, context.userId);
-    await finalizeAgreement(ctx, n.bid_cents);
+    await finalizeAgreement(context.supabase, ctx, n.bid_cents);
 
     await notify(
       n.helper_id,
@@ -452,7 +414,7 @@ export const acceptCounter = createServerFn({ method: "POST" })
     if (n.status !== "countered" || n.counter_bid_cents == null) throw new Error(CHANGED_MSG);
 
     await assertMayNegotiate(ctx, n.counter_bid_cents, context.userId);
-    await finalizeAgreement(ctx, n.counter_bid_cents);
+    await finalizeAgreement(context.supabase, ctx, n.counter_bid_cents);
 
     await notify(
       gig.customer_id,
@@ -672,38 +634,40 @@ export const getMyRequests = createServerFn({ method: "GET" })
     const { userId } = context;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-    const [{ data: negotiations }, { data: approvals }] = await Promise.all([
-      supabaseAdmin
+    const { inChunks, rowsOf } = await import("@/lib/chunks");
+    const [negotiations, approvals] = await Promise.all([
+      rowsOf(supabaseAdmin
         .from("negotiations")
         .select("id, gig_id, bid_cents, counter_bid_cents, message, status, created_at")
         .eq("helper_id", userId)
         .order("created_at", { ascending: false })
-        .limit(100),
-      supabaseAdmin
+        .limit(100)),
+      rowsOf(supabaseAdmin
         .from("youth_offer_approvals")
         .select("id, gig_id, bid_cents, message, status, expires_at, created_at")
         .eq("child_id", userId)
         .eq("kind", "bid")
         .in("status", ["pending", "declined", "expired"])
         .order("created_at", { ascending: false })
-        .limit(50),
+        .limit(50)),
     ]);
 
-    const gigIds = Array.from(
-      new Set([...(negotiations ?? []).map((n) => n.gig_id), ...(approvals ?? []).map((a) => a.gig_id as string)]),
-    );
+    const gigIds = [...negotiations.map((n) => n.gig_id), ...approvals.map((a) => a.gig_id as string)];
     if (gigIds.length === 0) return [];
 
-    const { data: gigs } = await supabaseAdmin
-      .from("gigs")
-      .select("id, title, service_type, status, scheduled_at, customer_id, budget_cents")
-      .in("id", gigIds);
-    const gigById = new Map((gigs ?? []).map((g) => [g.id, g]));
-    const customerIds = Array.from(new Set((gigs ?? []).map((g) => g.customer_id)));
-    const { data: profiles } = customerIds.length
-      ? await supabaseAdmin.from("profiles").select("id, display_name").in("id", customerIds)
-      : { data: [] as { id: string; display_name: string | null }[] };
-    const nameById = new Map((profiles ?? []).map((p) => [p.id, p.display_name?.trim() || "Kunde"]));
+    const gigs = await inChunks(gigIds, (ids) =>
+      rowsOf(
+        supabaseAdmin
+          .from("gigs")
+          .select("id, title, service_type, status, scheduled_at, customer_id, budget_cents")
+          .in("id", ids),
+      ),
+    );
+    const gigById = new Map(gigs.map((g) => [g.id, g]));
+    const profiles = await inChunks(gigs.map((g) => g.customer_id), (ids) =>
+      rowsOf(supabaseAdmin.from("profiles").select("id, display_name").in("id", ids)),
+    );
+    const nameById = new Map(profiles.map((p) => [p.id, p.display_name?.trim() || "Kunde"]));
 
     const base = (gigId: string) => {
       const g = gigById.get(gigId);
@@ -719,7 +683,7 @@ export const getMyRequests = createServerFn({ method: "GET" })
     };
 
     const items: HelperRequestItem[] = [];
-    for (const n of negotiations ?? []) {
+    for (const n of negotiations) {
       items.push({
         id: n.id,
         source: "negotiation",
@@ -734,7 +698,7 @@ export const getMyRequests = createServerFn({ method: "GET" })
       });
     }
     const now = Date.now();
-    for (const a of approvals ?? []) {
+    for (const a of approvals) {
       const expired = a.status === "pending" && a.expires_at && new Date(a.expires_at).getTime() < now;
       items.push({
         id: a.id,

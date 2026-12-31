@@ -76,4 +76,10 @@ describe("SQL-Tests aus supabase/tests", () => {
       expect(passes.length).toBeGreaterThan(5);
     }, 120_000);
   }
+
+  it("contact_detection_parity.sql: Die Datenbank erkennt Kontaktdaten wie die App", async () => {
+    const { db } = await createTestDb();
+    await db.exec(readFileSync(resolve(dir, "contact_detection_parity.sql"), "utf-8"));
+    await db.close();
+  }, 120_000);
 });

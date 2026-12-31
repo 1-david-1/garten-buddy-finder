@@ -6,8 +6,10 @@ import { loadUser } from "@/lib/current-user";
 import { GuestClient } from "@/lib/guest-client";
 
 const user = { id: "u" };
+const signOut = vi.fn(async () => ({ error: null }));
 const auth = (error: unknown, session: unknown = null) =>
   ({
+    signOut,
     getUser: async () => ({ data: { user: error ? null : user }, error }),
     getSession: async () => ({ data: { session }, error: null }),
   }) as never;
@@ -23,6 +25,9 @@ describe("Wer ist angemeldet?", () => {
     expect(await loadUser(auth({ ...offline, status: 503 }, { user }))).toBe(
       user,
     );
+    // Zu viele Anfragen: auch kein Grund, jemanden abzumelden
+    expect(await loadUser(auth({ name: "AuthApiError", status: 429 }, { user }))).toBe(user);
+    expect(signOut).not.toHaveBeenCalled();
   });
   it("meldet ab, wenn der Server die Anmeldung ablehnt", async () => {
     expect(
@@ -33,6 +38,8 @@ describe("Wer ist angemeldet?", () => {
         ),
       ),
     ).toBeNull();
+    // Auch auf dem Gerät, sonst schickt die Anmeldeseite sofort wieder zurück
+    expect(signOut).toHaveBeenCalledWith({ scope: "local" });
     expect(
       await loadUser(auth({ name: "AuthSessionMissingError", status: 400 })),
     ).toBeNull();

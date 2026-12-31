@@ -103,8 +103,8 @@ describe("Auslösen des Löschlaufs", () => {
     const background: Promise<unknown>[] = [];
     const request = Object.assign(new Request("https://app.test/"), { waitUntil: (p: Promise<unknown>) => void background.push(p) });
     await server.fetch(request, undefined, undefined);
-    expect(background).toHaveLength(1);
-    await background[0];
+    expect(background).toHaveLength(2); // Löschfristen und fällige Auktionen
+    await Promise.all(background);
     expect(state.removed).toEqual(["abbruch/sub/identity_id.jpg"]);
   });
 });

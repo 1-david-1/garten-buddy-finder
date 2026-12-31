@@ -1068,17 +1068,31 @@ const INTL_LOCALE: Record<Locale, string> = { de: "de-DE", en: "en-GB" };
 const STORAGE_KEY = "greenmatch.locale";
 const ADDRESS_KEY = "greenmatch.address";
 
+/** Blockiert der Browser Websitedaten, wirft schon der Zugriff. Dann gilt die Auswahl nur bis zum Neuladen. */
+function readStored(key: string): string | null {
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+function store(key: string, value: string | null) {
+  try {
+    if (value === null) window.localStorage.removeItem(key);
+    else window.localStorage.setItem(key, value);
+  } catch {
+    // siehe readStored
+  }
+}
+
 export function I18nProvider({ children }: { children: ReactNode }) {
   const [locale, setLocaleState] = useState<Locale>("de");
   const [address, setAddressState] = useState<Address | null>(null);
 
   useEffect(() => {
-    const saved =
-      typeof window !== "undefined"
-        ? window.localStorage.getItem(STORAGE_KEY)
-        : null;
+    const saved = readStored(STORAGE_KEY);
     if (saved === "de" || saved === "en") setLocaleState(saved);
-    const form = window.localStorage.getItem(ADDRESS_KEY);
+    const form = readStored(ADDRESS_KEY);
     if (isAddress(form)) setAddressState(form);
   }, []);
 
@@ -1089,14 +1103,12 @@ export function I18nProvider({ children }: { children: ReactNode }) {
 
   const setLocale = (l: Locale) => {
     setLocaleState(l);
-    if (typeof window !== "undefined")
-      window.localStorage.setItem(STORAGE_KEY, l);
+    store(STORAGE_KEY, l);
   };
 
   const setAddress = useCallback((a: Address | null) => {
     setAddressState(a);
-    if (a) window.localStorage.setItem(ADDRESS_KEY, a);
-    else window.localStorage.removeItem(ADDRESS_KEY);
+    store(ADDRESS_KEY, a);
   }, []);
 
   // Gleichbleibend, solange Sprache und Anrede gleich bleiben: So dürfen t und tm in Abhängigkeitslisten stehen.

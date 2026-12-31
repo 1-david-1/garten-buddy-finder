@@ -1,5 +1,7 @@
+import { onVacation } from "@/lib/vacation";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { allRows } from "@/lib/chunks";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { attachGigLocations, fetchGigLocations, GIG_PUBLIC_COLUMNS } from "@/lib/gig-location";
 import { berlinDayFrom, berlinParts, berlinWallTimeToDate } from "@/lib/berlin-time";
@@ -19,7 +21,7 @@ export const getHelperDashboard = createServerFn({ method: "GET" })
       privateRes,
       gigsRes,
       pendingGigsRes,
-      escrowRes,
+      escrow,
       reviewsRes,
       earningsRes,
       agendaRes,
@@ -54,14 +56,18 @@ export const getHelperDashboard = createServerFn({ method: "GET" })
         .eq("assigned_helper_id", userId)
         .eq("status", "pending_helper")
         .order("created_at", { ascending: false }),
-      supabase
-        .from("escrow_transactions")
-        .select(
-          "id, gig_id, bid_cents, helper_fee_cents, state, paid_out_at, created_at",
-        )
-        .eq("helper_id", userId)
-        .order("created_at", { ascending: false })
-        .limit(90),
+      // Alle Zahlungen: Offene Beträge und Monatssummen wären sonst bei vielen Aufträgen zu klein.
+      allRows((from, to) =>
+        supabase
+          .from("escrow_transactions")
+          .select(
+            "id, gig_id, bid_cents, helper_fee_cents, state, paid_out_at, created_at",
+          )
+          .eq("helper_id", userId)
+          .order("created_at", { ascending: false })
+          .order("id")
+          .range(from, to),
+      ),
       supabase.from("reviews").select("rating").eq("helper_id", userId).eq("direction", "customer_to_helper"),
       supabase
         .from("earnings_tracker")
@@ -97,7 +103,6 @@ export const getHelperDashboard = createServerFn({ method: "GET" })
     if (privateRes.error) throw privateRes.error;
     if (gigsRes.error) throw gigsRes.error;
     if (pendingGigsRes.error) throw pendingGigsRes.error;
-    if (escrowRes.error) throw escrowRes.error;
     if (reviewsRes.error) throw reviewsRes.error;
     if (earningsRes.error) throw earningsRes.error;
     if (agendaRes.error) throw agendaRes.error;
@@ -107,7 +112,6 @@ export const getHelperDashboard = createServerFn({ method: "GET" })
     const gigs = gigsRes.data ?? [];
     const pendingGigs = pendingGigsRes.data ?? [];
     const agenda = agendaRes.data ?? [];
-    const escrow = escrowRes.data ?? [];
     const reviews = reviewsRes.data ?? [];
 
     // Genaue Adresse: nur für Aufträge, die der Helfer angenommen hat (Status assigned / in_progress).
@@ -154,30 +158,26 @@ export const getHelperDashboard = createServerFn({ method: "GET" })
       e.bid_cents - e.helper_fee_cents;
 
     const now = Date.now();
-    const DAY = 86_400_000;
-    const last7Total = paidOut
-      .filter((e) => now - new Date(e.paid_out_at!).getTime() <= 7 * DAY)
-      .reduce((s, e) => s + netCentsOf(e), 0);
-    const prev7Total = paidOut
-      .filter((e) => {
-        const age = now - new Date(e.paid_out_at!).getTime();
-        return age > 7 * DAY && age <= 14 * DAY;
-      })
-      .reduce((s, e) => s + netCentsOf(e), 0);
+    const dayStartAt = (offset: number) => {
+      const day = berlinDayFrom(new Date(now), offset);
+      return berlinWallTimeToDate(day.year, day.month, day.day, 0, 0).getTime();
+    };
+    const paidBetween = (from: number, to: number) =>
+      paidOut
+        .filter((e) => {
+          const t = new Date(e.paid_out_at!).getTime();
+          return t >= from && t < to;
+        })
+        .reduce((s, e) => s + netCentsOf(e), 0);
+    // Dieselben sieben Kalendertage wie im Diagramm, damit Summe und Trend dazu passen
+    const last7Total = paidBetween(dayStartAt(-6), dayStartAt(1));
+    const prev7Total = paidBetween(dayStartAt(-13), dayStartAt(-6));
 
     const dayLabels = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
     // Letzte 7 Tage nach deutscher Ortszeit (Tagesgrenze = Mitternacht in Deutschland, nicht in UTC)
     const chart = Array.from({ length: 7 }, (_, i) => {
       const day = berlinDayFrom(new Date(now), -(6 - i));
-      const next = berlinDayFrom(new Date(now), -(6 - i) + 1);
-      const dayStart = berlinWallTimeToDate(day.year, day.month, day.day, 0, 0).getTime();
-      const dayEnd = berlinWallTimeToDate(next.year, next.month, next.day, 0, 0).getTime();
-      const cents = paidOut
-        .filter((e) => {
-          const t = new Date(e.paid_out_at!).getTime();
-          return t >= dayStart && t < dayEnd;
-        })
-        .reduce((s, e) => s + netCentsOf(e), 0);
+      const cents = paidBetween(dayStartAt(i - 6), dayStartAt(i - 5));
       return {
         label: dayLabels[day.isoWeekday % 7],
         euros: cents / 100,
@@ -238,13 +238,10 @@ export const getHelperDashboard = createServerFn({ method: "GET" })
     }));
 
     const vacationReturnDate = profileRes.data?.vacation_return_date ?? null;
-    const vacationExpired =
-      vacationReturnDate !== null &&
-      new Date(vacationReturnDate).getTime() <= Date.now();
-    const vacationMode =
-      (profileRes.data?.vacation_mode ?? false) && !vacationExpired;
+    const vacationMode = !!profileRes.data && onVacation(profileRes.data);
+    const vacationExpired = !!profileRes.data?.vacation_mode && !vacationMode;
 
-    if (vacationExpired && profileRes.data?.vacation_mode) {
+    if (vacationExpired) {
       await supabase
         .from("profiles")
         .update({ vacation_mode: false, vacation_return_date: null })
@@ -274,7 +271,7 @@ export const getHelperDashboard = createServerFn({ method: "GET" })
         ratingCount,
       },
       chart,
-      // Verdienst je Monat (letzte 6 Monate, nach den letzten 90 Treuhand-Zahlungen)
+      // Verdienst je Monat (letzte 6 Monate)
       earningsMonths: monthlyEarnings(escrow, new Date(now), 6),
       recentGigs,
       agenda: agendaJobs,

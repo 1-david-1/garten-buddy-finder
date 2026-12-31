@@ -136,6 +136,7 @@ export function buildSchedule(
   info: SlotInfo,
   dayOffset: number,
   now: Date = new Date(),
+  minutes: number = SLOT_MINUTES,
 ): DaySchedule[] {
   const today = berlinParts(now);
   const days: DaySchedule[] = [];
@@ -149,7 +150,7 @@ export function buildSchedule(
     const slots = SLOT_TIMES.map((time) => {
       const [hh, mm] = time.split(":").map(Number);
       const start = berlinWallTimeToDate(y, m, day, hh, mm);
-      return { time, available: slotProblem(info, start, SLOT_MINUTES, now) === null };
+      return { time, available: slotProblem(info, start, minutes, now) === null };
     });
     days.push({
       date: `${y}-${pad2(m)}-${pad2(day)}`,

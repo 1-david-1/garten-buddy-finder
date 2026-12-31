@@ -1,12 +1,11 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { logAdminAction } from "@/lib/admin-audit";
 import { requireAdminAuth } from "@/lib/admin-middleware";
+import { berlinDateKey, berlinDayFrom } from "@/lib/berlin-time";
+import { allRows, inChunks, rowsOf } from "@/lib/chunks";
 
 const DAY = 86_400_000;
-
-function dayKey(d: Date): string {
-  return d.toISOString().slice(0, 10); // YYYY-MM-DD
-}
 
 // ------------------------------------------------------------------
 // Übersicht
@@ -16,48 +15,31 @@ export const getAdminOverview = createServerFn({ method: "GET" })
   .middleware([requireAdminAuth])
   .handler(async ({ context }) => {
     const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
-    const since14 = new Date(Date.now() - 14 * DAY).toISOString();
 
-    const [
-      profilesRes,
-      rolesRes,
-      gigsRes,
-      escrowRes,
-      auditRes,
-      settingsRes,
-      recentProfilesRes,
-      recentGigsRes,
-    ] = await Promise.all([
-      db.from("profiles").select("id, created_at"),
-      db.from("user_roles").select("user_id, role"),
-      db.from("gigs").select("id, status, created_at"),
-      db
-        .from("escrow_transactions")
-        .select("bid_cents, customer_fee_cents, helper_fee_cents, state, paid_out_at"),
+    // Kennzahlen über alle Zeilen: seitenweise laden, sonst enden sie bei 1000.
+    const [profiles, roles, gigs, escrow, auditRes, settingsRes] = await Promise.all([
+      allRows((from, to) => db.from("profiles").select("id, created_at").order("id").range(from, to)),
+      allRows((from, to) => db.from("user_roles").select("user_id, role").order("user_id").order("role").range(from, to)),
+      allRows((from, to) => db.from("gigs").select("id, status, created_at").order("id").range(from, to)),
+      allRows((from, to) =>
+        db
+          .from("escrow_transactions")
+          .select("bid_cents, customer_fee_cents, helper_fee_cents, state, paid_out_at")
+          .order("id")
+          .range(from, to),
+      ),
       db
         .from("admin_audit_log")
         .select("id, admin_id, action, target_type, target_id, created_at")
         .order("created_at", { ascending: false })
         .limit(10),
       db.from("admin_settings").select("key, value"),
-      db.from("profiles").select("id, created_at").gte("created_at", since14),
-      db.from("gigs").select("id, created_at").gte("created_at", since14),
     ]);
 
-    if (profilesRes.error) throw profilesRes.error;
-    if (rolesRes.error) throw rolesRes.error;
-    if (gigsRes.error) throw gigsRes.error;
-    if (escrowRes.error) throw escrowRes.error;
     if (auditRes.error) throw auditRes.error;
     if (settingsRes.error) throw settingsRes.error;
-    if (recentProfilesRes.error) throw recentProfilesRes.error;
-    if (recentGigsRes.error) throw recentGigsRes.error;
 
-    const gigs = gigsRes.data ?? [];
-    const roles = rolesRes.data ?? [];
-    const escrow = escrowRes.data ?? [];
-
-    const activeStatuses = new Set(["open", "negotiating", "assigned", "in_progress"]);
+    const activeStatuses = new Set(["open", "negotiating", "pending_helper", "assigned", "in_progress"]);
     const activeGigs = gigs.filter((g) => activeStatuses.has(g.status)).length;
     const completedGigs = gigs.filter((g) => g.status === "completed").length;
 
@@ -65,6 +47,7 @@ export const getAdminOverview = createServerFn({ method: "GET" })
       "draft",
       "open",
       "negotiating",
+      "pending_helper",
       "assigned",
       "in_progress",
       "completed",
@@ -89,34 +72,29 @@ export const getAdminOverview = createServerFn({ method: "GET" })
     const openDisputes = escrow.filter((e) => e.state === "disputed").length;
 
     // 14-Tage Buckets für Signups & neue Aufträge
-    const dayLabels = Array.from({ length: 14 }, (_, i) => {
-      const d = new Date();
-      d.setHours(0, 0, 0, 0);
-      d.setDate(d.getDate() - (13 - i));
-      return d;
-    });
+    const now = new Date();
+    const days = Array.from({ length: 14 }, (_, i) => berlinDayFrom(now, i - 13));
+    const since = now.getTime() - 15 * DAY;
+    const isRecent = (row: { created_at: string }) => new Date(row.created_at).getTime() >= since;
     const signupsByDay = new Map<string, number>();
-    for (const p of recentProfilesRes.data ?? []) {
-      const k = dayKey(new Date(p.created_at));
+    for (const p of profiles.filter(isRecent)) {
+      const k = berlinDateKey(new Date(p.created_at));
       signupsByDay.set(k, (signupsByDay.get(k) ?? 0) + 1);
     }
     const gigsByDay = new Map<string, number>();
-    for (const g of recentGigsRes.data ?? []) {
-      const k = dayKey(new Date(g.created_at));
+    for (const g of gigs.filter(isRecent)) {
+      const k = berlinDateKey(new Date(g.created_at));
       gigsByDay.set(k, (gigsByDay.get(k) ?? 0) + 1);
     }
-    const growthChart = dayLabels.map((d) => {
-      const k = dayKey(d);
-      return {
-        label: d.toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" }),
-        signups: signupsByDay.get(k) ?? 0,
-        gigs: gigsByDay.get(k) ?? 0,
-      };
-    });
+    const growthChart = days.map((d) => ({
+      label: `${d.key.slice(8, 10)}.${d.key.slice(5, 7)}.`,
+      signups: signupsByDay.get(d.key) ?? 0,
+      gigs: gigsByDay.get(d.key) ?? 0,
+    }));
 
     // Admin-Namen für's Audit-Log nachladen
     const auditRows = auditRes.data ?? [];
-    const adminIds = Array.from(new Set(auditRows.map((a) => a.admin_id)));
+    const adminIds = Array.from(new Set(auditRows.flatMap((a) => a.admin_id ?? [])));
     const { data: adminProfiles } = adminIds.length
       ? await db.from("profiles").select("id, display_name").in("id", adminIds)
       : { data: [] as { id: string; display_name: string }[] };
@@ -124,7 +102,7 @@ export const getAdminOverview = createServerFn({ method: "GET" })
 
     const recentAuditLog = auditRows.map((a) => ({
       id: a.id,
-      adminName: adminNameById.get(a.admin_id) ?? "—",
+      adminName: adminNameById.get(a.admin_id ?? "") ?? "—",
       action: a.action,
       targetType: a.target_type,
       targetId: a.target_id,
@@ -135,7 +113,7 @@ export const getAdminOverview = createServerFn({ method: "GET" })
 
     return {
       kpis: {
-        totalUsers: (profilesRes.data ?? []).length,
+        totalUsers: profiles.length,
         totalHelpers: helperIds.size,
         totalCustomers: customerIds.size,
         activeGigs,
@@ -163,28 +141,32 @@ export const getAdminUsers = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
 
-    const [profilesRes, rolesRes, pendingRes] = await Promise.all([
-      db
-        .from("profiles")
-        .select(
-          "id, display_name, city, trust_score, verified_at, verification_method, business_name, ust_id, created_at",
-        )
-        .order("created_at", { ascending: false })
-        .limit(200),
-      db.from("user_roles").select("user_id, role"),
-      db
-        .from("verification_requests")
-        .select("user_id, kind, guardian_email, documents, created_at")
-        .eq("status", "pending")
-        .order("created_at", { ascending: false }),
+    // Alle Konten, sonst findet die Suche auf der Seite ältere Nutzer nie.
+    const [profiles, roleRows, pendingRows] = await Promise.all([
+      allRows((from, to) =>
+        db
+          .from("profiles")
+          .select(
+            "id, display_name, city, trust_score, verified_at, verification_method, business_name, ust_id, created_at",
+          )
+          .order("created_at", { ascending: false })
+          .order("id")
+          .range(from, to),
+      ),
+      allRows((from, to) => db.from("user_roles").select("user_id, role").order("user_id").order("role").range(from, to)),
+      allRows((from, to) =>
+        db
+          .from("verification_requests")
+          .select("user_id, kind, guardian_email, documents, created_at")
+          .eq("status", "pending")
+          .order("created_at", { ascending: false })
+          .order("id")
+          .range(from, to),
+      ),
     ]);
 
-    if (profilesRes.error) throw profilesRes.error;
-    if (rolesRes.error) throw rolesRes.error;
-    if (pendingRes.error) throw pendingRes.error;
-
     const rolesByUser = new Map<string, string[]>();
-    for (const r of rolesRes.data ?? []) {
+    for (const r of roleRows) {
       const list = rolesByUser.get(r.user_id) ?? [];
       list.push(r.role);
       rolesByUser.set(r.user_id, list);
@@ -193,42 +175,27 @@ export const getAdminUsers = createServerFn({ method: "GET" })
     // Kontakt- und Altersdaten Minderjähriger sind absichtlich nicht öffentlich.
     // Sie werden hier ausschließlich nach der Admin-Prüfung mit dem Service-Client
     // geladen und nur an den geschützten Admin-Bereich zurückgegeben.
-    const youthIds = (profilesRes.data ?? [])
+    const youthIds = profiles
       .filter((p) => (rolesByUser.get(p.id) ?? []).includes("helper_youth"))
       .map((p) => p.id);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const [privateRes, linksRes] = await Promise.all([
-      youthIds.length > 0
-        ? supabaseAdmin
-            .from("profile_private")
-            .select("id, birthdate, guardian_email")
-            .in("id", youthIds)
-        : Promise.resolve({
-            data: [] as { id: string; birthdate: string | null; guardian_email: string | null }[],
-            error: null,
-          }),
-      youthIds.length > 0
-        ? supabaseAdmin
+    const [privateRows, links] = await Promise.all([
+      inChunks(youthIds, (ids) =>
+        rowsOf(supabaseAdmin.from("profile_private").select("id, birthdate, guardian_email").in("id", ids)),
+      ),
+      inChunks(youthIds, (ids) =>
+        rowsOf(
+          supabaseAdmin
             .from("guardian_links")
             .select("child_id, guardian_user_id, invited_email, status, created_at")
-            .in("child_id", youthIds)
+            .in("child_id", ids)
             .in("status", ["invited", "active"])
-            .order("created_at", { ascending: false })
-        : Promise.resolve({
-            data: [] as {
-              child_id: string;
-              guardian_user_id: string | null;
-              invited_email: string | null;
-              status: "invited" | "active";
-              created_at: string;
-            }[],
-            error: null,
-          }),
+            .order("created_at", { ascending: false }),
+        ),
+      ),
     ]);
-    if (privateRes.error) throw privateRes.error;
-    if (linksRes.error) throw linksRes.error;
 
-    const privateByUser = new Map((privateRes.data ?? []).map((p) => [p.id, p]));
+    const privateByUser = new Map(privateRows.map((p) => [p.id, p]));
     type GuardianLink = {
       child_id: string;
       guardian_user_id: string | null;
@@ -236,25 +203,26 @@ export const getAdminUsers = createServerFn({ method: "GET" })
       status: string;
     };
     const linkByChild = new Map<string, GuardianLink>();
-    for (const link of linksRes.data ?? []) {
+    for (const link of links) {
       if (!linkByChild.has(link.child_id)) linkByChild.set(link.child_id, link);
     }
 
-    const guardianIds = [...new Set((linksRes.data ?? []).flatMap((link) => (link.guardian_user_id ? [link.guardian_user_id] : [])))];
-    const guardianProfilesRes = guardianIds.length > 0
-      ? await supabaseAdmin.from("profiles").select("id, display_name").in("id", guardianIds)
-      : { data: [] as { id: string; display_name: string | null }[], error: null };
-    if (guardianProfilesRes.error) throw guardianProfilesRes.error;
-    const guardianNameById = new Map((guardianProfilesRes.data ?? []).map((p) => [p.id, p.display_name]));
+    const guardianIds = [...new Set(links.flatMap((link) => (link.guardian_user_id ? [link.guardian_user_id] : [])))];
+    const guardianProfiles = await inChunks(guardianIds, (ids) =>
+      rowsOf(supabaseAdmin.from("profiles").select("id, display_name").in("id", ids)),
+    );
+    const guardianNameById = new Map(guardianProfiles.map((p) => [p.id, p.display_name]));
 
     // Die Login-Adressen liegen ausschließlich in auth.users. Sie werden nur für
     // Jugendkonten und zugehörige Elternkonten in den Admin-Abgleich geladen.
     const relevantAuthIds = [...new Set([...youthIds, ...guardianIds])];
-    const authUsersRes = await supabaseAdmin.auth.admin.listUsers({ page: 1, perPage: 1000 });
-    if (authUsersRes.error) throw authUsersRes.error;
-    const authEmailById = new Map(
-      (authUsersRes.data.users ?? []).map((user) => [user.id, user.email ?? null]),
-    );
+    const authEmailById = new Map<string, string | null>();
+    for (let page = 1; ; page++) {
+      const { data, error } = await supabaseAdmin.auth.admin.listUsers({ page, perPage: 1000 });
+      if (error) throw error;
+      for (const user of data.users) authEmailById.set(user.id, user.email ?? null);
+      if (data.users.length < 1000) break;
+    }
     const missingAuthIds = relevantAuthIds.filter((id) => !authEmailById.has(id));
     const missingAuthUsers = await Promise.all(
       missingAuthIds.map(async (id) => ({ id, ...(await supabaseAdmin.auth.admin.getUserById(id)) })),
@@ -275,7 +243,7 @@ export const getAdminUsers = createServerFn({ method: "GET" })
       string,
       { guardianEmail: string | null; snapshot: YouthRequestSnapshot }
     >();
-    for (const r of pendingRes.data ?? []) {
+    for (const r of pendingRows) {
       if (r.kind !== "identity" && r.kind !== "youth_documents") continue;
       if (!pendingByUser.has(r.user_id)) pendingByUser.set(r.user_id, r.kind);
       if (r.kind === "youth_documents" && !youthRequestByUser.has(r.user_id)) {
@@ -287,7 +255,7 @@ export const getAdminUsers = createServerFn({ method: "GET" })
     }
 
     return {
-      users: (profilesRes.data ?? []).map((p) => {
+      users: profiles.map((p) => {
         const roles = rolesByUser.get(p.id) ?? [];
         const isYouth = roles.includes("helper_youth");
         const privateProfile = privateByUser.get(p.id);
@@ -359,6 +327,16 @@ export const setUserVerified = createServerFn({ method: "POST" })
       if (result?.status !== "verified") {
         throw new Error("Bitte prüfe zuerst den Ausweis unter „Ausweisprüfung“ bzw. „Jugend-Prüfung“.");
       }
+      // Liegt schon ein neuer Ausweis vor, zählt nur dessen Prüfung. Sonst wäre er hier ungesehen mit freigegeben.
+      const { data: waiting, error: waitingError } = await supabaseAdmin
+        .from("verification_requests")
+        .select("id")
+        .eq("user_id", data.userId)
+        .eq("kind", "identity")
+        .eq("status", "pending")
+        .limit(1);
+      if (waitingError) throw waitingError;
+      if (waiting?.length) throw new Error("Es liegt ein neuer Ausweis vor. Bitte prüfe ihn unter „Ausweisprüfung“ bzw. „Jugend-Prüfung“.");
     }
     const { error } = await db
       .from("profiles")
@@ -368,45 +346,17 @@ export const setUserVerified = createServerFn({ method: "POST" })
       })
       .eq("id", data.userId);
     if (error) throw error;
-
-    // Offene Identitäts-Anfrage des Nutzers mit erledigen (RLS: nur Lesen für Admins,
-    // daher über den Service-Client; die Admin-Rolle wurde oben schon geprüft).
-    if (data.verified) {
-      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      const { data: pendingIdentity } = await supabaseAdmin
-        .from("verification_requests")
-        .select("id, documents")
+    // Zurückgenommen heißt: neu prüfen. Bliebe das alte Ergebnis stehen, käme das Konto mit einem Klick ohne neuen Ausweis zurück.
+    if (!data.verified) {
+      const { error: resultError } = await db
+        .from("verification_results")
+        .update({ status: "reverification_required" })
         .eq("user_id", data.userId)
-        .eq("kind", "identity")
-        .eq("status", "pending");
-      await supabaseAdmin
-        .from("verification_requests")
-        .update({ status: "approved", decided_at: nowIso })
-        .eq("user_id", data.userId)
-        .eq("kind", "identity")
-        .eq("status", "pending");
-
-      // Ausweiskopie nach der Prüfung löschen (nur Ergebnis, Datum und Verfahren bleiben).
-      for (const req of pendingIdentity ?? []) {
-        const files = ((req.documents ?? {}) as { files?: Record<string, string> }).files ?? {};
-        const paths = Object.values(files);
-        if (paths.length === 0) continue;
-        const { error: removeError } = await supabaseAdmin.storage.from("verification-docs").remove(paths);
-        if (!removeError) {
-          await supabaseAdmin
-            .from("verification_requests")
-            .update({ documents: { deletedAt: nowIso } })
-            .eq("id", req.id);
-        }
-      }
+        .eq("status", "verified");
+      if (resultError) throw resultError;
     }
 
-    await context.supabase.rpc("log_admin_action", {
-      _action: data.verified ? "user.verify" : "user.unverify",
-      _target_type: "user",
-      _target_id: data.userId,
-      _metadata: null,
-    });
+    await logAdminAction(context.supabase, data.verified ? "user.verify" : "user.unverify", "user", data.userId, null);
 
     return { ok: true };
   });
@@ -434,12 +384,7 @@ export const adjustTrustScore = createServerFn({ method: "POST" })
       .eq("id", data.userId);
     if (error) throw error;
 
-    await context.supabase.rpc("log_admin_action", {
-      _action: "user.adjust_trust_score",
-      _target_type: "user",
-      _target_id: data.userId,
-      _metadata: { delta: data.delta, next_score: nextScore },
-    });
+    await logAdminAction(context.supabase, "user.adjust_trust_score", "user", data.userId, { delta: data.delta, next_score: nextScore });
 
     return { ok: true, trustScore: nextScore };
   });
@@ -504,17 +449,15 @@ export const deleteAdminUser = createServerFn({ method: "POST" })
     });
     if (logErr) throw logErr;
 
-    await context.supabase.rpc("log_admin_action", {
-      _action: "user.delete",
-      _target_type: "user",
-      _target_id: data.userId,
-      _metadata: { reason: data.reason },
-    });
+    await logAdminAction(context.supabase, "user.delete", "user", data.userId, { reason: data.reason });
 
+    const { settleGigsBeforeDeletion } = await import("@/lib/server/account-gigs.server");
+    const notifyHelpers = await settleGigsBeforeDeletion(data.userId);
     const { endAllGuardianLinks } = await import("@/lib/server/guardian.server");
     await endAllGuardianLinks(data.userId);
     const { error: delErr } = await supabaseAdmin.auth.admin.deleteUser(data.userId);
     if (delErr) throw delErr;
+    await notifyHelpers();
     const { removeUserFiles } = await import("@/lib/server/user-files.server");
     await removeUserFiles(data.userId);
 
@@ -524,6 +467,9 @@ export const deleteAdminUser = createServerFn({ method: "POST" })
 // ------------------------------------------------------------------
 // Aufträge
 // ------------------------------------------------------------------
+
+/** So viele Aufträge zeigt die Liste je Statusfilter höchstens. */
+const GIG_LIST_LIMIT = 500;
 
 export const getAdminGigs = createServerFn({ method: "GET" })
   .middleware([requireAdminAuth])
@@ -536,6 +482,7 @@ export const getAdminGigs = createServerFn({ method: "GET" })
             "draft",
             "open",
             "negotiating",
+            "pending_helper",
             "assigned",
             "in_progress",
             "completed",
@@ -554,43 +501,30 @@ export const getAdminGigs = createServerFn({ method: "GET" })
         "id, title, service_type, budget_cents, status, customer_id, assigned_helper_id, scheduled_at, created_at",
       )
       .order("created_at", { ascending: false })
-      .limit(100);
+      .limit(GIG_LIST_LIMIT);
     if (data.status !== "all") query = query.eq("status", data.status);
 
-    const { data: gigs, error } = await query;
-    if (error) throw error;
-
-    const rows = gigs ?? [];
-    const userIds = Array.from(
-      new Set(
-        rows.flatMap((g) => [g.customer_id, g.assigned_helper_id].filter(Boolean) as string[]),
-      ),
-    );
+    const rows = await rowsOf(query);
+    const userIds = rows.flatMap((g) => (g.assigned_helper_id ? [g.customer_id, g.assigned_helper_id] : [g.customer_id]));
     const gigIds = rows.map((g) => g.id);
 
-    const [profilesRes, negotiationsRes, escrowRes] = await Promise.all([
-      userIds.length
-        ? db.from("profiles").select("id, display_name").in("id", userIds)
-        : Promise.resolve({ data: [] as { id: string; display_name: string }[], error: null }),
-      gigIds.length
-        ? db.from("negotiations").select("gig_id").in("gig_id", gigIds)
-        : Promise.resolve({ data: [] as { gig_id: string }[], error: null }),
-      gigIds.length
-        ? db.from("escrow_transactions").select("gig_id, state").in("gig_id", gigIds)
-        : Promise.resolve({ data: [] as { gig_id: string; state: string }[], error: null }),
+    const [profiles, negotiations, escrows] = await Promise.all([
+      inChunks(userIds, (ids) => rowsOf(db.from("profiles").select("id, display_name").in("id", ids))),
+      inChunks(gigIds, (ids) =>
+        allRows((from, to) => db.from("negotiations").select("gig_id").in("gig_id", ids).order("id").range(from, to)),
+      ),
+      inChunks(gigIds, (ids) => rowsOf(db.from("escrow_transactions").select("gig_id, state").in("gig_id", ids))),
     ]);
-    if (profilesRes.error) throw profilesRes.error;
-    if (negotiationsRes.error) throw negotiationsRes.error;
-    if (escrowRes.error) throw escrowRes.error;
 
-    const nameById = new Map((profilesRes.data ?? []).map((p) => [p.id, p.display_name]));
+    const nameById = new Map(profiles.map((p) => [p.id, p.display_name]));
     const negotiationCountByGig = new Map<string, number>();
-    for (const n of negotiationsRes.data ?? []) {
+    for (const n of negotiations) {
       negotiationCountByGig.set(n.gig_id, (negotiationCountByGig.get(n.gig_id) ?? 0) + 1);
     }
-    const escrowStateByGig = new Map((escrowRes.data ?? []).map((e) => [e.gig_id, e.state]));
+    const escrowStateByGig = new Map(escrows.map((e) => [e.gig_id, e.state]));
 
     return {
+      truncated: rows.length === GIG_LIST_LIMIT,
       gigs: rows.map((g) => ({
         id: g.id,
         title: g.title,
@@ -654,12 +588,7 @@ export const updateAdminSetting = createServerFn({ method: "POST" })
       .eq("key", data.key);
     if (error) throw error;
 
-    await context.supabase.rpc("log_admin_action", {
-      _action: "setting.update",
-      _target_type: "setting",
-      _target_id: null,
-      _metadata: { key: data.key, value: data.value },
-    });
+    await logAdminAction(context.supabase, "setting.update", "setting", null, { key: data.key, value: data.value });
     const { clearSettingsCache } = await import("@/lib/server/app-status.server");
     clearSettingsCache();
 
@@ -682,7 +611,7 @@ export const getAdminAuditLog = createServerFn({ method: "GET" })
     if (error) throw error;
 
     const rows = data ?? [];
-    const adminIds = Array.from(new Set(rows.map((r) => r.admin_id)));
+    const adminIds = Array.from(new Set(rows.flatMap((r) => r.admin_id ?? [])));
     const { data: admins } = adminIds.length
       ? await db.from("profiles").select("id, display_name").in("id", adminIds)
       : { data: [] as { id: string; display_name: string }[] };
@@ -691,7 +620,7 @@ export const getAdminAuditLog = createServerFn({ method: "GET" })
     return {
       entries: rows.map((r) => ({
         id: r.id,
-        adminName: nameById.get(r.admin_id) ?? "—",
+        adminName: nameById.get(r.admin_id ?? "") ?? "—",
         action: r.action,
         targetType: r.target_type,
         targetId: r.target_id,

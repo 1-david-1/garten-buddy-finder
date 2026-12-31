@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { FREIBURG_CITY_POSTAL_CODES } from "../freiburg-area";
 
 const dir = resolve(process.cwd(), "supabase/migrations");
 const files = readdirSync(dir).filter((f) => f.endsWith(".sql")).sort();
@@ -36,9 +37,11 @@ describe("Migrationen", () => {
   });
 
   it("Freiburg-Regel in der Datenbank nennt dieselben PLZ wie die App", () => {
-    const sql = readFileSync(resolve(dir, "20261104000000_standing_approvals_and_posting_rules.sql"), "utf-8");
-    for (const plz of ["098", "100", "102", "104", "106", "108", "110", "111", "112", "114", "115", "117"]) {
-      expect(sql).toContain(plz);
+    // Gültig ist immer die letzte Fassung der Funktion, für Aufträge und für Buchungsadressen.
+    const all = files.map((f) => readFileSync(resolve(dir, f), "utf-8")).join("\n");
+    for (const rule of [/NEW\.postal_code !~ '\^79\(([\d|]+)\)\$'/g, /p_postal_code !~ '\^79\(([\d|]+)\)\$'/g]) {
+      const last = [...all.matchAll(rule)].at(-1)?.[1].split("|").map((end) => `79${end}`);
+      expect(last).toEqual([...FREIBURG_CITY_POSTAL_CODES]);
     }
   });
 });

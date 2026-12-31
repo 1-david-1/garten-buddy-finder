@@ -26,7 +26,7 @@ export async function world(youthAge = 15) {
   let street = 1;
   const ins = (who: string | null, table: string, row: Row) => {
     const k = Object.keys(row);
-    const sql = `insert into ${table}(${k.join(",")}) values(${k.map((_, i) => `$${i + 1}`).join(",")}) returning ${table === "user_reports" ? "id" : "*"}`;
+    const sql = `insert into ${table}(${k.join(",")}) values(${k.map((_, i) => `$${i + 1}`).join(",")}) returning ${["user_reports", "service_listings"].includes(table) ? "id" : "*"}`;
     return who ? as(who, sql, Object.values(row)) : sys(sql, Object.values(row));
   };
   const gig = async (who = P.C, extra: Row = {}) => (await ins(who, "gigs", {
