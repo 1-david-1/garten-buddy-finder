@@ -312,49 +312,69 @@ export const listReports = createServerFn({ method: "GET" })
   .middleware([requireAdminAuth])
   .handler(async (): Promise<{ items: AdminReportItem[] }> => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: reports, error } = await supabaseAdmin
-      .from("user_reports")
-      .select("*")
-      .order("created_at", { ascending: false })
-      .limit(100);
-    if (error) throw error;
+    const { allRows, inChunks, rowsOf } = await import("@/lib/chunks");
+    // Unerledigte Meldungen immer vollständig, egal wie alt. Von den erledigten reichen die neuesten.
+    const [pending, closed] = await Promise.all([
+      allRows((from, to) =>
+        supabaseAdmin
+          .from("user_reports")
+          .select("*")
+          .in("status", ["open", "escalated"])
+          .order("created_at", { ascending: false })
+          .order("id")
+          .range(from, to),
+      ),
+      rowsOf(
+        supabaseAdmin
+          .from("user_reports")
+          .select("*")
+          .in("status", ["resolved", "dismissed"])
+          .order("created_at", { ascending: false })
+          .limit(100),
+      ),
+    ]);
+    const reports = [...pending, ...closed];
 
     const ids = new Set<string>();
     const gigIds = new Set<string>();
-    for (const r of reports ?? []) {
+    for (const r of reports) {
       if (r.reporter_id) ids.add(r.reporter_id);
       ids.add(r.reported_user_id);
       if (r.context_child_id) ids.add(r.context_child_id);
       if (r.gig_id) gigIds.add(r.gig_id);
     }
-    const [{ data: profiles }, { data: gigs }] = await Promise.all([
-      supabaseAdmin.from("profiles").select("id, display_name, suspended_at").in("id", [...ids]),
-      gigIds.size
-        ? supabaseAdmin.from("gigs").select("id, title").in("id", [...gigIds])
-        : Promise.resolve({ data: [] as { id: string; title: string }[] }),
+    const [profiles, gigs, restrictions, events] = await Promise.all([
+      inChunks([...ids], (part) =>
+        rowsOf(supabaseAdmin.from("profiles").select("id, display_name, suspended_at").in("id", part)),
+      ),
+      inChunks([...gigIds], (part) => rowsOf(supabaseAdmin.from("gigs").select("id, title").in("id", part))),
+      inChunks(
+        reports.map((r) => r.reported_user_id),
+        (part) =>
+          rowsOf(
+            supabaseAdmin
+              .from("account_restrictions")
+              .select("id, user_id, kind, reason, source")
+              .in("user_id", part)
+              .is("lifted_at", null),
+          ),
+      ),
+      inChunks(
+        reports.map((r) => r.id),
+        (part) =>
+          rowsOf(
+            supabaseAdmin
+              .from("user_report_events")
+              .select("report_id, action, note, created_at")
+              .in("report_id", part)
+              .order("created_at", { ascending: true }),
+          ),
+      ),
     ]);
-    const reportIds = (reports ?? []).map((r) => r.id);
-    const reportedIds = [...new Set((reports ?? []).map((r) => r.reported_user_id))];
-    const [{ data: restrictions }, { data: events }] = await Promise.all([
-      reportedIds.length
-        ? supabaseAdmin
-            .from("account_restrictions")
-            .select("id, user_id, kind, reason, source")
-            .in("user_id", reportedIds)
-            .is("lifted_at", null)
-        : Promise.resolve({ data: [] as { id: string; user_id: string; kind: string; reason: string | null; source: string }[] }),
-      reportIds.length
-        ? supabaseAdmin
-            .from("user_report_events")
-            .select("report_id, action, note, created_at")
-            .in("report_id", reportIds)
-            .order("created_at", { ascending: true })
-        : Promise.resolve({ data: [] as { report_id: string; action: string; note: string | null; created_at: string }[] }),
-    ]);
-    const byId = new Map((profiles ?? []).map((p) => [p.id, p]));
-    const gigById = new Map((gigs ?? []).map((g) => [g.id, g.title]));
+    const byId = new Map(profiles.map((p) => [p.id, p]));
+    const gigById = new Map(gigs.map((g) => [g.id, g.title]));
 
-    const sorted = [...(reports ?? [])].sort((a, b) => {
+    const sorted = [...reports].sort((a, b) => {
       const rank = (r: typeof a) => (r.status === "escalated" ? 0 : r.status === "open" ? 1 : 2);
       return rank(a) - rank(b);
     });
@@ -365,10 +385,10 @@ export const listReports = createServerFn({ method: "GET" })
         status: r.status as AdminReportItem["status"],
         severity: (r.severity as AdminReportItem["severity"]) ?? "normal",
         hasMessage: Boolean(r.message_id),
-        activeRestrictions: (restrictions ?? [])
+        activeRestrictions: restrictions
           .filter((x) => x.user_id === r.reported_user_id)
           .map((x) => ({ id: x.id, kind: x.kind, reason: x.reason, source: x.source })),
-        events: (events ?? [])
+        events: events
           .filter((e) => e.report_id === r.id)
           .map((e) => ({ action: e.action, note: e.note, at: e.created_at })),
         reason: r.reason,

@@ -18,6 +18,7 @@ import {
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import type { GuardianRequestHint } from "@/lib/job-approval-gaps";
+import { inChunks } from "@/lib/chunks";
 import { rpcError } from "@/lib/rpc-errors";
 import type { TrustLevel } from "@/lib/trust";
 
@@ -149,6 +150,38 @@ function mapListing(row: ListingRow): ServiceListing {
     helperVerifiedAt: row.profiles?.verified_at ?? null,
     helperIsBusiness: row.profiles?.is_business ?? false,
   };
+}
+
+/**
+ * Spalten, die Angemeldete selbst lesen dürfen. Mindestpreis und PLZ gibt die Datenbank nicht heraus (20261231140000_hide_reserve_price.sql),
+ * deshalb hier nie select("*") mit dem Zugang der angemeldeten Person.
+ */
+const LISTING_COLUMNS =
+  "id, helper_id, title, description, service_type, listing_type, price_cents, start_price_cents, current_price_cents, buy_now_price_cents, auction_end_time, min_bid_increment_cents, status, location, photos, created_at, updated_at" as const;
+
+/** Mindestpreis und PLZ dazuladen. Das Ergebnis muss für fremde Augen durch publicListing(). */
+async function withPrivateColumns(rows: Omit<ListingRow, "reserve_price_cents" | "postal_code">[]): Promise<ListingRow[]> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const secret = await inChunks(rows.map((row) => row.id), async (ids) => {
+    const { data, error } = await supabaseAdmin.from("service_listings").select("id, reserve_price_cents, postal_code").in("id", ids);
+    if (error) throw error;
+    return data ?? [];
+  });
+  const byId = new Map(secret.map((x) => [x.id, x]));
+  return rows.map((row) => ({
+    ...row,
+    reserve_price_cents: byId.get(row.id)?.reserve_price_cents ?? null,
+    postal_code: byId.get(row.id)?.postal_code ?? null,
+  }));
+}
+
+/** Eigenes Angebot mit allen Spalten. */
+async function ownListing(id: string, userId: string): Promise<ListingRow> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data, error } = await supabaseAdmin.from("service_listings").select("*").eq("id", id).eq("helper_id", userId).maybeSingle();
+  if (error) throw error;
+  if (!data) throw new Error("Dieses Angebot gibt es nicht mehr.");
+  return data as ListingRow;
 }
 
 /** Für fremde Augen: ohne geheimen Mindestpreis, bei Jugendlichen auch ohne PLZ. */
@@ -399,7 +432,7 @@ export const createServiceListing = createServerFn({ method: "POST" })
     const { isYouthUser } = await import("@/lib/server/youth-offers.server");
     const needsGuardian = data.publish !== false && (await isYouthUser(userId));
 
-    const { data: listing, error } = await supabase
+    const { data: created, error } = await supabase
       .from("service_listings")
       .insert({
         // Vom Client vorab generierte ID (crypto.randomUUID()), damit Fotos
@@ -424,22 +457,23 @@ export const createServiceListing = createServerFn({ method: "POST" })
         photos: data.photos ?? [],
         status: data.publish === false || needsGuardian ? "draft" : "active",
       })
-      .select()
+      .select("id")
       .single();
 
     if (error) throw error;
+    const listing = await ownListing(created.id, userId);
     if (needsGuardian) {
       const { ensureListingApproval, OfferApprovalRequired } = await import("@/lib/server/youth-offers.server");
       try {
-        await ensureListingApproval(userId, (listing as ListingRow).id);
+        await ensureListingApproval(userId, listing.id);
       } catch (e) {
         if (e instanceof OfferApprovalRequired) {
-          return { ...mapListing(listing as ListingRow), awaitingGuardian: e.message as string | null };
+          return { ...mapListing(listing), awaitingGuardian: e.message as string | null };
         }
         throw e;
       }
     }
-    return { ...mapListing(listing as ListingRow), awaitingGuardian: null as string | null };
+    return { ...mapListing(listing), awaitingGuardian: null as string | null };
   });
 
 export interface ServiceListingFilters {
@@ -483,7 +517,7 @@ export const getServiceListings = createServerFn({ method: "GET" })
 
     let query = supabase
       .from("service_listings")
-      .select("*")
+      .select(LISTING_COLUMNS)
       .eq("status", "active")
       .neq("helper_id", userId)
       .order("created_at", { ascending: false });
@@ -498,18 +532,23 @@ export const getServiceListings = createServerFn({ method: "GET" })
       query = query.ilike("title", `%${filters.search}%`);
     }
 
-    const { data, error } = await query;
+    const { data: visible, error } = await query;
     if (error) throw error;
+    // Abgelaufene Auktionen, die der Hintergrundlauf noch nicht beendet hat, nicht mehr anbieten.
+    const now = Date.now();
+    const data = await withPrivateColumns(
+      (visible ?? []).filter((row) => row.listing_type !== "auction" || !row.auction_end_time || new Date(row.auction_end_time).getTime() > now),
+    );
 
     const profiles = await fetchProfilesByIds(
       supabase,
-      (data ?? []).map((listing) => listing.helper_id),
+      data.map((listing) => listing.helper_id),
     );
-    const business = await fetchBusinessIds(supabase, (data ?? []).map((listing) => (listing as unknown as ListingRow).helper_id));
-    const youthIds = await youthAmong((data as ListingRow[]).map((row) => row.helper_id));
+    const business = await fetchBusinessIds(supabase, data.map((listing) => listing.helper_id));
+    const youthIds = await youthAmong(data.map((row) => row.helper_id));
     const { fetchTrustLevels } = await import("@/lib/server/trust.server");
-    const trust = await fetchTrustLevels((data as ListingRow[]).map((row) => row.helper_id));
-    const listings = (data as ListingRow[]).map((row) => {
+    const trust = await fetchTrustLevels(data.map((row) => row.helper_id));
+    const listings = data.map((row) => {
       const profile = profiles.get(row.helper_id);
       const listing = publicListing(mapListing({
         ...row,
@@ -544,9 +583,10 @@ export const getServiceListings = createServerFn({ method: "GET" })
 export const getMyServiceListings = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { supabase, userId } = context;
+    const { userId } = context;
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-    const { data, error } = await supabase
+    const { data, error } = await supabaseAdmin
       .from("service_listings")
       .select("*")
       .eq("helper_id", userId)
@@ -566,26 +606,27 @@ export const getServiceListingById = createServerFn({ method: "GET" })
   .handler(async ({ context, data: id }) => {
     const { supabase, userId } = context;
 
-    const { data, error } = await supabase
+    const { data: visible, error } = await supabase
       .from("service_listings")
-      .select("*")
+      .select(LISTING_COLUMNS)
       .eq("id", id)
       .maybeSingle();
 
     if (error) throw error;
-    if (!data) return null;
+    if (!visible) return null;
+    const [data] = await withPrivateColumns([visible]);
     const profiles = await fetchProfilesByIds(supabase, [data.helper_id]);
-    const business = await fetchBusinessIds(supabase, [(data as unknown as ListingRow).helper_id]);
+    const business = await fetchBusinessIds(supabase, [data.helper_id]);
     const profile = profiles.get(data.helper_id);
     const { canChat } = await import("@/lib/server/chat-access.server");
     const canMessage = await canChat(userId, data.helper_id);
     const listing = publicListing(mapListing({
-      ...(data as ListingRow),
+      ...data,
       profiles: profile
         ? {
             display_name: profile.displayName,
             verified_at: profile.verifiedAt,
-            is_business: business.has((data as unknown as ListingRow).helper_id),
+            is_business: business.has(data.helper_id),
           }
         : null,
     }), userId, await youthAmong([data.helper_id]));
@@ -629,19 +670,13 @@ export const updateServiceListing = createServerFn({ method: "POST" })
     if (d.auctionEndTime !== undefined)
       patch.auction_end_time = d.auctionEndTime;
     if (d.minBidIncrementCents !== undefined)
-      patch.min_bid_increment_cents = d.minBidIncrementCents;
+      patch.min_bid_increment_cents = d.minBidIncrementCents ?? 50;
     if (d.location !== undefined) patch.location = d.location || null;
     if (d.postalCode !== undefined) patch.postal_code = d.postalCode || null;
     if (d.photos !== undefined) patch.photos = d.photos;
 
     // Gleiche Regeln wie beim Anlegen, geprüft am Ergebnis: Sonst ließe sich ein aktives Angebot ohne Preis speichern.
-    const { data: current, error: currentError } = await supabase
-      .from("service_listings")
-      .select("*")
-      .eq("id", input.id)
-      .maybeSingle();
-    if (currentError) throw currentError;
-    if (!current) throw new Error("Dieses Angebot gibt es nicht mehr.");
+    const current = await ownListing(input.id, context.userId);
     if (current.status === "active") {
       const next = mapListing({ ...current, ...patch } as ListingRow);
       const problem = validateListingInput({
@@ -653,15 +688,9 @@ export const updateServiceListing = createServerFn({ method: "POST" })
       if (problem) throw new Error(problem);
     }
 
-    const { data: listing, error } = await supabase
-      .from("service_listings")
-      .update(patch)
-      .eq("id", input.id)
-      .select()
-      .single();
-
+    const { error } = await supabase.from("service_listings").update(patch).eq("id", input.id);
     if (error) throw error;
-    return mapListing(listing as ListingRow);
+    return mapListing(await ownListing(input.id, context.userId));
   });
 
 export const deleteServiceListing = createServerFn({ method: "POST" })
@@ -680,11 +709,14 @@ export const deleteServiceListing = createServerFn({ method: "POST" })
       throw new Error("Verkaufte Angebote können nicht gelöscht werden.");
     }
 
-    const { error } = await supabase
+    const { data: deleted, error } = await supabase
       .from("service_listings")
       .delete()
-      .eq("id", id);
+      .eq("id", id)
+      .select("id");
     if (error) throw error;
+    // Die Datenbank schützt laufende Auktionen mit Geboten: Dann ist nichts gelöscht, es kommt aber auch kein Fehler.
+    if (!deleted?.length) throw new Error("Eine Auktion mit Geboten kann erst gelöscht werden, wenn sie beendet ist.");
     return { success: true };
   });
 
@@ -709,27 +741,14 @@ export const publishServiceListing = createServerFn({ method: "POST" })
           await ensureListingApproval(userId, id);
         } catch (e) {
           if (e instanceof OfferApprovalRequired) {
-            const { data: current, error: curError } = await supabase
-              .from("service_listings")
-              .select("*")
-              .eq("id", id)
-              .single();
-            if (curError) throw curError;
-            return { ...mapListing(current as ListingRow), awaitingGuardian: e.message as string | null };
+            return { ...mapListing(await ownListing(id, userId)), awaitingGuardian: e.message as string | null };
           }
           throw e;
         }
       }
     }
 
-    const { data: existing, error: fetchError } = await supabase
-      .from("service_listings")
-      .select("*")
-      .eq("id", id)
-      .single();
-    if (fetchError) throw fetchError;
-
-    const row = existing as ListingRow;
+    const row = await ownListing(id, userId);
     const validationError = validateListingInput({
       title: row.title,
       description: row.description ?? "",
@@ -747,15 +766,9 @@ export const publishServiceListing = createServerFn({ method: "POST" })
     });
     if (validationError) throw new Error(validationError);
 
-    const { data: listing, error } = await supabase
-      .from("service_listings")
-      .update({ status: "active" })
-      .eq("id", id)
-      .select()
-      .single();
-
+    const { error } = await supabase.from("service_listings").update({ status: "active" }).eq("id", id);
     if (error) throw error;
-    return { ...mapListing(listing as ListingRow), awaitingGuardian: null as string | null };
+    return { ...mapListing(await ownListing(id, userId)), awaitingGuardian: null as string | null };
   });
 
 /**
@@ -779,15 +792,9 @@ export const unpublishServiceListing = createServerFn({ method: "POST" })
       );
     }
 
-    const { data: listing, error } = await supabase
-      .from("service_listings")
-      .update({ status: "draft" })
-      .eq("id", id)
-      .select()
-      .single();
-
+    const { error } = await supabase.from("service_listings").update({ status: "draft" }).eq("id", id);
     if (error) throw error;
-    return mapListing(listing as ListingRow);
+    return mapListing(await ownListing(id, context.userId));
   });
 
 // ---------------------------------------------------------------------------
@@ -858,53 +865,9 @@ export const placeAuctionBid = createServerFn({ method: "POST" })
 export const endAuction = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((listingId: unknown) => parseInput(listingIdSchema, listingId))
-  .handler(async ({ context, data: listingId }) => {
-    const { supabase } = context;
-
-    const { data, error } = await supabase.rpc("end_auction_listing", {
-      p_listing_id: listingId,
-    });
-    if (error) throw rpcError(error);
-
-    const result = Array.isArray(data) ? data[0] : data;
-    // Nur der Aufruf, der die Auktion wirklich beendet hat, benachrichtigt (alle späteren liefern ended = false).
-    if (result?.ended) {
-      const listing = await offerListing(listingId);
-      if (listing && result.winner_id && result.winning_bid_cents) {
-        await notifyAboutOffer(
-          result.winner_id,
-          "bid_updates",
-          "Du hast die Auktion gewonnen",
-          `Dein Gebot von ${euros(result.winning_bid_cents)} für „${listing.title}“ war das höchste. Schlage jetzt einen Termin vor.`,
-          "/my-gigs",
-        );
-        await notifyAboutOffer(
-          listing.helper_id,
-          "gig_updates",
-          "Deine Auktion ist beendet",
-          `„${listing.title}“ ging für ${euros(result.winning_bid_cents)} weg. Bitte bestätige den Auftrag.`,
-          "/gigs",
-        );
-      } else if (listing) {
-        await notifyAboutOffer(
-          listing.helper_id,
-          "gig_updates",
-          "Deine Auktion ist beendet",
-          result.reserve_not_met
-            ? `Für „${listing.title}“ wurde dein Mindestpreis nicht erreicht. Du kannst das Angebot neu einstellen.`
-            : `Für „${listing.title}“ gab es kein gültiges Gebot. Du kannst das Angebot neu einstellen.`,
-          "/sell",
-        );
-      }
-      if (result.gig_id) await withGuardianRequest({ id: result.gig_id });
-    }
-    return {
-      ended: !!result?.ended,
-      winnerId: result?.winner_id ?? null,
-      winningBidCents: result?.winning_bid_cents ?? null,
-      reserveNotMet: !!result?.reserve_not_met,
-      gigId: result?.gig_id ?? null,
-    };
+  .handler(async ({ data: listingId }) => {
+    const { closeAuction } = await import("@/lib/server/auctions.server");
+    return closeAuction(listingId);
   });
 
 // ---------------------------------------------------------------------------
@@ -1284,7 +1247,7 @@ export const respondToBooking = createServerFn({ method: "POST" })
 
     if (input.accept) {
       const { confirmContract } = await import("@/lib/server/contract.server");
-      await confirmContract(input.gigId);
+      await confirmContract(input.gigId, gigBefore?.status === "pending_helper");
     }
 
     // Bei einer Zusage bekommt der Auftraggeber schon die Auftragsbestätigung, hier nur noch der Eintrag in der Glocke.

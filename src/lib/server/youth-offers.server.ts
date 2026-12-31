@@ -16,6 +16,7 @@ import { findStandingApproval, rememberDecision, type RememberChoice } from "@/l
 import { notifyUserByEmail } from "@/lib/server/notifications.server";
 import {
   formatEuro,
+  GUARDIAN_MAIL_FAILED,
   guardianRecipients,
   loadJobDetails,
   maskEmail,
@@ -120,7 +121,7 @@ async function sendApprovalMail(input: {
   intro: string;
   rows: { label: string; value: string }[];
   cta: string;
-}) {
+}): Promise<boolean> {
   const url = `${getSiteUrl()}/eltern?angebot=${input.approvalId}`;
   const html = emailTemplate({
     badge: input.badge,
@@ -133,7 +134,8 @@ async function sendApprovalMail(input: {
     ctaUrl: url,
     footer: `Es passiert nichts, solange Sie nicht ausdrücklich zustimmen (Anfrage gültig für ${OFFER_APPROVAL_VALID_DAYS} Tage).`,
   });
-  await Promise.all(input.recipients.map((to) => sendEmail({ to, subject: input.heading, html })));
+  const sent = await Promise.all(input.recipients.map((to) => sendEmail({ to, subject: input.heading, html })));
+  return sent.some((r) => r.ok);
 }
 
 // ---------------------------------------------------------------------------
@@ -255,7 +257,7 @@ export async function ensureListingApproval(userId: string, listingId: string): 
   if (error || !created) throw error ?? new Error("insert_failed");
 
   const e = escapeHtml;
-  await sendApprovalMail({
+  const mailed = await sendApprovalMail({
     approvalId: created.id,
     recipients: ctx.recipients,
     childName: ctx.childName,
@@ -275,6 +277,7 @@ export async function ensureListingApproval(userId: string, listingId: string): 
     cta: "Angebot im Eltern-Konto prüfen",
   });
 
+  if (!mailed) throw new OfferApprovalRequired(GUARDIAN_MAIL_FAILED);
   throw new OfferApprovalRequired(
     `Wir haben deine Eltern per E-Mail um Freigabe gebeten (${ctx.recipients.map(maskEmail).join(", ")}). Dein Angebot wird veröffentlicht, sobald sie im Eltern-Konto zustimmen.`,
   );
@@ -563,7 +566,7 @@ export async function requestBidApproval(
   if (error || !created) throw error ?? new Error("insert_failed");
 
   const e = escapeHtml;
-  await sendApprovalMail({
+  const mailed = await sendApprovalMail({
     approvalId: created.id,
     recipients: ctx.recipients,
     childName: ctx.childName,
@@ -585,6 +588,7 @@ export async function requestBidApproval(
     cta: "Gebot im Eltern-Konto prüfen",
   });
 
+  if (!mailed) throw new OfferApprovalRequired(GUARDIAN_MAIL_FAILED);
   throw new OfferApprovalRequired(
     `Dein Gebot ist noch nicht abgegeben: Wir haben deine Eltern per E-Mail um Freigabe gebeten (${ctx.recipients.map(maskEmail).join(", ")}). Sobald sie im Eltern-Konto zustimmen, wird es abgegeben.`,
   );
@@ -623,15 +627,18 @@ export async function decideOfferAsGuardian(
   if (decision === "revoke") {
     // Zurückziehen: nur freigegebene Angebote (Gebote sind nach Abgabe beim Auftraggeber)
     if (a.kind !== "listing" || a.status !== "approved") throw new VerificationError("not_approved");
-    await supabaseAdmin
-      .from("youth_offer_approvals")
-      .update({ status: "declined", decided_at: nowIso, decided_by: guardianUserId })
-      .eq("id", a.id);
-    await supabaseAdmin
+    // Erst das Angebot offline nehmen: Scheitert der zweite Schritt, können die Eltern es noch einmal versuchen.
+    const { error: offlineError } = await supabaseAdmin
       .from("service_listings")
       .update({ status: "draft" })
       .eq("id", a.listing_id!)
       .eq("status", "active");
+    if (offlineError) throw offlineError;
+    const { error: revokeError } = await supabaseAdmin
+      .from("youth_offer_approvals")
+      .update({ status: "declined", decided_at: nowIso, decided_by: guardianUserId })
+      .eq("id", a.id);
+    if (revokeError) throw revokeError;
     await notifyChild(a.child_id, a.kind, titleOf(a), false, true);
     return { state: "declined" };
   }
@@ -763,11 +770,15 @@ async function placeApprovedBid(a: ApprovalRow): Promise<void> {
     .maybeSingle();
   if (runningError) throw runningError;
   if (running) {
-    const { error } = await supabaseAdmin
+    const { data: updated, error } = await supabaseAdmin
       .from("negotiations")
       .update({ bid_cents: a.bid_cents, counter_bid_cents: null, message: a.message, status: "pending" })
-      .eq("id", running.id);
+      .eq("id", running.id)
+      .in("status", ["pending", "countered"])
+      .select("id");
     if (error) throw error;
+    // Im selben Moment angenommen oder beendet: nicht wieder aufmachen.
+    if (!updated?.length) throw new VerificationError("offer_gone");
   } else {
     const { error } = await supabaseAdmin.from("negotiations").insert({
       gig_id: a.gig_id!,
@@ -833,13 +844,14 @@ function autoReasonText(reason: string | undefined | null): string | null {
 }
 
 export async function listOffersForChild(childId: string): Promise<GuardianOfferItem[]> {
-  const { data: rows } = await supabaseAdmin
+  const { data: rows, error } = await supabaseAdmin
     .from("youth_offer_approvals")
     .select("*")
     .eq("child_id", childId)
     .neq("status", "cancelled")
     .order("created_at", { ascending: false })
     .limit(25);
+  if (error) throw error;
 
   const items: GuardianOfferItem[] = [];
   for (const a of rows ?? []) {

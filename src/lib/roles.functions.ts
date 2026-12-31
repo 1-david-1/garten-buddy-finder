@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { businessNameSchema, displayNameSchema, optionalCitySchema } from "@/lib/sanitize";
 import { assertCustomerInFreiburgArea } from "@/lib/freiburg-area";
-import { parseInput } from "@/lib/validation";
+import { parseInput, vatIdSchema } from "@/lib/validation";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
@@ -14,7 +14,7 @@ const OnboardingSchema = z.object({
   postalCode: z.string().max(20).optional().nullable(),
   birthdate: z.string().optional().nullable(), // ISO date
   businessName: businessNameSchema.optional().nullable(),
-  vatId: z.string().max(40).optional().nullable(),
+  vatId: vatIdSchema.optional().nullable(),
   guardianEmail: z.string().email().optional().nullable(),
   language: z.enum(["de", "en"]).default("de"),
 });
@@ -87,7 +87,7 @@ export const completeOnboarding = createServerFn({ method: "POST" })
         city,
         postal_code: postalCode,
         business_name: data.businessName ?? null,
-        ust_id: data.vatId ?? null,
+        ust_id: data.vatId || null,
         language: data.language,
       })
       .eq("id", userId);

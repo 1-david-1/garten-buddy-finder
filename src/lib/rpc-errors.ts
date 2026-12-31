@@ -16,6 +16,7 @@ const RPC_MESSAGES: Record<string, string> = {
   auction_not_ended_yet: "Diese Auktion läuft noch.",
   auctions_cannot_be_booked_directly: "Auktionen können nicht direkt gebucht werden.",
   auctions_require_bid_or_buy_now: "Bei einer Auktion kannst du nur bieten oder den Sofortpreis nehmen.",
+  buy_now_below_bid: "Es gibt schon ein Gebot, das mindestens so hoch ist wie der Sofortpreis. Möglich ist nur noch ein höheres Gebot.",
   buy_now_not_available: "Für dieses Angebot gibt es keinen Sofortpreis.",
   amount_missing: "Bitte gib einen Betrag an.",
   amount_too_high: "Dieser Betrag ist zu hoch.",
@@ -35,6 +36,8 @@ const RPC_MESSAGES: Record<string, string> = {
   live_check_required:
     "Bevor du Jugendliche buchen kannst, brauchst du den persönlichen Abgleich deiner Identität (Profil → Verifizierung).",
   // Aufträge
+  negotiation_changed: "Das Gebot wurde inzwischen geändert. Bitte lade die Seite neu.",
+  gig_no_longer_open: "Dieser Auftrag ist nicht mehr offen und wurde bereits vergeben oder beendet.",
   gig_not_found: "Dieser Auftrag wurde nicht gefunden.",
   gig_not_pending_helper: "Diese Anfrage wurde schon beantwortet.",
   appointment_started: "Der Termin hat schon begonnen und kann nicht mehr einfach abgesagt werden. Bitte klärt es im Chat.",

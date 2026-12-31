@@ -216,6 +216,10 @@ async function notifyChild(userId: string, approved: boolean) {
 export const JOB_APPROVAL_VALID_DAYS = 3;
 
 /** Wird mit einer Nutzer-lesbaren deutschen Meldung geworfen (wird in der App als Hinweis angezeigt). */
+/** Die Anfrage steht im Eltern-Konto, nur die Mail ging nicht raus. Das Kind soll nicht auf eine Antwort warten, die nie kommt. */
+export const GUARDIAN_MAIL_FAILED =
+  "Die Anfrage steht im Eltern-Konto. Die E-Mail an die Eltern konnten wir aber nicht verschicken. Bitte selbst Bescheid geben.";
+
 export class JobApprovalRequired extends Error {
   constructor(
     message: string,
@@ -559,7 +563,8 @@ export async function ensureJobApproval(userId: string, gigId: string): Promise<
     footer: `Der Auftrag wird nur angenommen, wenn Sie ihn ausdrücklich freigeben (Gültig für ${JOB_APPROVAL_VALID_DAYS} Tage). Etwas stimmt nicht? <a href="${reportUrl}" style="color:#059669;text-decoration:none;">Auftrag melden</a>.`,
   });
   const subject = `Zustimmung zu einem Gartenauftrag für ${childName} erforderlich`;
-  await Promise.all(recipients.map((to) => sendEmail({ to, subject, html })));
+  const sent = await Promise.all(recipients.map((to) => sendEmail({ to, subject, html })));
+  if (!sent.some((r) => r.ok)) throw new JobApprovalRequired(GUARDIAN_MAIL_FAILED, "requested");
 
   throw new JobApprovalRequired(
     `Wir haben deine Eltern per E-Mail um Freigabe für diesen Auftrag gebeten (${recipients.map(maskEmail).join(", ")}). Sobald sie im Eltern-Konto zustimmen, kannst du ihn annehmen.`,

@@ -114,7 +114,8 @@ export async function rememberDecision(input: {
       .maybeSingle();
     if (existing) {
       if (risky && !existing.acknowledges_risky) {
-        await supabaseAdmin.from("guardian_standing_approvals").update({ acknowledges_risky: true }).eq("id", existing.id);
+        const { error } = await supabaseAdmin.from("guardian_standing_approvals").update({ acknowledges_risky: true }).eq("id", existing.id);
+        if (error) throw error;
       }
       return;
     }
@@ -167,10 +168,11 @@ export async function setCustomerStanding(input: {
   if (existing) {
     // Der Haken für Tätigkeiten mit erhöhtem Risiko wird gesetzt oder entfernt, so wie die Eltern es jetzt wünschen
     if (existing.acknowledges_risky !== input.acknowledgesRisky) {
-      await supabaseAdmin
+      const { error } = await supabaseAdmin
         .from("guardian_standing_approvals")
         .update({ acknowledges_risky: input.acknowledgesRisky })
         .eq("id", existing.id);
+      if (error) throw error;
     }
     return;
   }
@@ -202,13 +204,14 @@ export async function revokeStandingApproval(guardianUserId: string, id: string)
 
 /** Aktive Dauerfreigaben eines Kindes für das Eltern-Konto. */
 export async function listStandingApprovals(guardianUserId: string, childId: string): Promise<StandingApprovalItem[]> {
-  const { data } = await supabaseAdmin
+  const { data, error } = await supabaseAdmin
     .from("guardian_standing_approvals")
     .select("id, guardian_user_id, child_id, scope, customer_id, gig_id, acknowledges_risky, created_at")
     .eq("guardian_user_id", guardianUserId)
     .eq("child_id", childId)
     .is("revoked_at", null)
     .order("created_at", { ascending: false });
+  if (error) throw error;
   const rows = (data ?? []) as unknown as StandingRow[];
   if (rows.length === 0) return [];
 

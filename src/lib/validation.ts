@@ -43,6 +43,13 @@ export const helperRoleSchema = z.enum(["helper_youth", "helper_adult", "helper_
 /** Deutsche Postleitzahl (5 Ziffern). */
 export const postalCodeSchema = z.string().trim().regex(/^\d{5}$/, "Bitte eine gültige PLZ (5 Ziffern) angeben.");
 
+/** Umsatzsteuer-ID, Leerzeichen und Punkte dürfen beim Eintippen dabei sein. Leer ist erlaubt (Pflicht prüft, wer sie braucht). */
+export const vatIdSchema = z
+  .string()
+  .max(40)
+  .transform((v) => v.replace(/[\s.-]/g, "").toUpperCase())
+  .refine((v) => v === "" || /^(DE\d{9}|(?!DE)[A-Z]{2}[A-Z0-9]{2,12})$/.test(v), "Diese USt-ID stimmt nicht. Eine deutsche USt-ID besteht aus DE und 9 Ziffern.");
+
 export const isoDateTimeSchema = z.string().datetime();
 
 // ---------------------------------------------------------------------------

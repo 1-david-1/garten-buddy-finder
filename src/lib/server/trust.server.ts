@@ -54,7 +54,7 @@ export async function fetchTrustFacts(
 
   for (let i = 0; i < ids.length; i += CHUNK) {
     const part = ids.slice(i, i + CHUNK);
-    const [profiles, restricted, completed, cancelled, missed] =
+    const [profiles, restricted, completed, cancelled, missed, withdrawn] =
       await Promise.all([
         supabaseAdmin
           .from("profiles")
@@ -92,9 +92,12 @@ export async function fetchTrustFacts(
             .in("assigned_helper_id", part);
           return (after ? q.gt("id", after) : q).order("id").limit(PAGE);
         }),
+        // Aufträge aus einem Gebot werden nach der Absage wieder offen und stehen deshalb hier (Tabelle gig_withdrawals).
+        supabaseAdmin.from("gig_withdrawals").select("helper_id").gte("created_at", since).in("helper_id", part),
       ]);
     if (profiles.error) throw profiles.error;
     if (restricted.error) throw restricted.error;
+    if (withdrawn.error) throw withdrawn.error;
 
     const blocked = new Set((restricted.data ?? []).map((r) => r.user_id));
     for (const p of profiles.data ?? []) {
@@ -112,7 +115,7 @@ export async function fetchTrustFacts(
             g.cancelled_by === p.id &&
             g.assigned_helper_id === p.id &&
             !g.cancellation_reason?.startsWith(SAFETY_PREFIX),
-        ).length,
+        ).length + (withdrawn.data ?? []).filter((x) => x.helper_id === p.id).length,
         // Den Grund schickt das Gerät des Auftraggebers. Vor dem Termin kann aber niemand gefehlt haben.
         noShows: new Set(
           missed

@@ -108,7 +108,7 @@ export function useAppNavItems(): {
     : [];
 
   // Erst wenn die Rolle bekannt ist, erscheinen die passenden Punkte - sonst blitzen kurz die falschen auf.
-  const showRoleItems = !rolesQuery.isLoading && !(isAdmin && !hasMarketRole);
+  const showRoleItems = !!rolesQuery.data && !(isAdmin && !hasMarketRole);
   const roleItems: DashboardNavItem[] = !showRoleItems
     ? [messages]
     : isHelper

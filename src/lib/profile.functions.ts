@@ -8,6 +8,7 @@ import {
   notificationPrefsSchema,
   parseInput,
   toggleFavoriteSchema,
+  vatIdSchema,
 } from "@/lib/validation";
 import { containsPrivateContact } from "@/lib/contact-detection";
 import { containsStreetAddress } from "@/lib/gig-location";
@@ -42,12 +43,7 @@ const profileUpdateSchema = z
       .refine((v) => !containsPrivateContact(v) && !containsStreetAddress(v), PROFILE_CONTACT_MESSAGE)
       .optional(),
     businessName: businessNameSchema.refine((v) => !containsPrivateContact(v), PROFILE_CONTACT_MESSAGE).optional(),
-    ustId: z
-      .string()
-      .trim()
-      .max(30)
-      .regex(/^[A-Z]{2}\d{9,11}$|^$/i)
-      .optional(),
+    ustId: vatIdSchema.optional(),
     birthdate: z
       .string()
       .regex(/^\d{4}-\d{2}-\d{2}$/)
@@ -410,10 +406,13 @@ export const deleteMyAccount = createServerFn({ method: "POST" })
     });
     if (logErr) throw logErr;
 
+    const { settleGigsBeforeDeletion } = await import("@/lib/server/account-gigs.server");
+    const notifyHelpers = await settleGigsBeforeDeletion(userId);
     const { endAllGuardianLinks } = await import("@/lib/server/guardian.server");
     await endAllGuardianLinks(userId);
     const { error: delErr } = await supabaseAdmin.auth.admin.deleteUser(userId);
     if (delErr) throw delErr;
+    await notifyHelpers();
     const { removeUserFiles } = await import("@/lib/server/user-files.server");
     await removeUserFiles(userId);
 

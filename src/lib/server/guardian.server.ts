@@ -82,7 +82,15 @@ export async function createGuardianInvite(
   }
 
   if (open) {
-    await supabaseAdmin.from("guardian_links").update({ status: "cancelled" }).eq("id", open.id);
+    // Nur solange sie noch offen ist: Nehmen die Eltern genau jetzt an, bleibt die Verknüpfung bestehen.
+    const { data: cancelled, error: cancelError } = await supabaseAdmin
+      .from("guardian_links")
+      .update({ status: "cancelled" })
+      .eq("id", open.id)
+      .eq("status", "invited")
+      .select("id");
+    if (cancelError) throw cancelError;
+    if (!cancelled?.length) throw new VerificationError("already_linked");
   }
 
   const token = newToken();
@@ -253,7 +261,7 @@ async function completeGuardianLink(
   const { data: auth } = await supabaseAdmin.auth.admin.getUserById(guardianUserId);
   if (!auth?.user?.email_confirmed_at) throw new VerificationError("email_not_confirmed");
 
-  // Das Profil wird bei der Registrierung mit dem E-Mail-Anfang als Name angelegt. Für den
+  // Das Profil wird bei der Registrierung mit dem Namen "Nutzer" angelegt (früher mit dem E-Mail-Anfang). Für den
   // Abgleich mit dem Ausweis (Team) übernehmen wir den angegebenen vollen Namen.
   // Der Name stammt aus nutzergesteuerten Metadaten: nur bereinigt übernehmen (XSS-Schutz).
   const fullName = coerceDisplayName(auth.user.user_metadata?.full_name, "");
@@ -264,7 +272,7 @@ async function completeGuardianLink(
       .eq("id", guardianUserId)
       .maybeSingle();
     const emailStart = (auth.user.email ?? "").split("@")[0];
-    if (gp && gp.display_name === emailStart) {
+    if (gp && (gp.display_name === "Nutzer" || gp.display_name === emailStart)) {
       await supabaseAdmin.from("profiles").update({ display_name: fullName }).eq("id", guardianUserId);
     }
   }
@@ -467,7 +475,7 @@ export async function getGuardianOverview(
 
   const children: GuardianChildOverview[] = [];
   for (const link of links ?? []) {
-    const [{ data: profile }, { data: requests }, { data: blocks }, { data: assigned }] = await Promise.all([
+    const results = await Promise.all([
       supabaseAdmin
         .from("profiles")
         .select("display_name, verified_at, suspended_at")
@@ -491,6 +499,9 @@ export async function getGuardianOverview(
         .order("created_at", { ascending: false })
         .limit(25),
     ]);
+    const failed = results.find((r) => r.error);
+    if (failed?.error) throw failed.error;
+    const [{ data: profile }, { data: requests }, { data: blocks }, { data: assigned }] = results;
 
     const approvals: GuardianApprovalItem[] = [];
     for (const r of requests ?? []) {
@@ -589,7 +600,7 @@ export async function setChildPaused(guardianUserId: string, childId: string, pa
  * alte Adresse (beim nächsten Annehmen geht die Anfrage an die neue). Ist die Einladung noch
  * offen, geht sie an die neue Adresse.
  */
-export async function changeGuardianEmail(childId: string, email: string): Promise<void> {
+export async function changeGuardianEmail(childId: string, email: string): Promise<{ emailSent: boolean | null }> {
   await assertServiceRole();
   await assertYouth(childId);
   // Mit verknüpftem Eltern-Konto gehen Mails an dessen Login-Adresse. Das Kind darf keine weitere Adresse dazusetzen:
@@ -620,7 +631,9 @@ export async function changeGuardianEmail(childId: string, email: string): Promi
     .eq("child_id", childId)
     .eq("status", "invited")
     .maybeSingle();
-  if (open) await createGuardianInvite(childId, email);
+  if (!open) return { emailSent: null };
+  const invite = await createGuardianInvite(childId, email);
+  return { emailSent: invite.emailSent };
 }
 
 // ---------------------------------------------------------------------------
@@ -630,11 +643,13 @@ export async function changeGuardianEmail(childId: string, email: string): Promi
 export interface GuardianVerification {
   status: VerificationStatus;
   rejectedReason: string | null;
+  /** Ein Ausweis liegt gerade zur Prüfung vor (auch während einer verlangten erneuten Prüfung) */
+  underReview: boolean;
 }
 
 /** Status der Identitäts- und Altersprüfung des Eltern-Kontos selbst. */
 export async function getGuardianVerification(guardianUserId: string): Promise<GuardianVerification> {
-  const [{ data: profile }, { data: requests }] = await Promise.all([
+  const [{ data: profile, error: profileError }, { data: requests, error: requestsError }] = await Promise.all([
     supabaseAdmin
       .from("profiles")
       .select("verified_at, reverification_required_at, suspended_at")
@@ -648,8 +663,11 @@ export async function getGuardianVerification(guardianUserId: string): Promise<G
       .order("created_at", { ascending: false })
       .limit(1),
   ]);
+  if (profileError) throw profileError;
+  if (requestsError) throw requestsError;
   const last = requests?.[0];
   return {
+    underReview: last?.status === "pending",
     status: deriveVerificationStatus({
       verifiedAt: profile?.verified_at ?? null,
       reverificationRequiredAt: profile?.reverification_required_at ?? null,
@@ -723,6 +741,7 @@ export async function endGuardianLink(guardianUserId: string, childId: string) {
     .eq("id", childId);
   if (recheckError) throw recheckError;
 
+  await cancelOfferApprovals(childId);
   await cancelOpenApprovals(childId);
 
   await notifyUserByEmail({
@@ -739,6 +758,30 @@ export async function endGuardianLink(guardianUserId: string, childId: string) {
     }),
     inApp: { title: "Eltern-Konto getrennt", body: "Neue Aufträge sind gesperrt.", link: "/profile" },
   });
+}
+
+/** Freigaben für Angebote gelten nur mit den Eltern, die sie erteilt haben: Angebote zurück in den Entwurf, Freigaben erlöschen. */
+async function cancelOfferApprovals(childId: string) {
+  const { error: listingError } = await supabaseAdmin
+    .from("service_listings")
+    .update({ status: "draft" })
+    .eq("helper_id", childId)
+    .eq("status", "active");
+  if (listingError) throw listingError;
+  const cancelled = { status: "cancelled", decided_at: new Date().toISOString() };
+  const { error: approvedError } = await supabaseAdmin
+    .from("youth_offer_approvals")
+    .update(cancelled)
+    .eq("child_id", childId)
+    .eq("kind", "listing")
+    .eq("status", "approved");
+  if (approvedError) throw approvedError;
+  const { error: pendingError } = await supabaseAdmin
+    .from("youth_offer_approvals")
+    .update(cancelled)
+    .eq("child_id", childId)
+    .eq("status", "pending");
+  if (pendingError) throw pendingError;
 }
 
 /**

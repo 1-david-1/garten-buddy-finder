@@ -436,6 +436,18 @@ export const decideYouthVerification = createServerFn({ method: "POST" })
       await saveFingerprint(request.user_id, fingerprint);
     }
 
+    // Die Entscheidung steht. Klappt das Löschen der Dateien nicht, holt es der Aufräumlauf nach; Grund, Protokoll und Nachricht
+    // dürfen daran nicht scheitern.
+    let filesDeleted = DELETE_DOCS_AFTER_REVIEW;
+    const paths = Object.values(docs.files ?? {}).filter((p): p is string => !!p);
+    if (DELETE_DOCS_AFTER_REVIEW && paths.length > 0) {
+      const { error } = await supabaseAdmin.storage.from(YOUTH_DOC_BUCKET).remove(paths);
+      if (error) {
+        console.error("[Jugend-Prüfung] Unterlagen nicht gelöscht:", { request_id: request.id }, error);
+        filesDeleted = false;
+      }
+    }
+
     // Datensparsam: nur Ergebnis, geprüfte Rolle, Altersstatus, Datum und Verfahren bleiben.
     await supabaseAdmin.from("verification_results").upsert(
       {
@@ -445,20 +457,14 @@ export const decideYouthVerification = createServerFn({ method: "POST" })
         age_status: "minor_13_17",
         checked_at: nowIso,
         method: "guardian_consent_documents",
-        document_deleted_at: DELETE_DOCS_AFTER_REVIEW ? nowIso : null,
+        document_deleted_at: filesDeleted ? nowIso : null,
       },
       { onConflict: "user_id" },
     );
 
-    let remaining: StoredDocuments = docs;
-    if (DELETE_DOCS_AFTER_REVIEW) {
-      const paths = Object.values(docs.files ?? {}).filter((p): p is string => !!p);
-      if (paths.length > 0) {
-        const { error } = await supabaseAdmin.storage.from(YOUTH_DOC_BUCKET).remove(paths);
-        if (error) throw error;
-      }
-      remaining = { guardianName: docs.guardianName, consent: docs.consent, deletedAt: nowIso };
-    }
+    const remaining: StoredDocuments = filesDeleted
+      ? { guardianName: docs.guardianName, consent: docs.consent, deletedAt: nowIso }
+      : docs;
 
     await supabaseAdmin
       .from("verification_requests")

@@ -1,6 +1,7 @@
 // Server-only: Marktübersicht für Gäste ohne Konto. Profile und Angebote sind nur für Angemeldete bestimmt (Datenschutzerklärung).
 // Deshalb verlässt den Server hier nichts, woran man eine Person erkennt: Jede Zeile wird Feld für Feld neu gebaut. Jugendliche,
 // ungeprüfte, gesperrte und eingeschränkte Konten fehlen ganz.
+import { onVacation } from "@/lib/vacation";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { berlinDateKey } from "@/lib/berlin-time";
 import type { GuestMarket } from "@/lib/guest.functions";
@@ -9,16 +10,14 @@ import { trustLevel } from "@/lib/trust";
 
 const LIMIT = 60;
 const CACHE_MS = 60_000;
-let cache: { at: number; value: Promise<GuestMarket> } | null = null;
+let cache: { at: number; value: GuestMarket } | null = null;
 
 /** Eine Minute zwischengespeichert: Viele Gäste kosten dann nicht mehr als einer. */
-export function guestMarket(now = Date.now()): Promise<GuestMarket> {
+export async function guestMarket(now = Date.now()): Promise<GuestMarket> {
   if (cache && now - cache.at < CACHE_MS) return cache.value;
-  const value = load();
+  // Nur das fertige Ergebnis teilen: Bricht die Anfrage eines Gastes ab, würden andere sonst auf dessen Abfrage warten.
+  const value = await load();
   cache = { at: now, value };
-  value.catch(() => {
-    if (cache?.value === value) cache = null;
-  });
   return value;
 }
 
@@ -47,7 +46,7 @@ async function loadHelpers(): Promise<Pick<GuestMarket, "helpers" | "listings">>
   if (checked.length === 0) return { helpers: [], listings: [] };
 
   const [profileRows, listingRows] = await Promise.all([
-    supabaseAdmin.from("profiles").select("id, city, available_today, vacation_mode").in("id", checked),
+    supabaseAdmin.from("profiles").select("id, city, available_today, vacation_mode, vacation_return_date").in("id", checked),
     supabaseAdmin
       .from("service_listings")
       .select(
@@ -60,7 +59,7 @@ async function loadHelpers(): Promise<Pick<GuestMarket, "helpers" | "listings">>
   if (profileRows.error) throw profileRows.error;
   if (listingRows.error) throw listingRows.error;
 
-  const people = new Map((profileRows.data ?? []).filter((p) => !p.vacation_mode).map((p) => [p.id, p]));
+  const people = new Map((profileRows.data ?? []).filter((p) => !onVacation(p)).map((p) => [p.id, p]));
   const offers = (listingRows.data ?? []).filter((l) => people.has(l.helper_id));
   const level = (id: string) => {
     const f = facts.get(id);

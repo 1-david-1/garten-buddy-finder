@@ -8,8 +8,12 @@ import { CONTRACT_NOTICE_VERSION } from "@/lib/consent-texts";
 import { emailTemplate, escapeHtml } from "@/lib/server/email.server";
 import { notifyUserByEmail } from "@/lib/server/notifications.server";
 
-/** Wirft nie: Eine fehlgeschlagene Mail darf die Zusage nicht rückgängig machen. */
-export async function confirmContract(gigId: string): Promise<void> {
+/**
+ * Wirft nie: Eine fehlgeschlagene Mail darf die Zusage nicht rückgängig machen.
+ * `newAcceptance`: Der Auftrag war gerade noch eine Anfrage. Hat derselbe Helfer früher schon einmal zugesagt (und wurde danach
+ * z. B. neu gebucht), bekommen beide trotzdem eine neue Bestätigung.
+ */
+export async function confirmContract(gigId: string, newAcceptance = false): Promise<void> {
   try {
     const { data: gig } = await supabaseAdmin
       .from("gigs")
@@ -28,8 +32,19 @@ export async function confirmContract(gigId: string): Promise<void> {
         user_id: gig.assigned_helper_id,
         text_version: CONTRACT_NOTICE_VERSION,
       });
-    if (error?.code === "23505") return;
-    if (error)
+    if (error?.code === "23505") {
+      if (!newAcceptance) return;
+      // Nur die erste von zwei gleichzeitigen Zusagen trifft noch den alten Zeitpunkt.
+      const { data: renewed, error: renewError } = await supabaseAdmin
+        .from("gig_safety_confirmations")
+        .update({ text_version: CONTRACT_NOTICE_VERSION, confirmed_at: new Date().toISOString() })
+        .eq("gig_id", gig.id)
+        .eq("user_id", gig.assigned_helper_id)
+        .lt("confirmed_at", new Date(Date.now() - 60_000).toISOString())
+        .select("gig_id");
+      if (renewError) console.error("[contract] Nachweis nicht erneuert:", renewError.message);
+      else if (!renewed?.length) return;
+    } else if (error)
       console.error("[contract] Nachweis nicht gespeichert:", error.message);
 
     const { data: people } = await supabaseAdmin
