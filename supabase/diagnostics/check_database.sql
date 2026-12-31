@@ -293,7 +293,21 @@ WITH checks (migration, kind, obj, extra) AS (
     ('20261230120000_app_feedback', 'table', 'app_feedback', ''),
     ('20261230200000_saved_addresses', 'table', 'saved_addresses', ''),
     ('20261230210000_email_login', 'table', 'email_logins', ''),
-    ('20261230210000_email_login', 'function', 'redeem_email_login_code', '')
+    ('20261230210000_email_login', 'function', 'redeem_email_login_code', ''),
+    ('20261231110000_agreement_and_deletion', 'function', 'accept_negotiation', ''),
+    ('20261231110000_agreement_and_deletion', 'trigger', 'gigs', 'trg_cancel_gig_without_helper'),
+    ('20261231120000_restore_original_budget', 'column', 'gigs', 'original_budget_cents'),
+    ('20261231120000_restore_original_budget', 'trigger', 'gigs', 'trg_keep_original_budget'),
+    ('20261231130000_remaining_fixes', 'column', 'admin_audit_log', 'admin_ref'),
+    ('20261231130000_remaining_fixes', 'function', 'my_chat_overview', ''),
+    ('20261231130000_remaining_fixes', 'function', 'purge_auction_addresses', ''),
+    ('20261231130000_remaining_fixes', 'function', 'is_public_posting', ''),
+    ('20261231130000_remaining_fixes', 'table', 'gig_withdrawals', ''),
+    ('20261231130000_remaining_fixes', 'trigger', 'gigs', 'trg_log_gig_withdrawal'),
+    ('20261231130000_remaining_fixes', 'trigger', 'guardian_links', 'trg_archive_guardian_consent'),
+    ('20261231130000_remaining_fixes', 'trigger', 'admin_audit_log', 'trg_keep_admin_ref'),
+    ('20261231130000_remaining_fixes', 'index', 'escrow_transactions_gig_idx', ''),
+    ('20261231130000_remaining_fixes', 'index', 'auction_bids_bidder_idx', '')
 ),
 -- Alte Zugriffsregeln, die spätere Migrationen absichtlich entfernt haben. Sie dürfen NICHT vorhanden sein.
 verboten (tabelle, regel) AS (

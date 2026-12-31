@@ -20,5 +20,7 @@ umgehen …) stehen in `src/lib/__tests__/db-security.test.ts`.
 | `03_zahlung_freigeben.sql` | Auftrag abschließen und Zahlung freigeben in einem Schritt (Berechtigung, Wiederholung, Klärung) |
 | `04_rechtliche_absicherung.sql` | Jugendschutz (Maschinen, Ruhetage, 5-Tage-Woche), Nachweise nach Kontolöschung, Mitteilung bei automatischer Sperre |
 | `05_haftung_und_identitaet.sql` | Geprüfter Name und Geburtsdatum bleiben fest, Fingerabdruck gesperrter Personen, persönlicher Abgleich, Kontaktsperre bei offener schwerer Meldung |
+| `contact_detection_parity.sql` | Kontaktdaten-Erkennung der Datenbank mit denselben Beispielen wie in der App (läuft bei `npm test` mit) |
+| `guardian_email_lock.mjs` | Sperre der Eltern-E-Mail, nur von Hand (Aufruf steht in der Datei) |
 
 Die Tests laufen nicht gegen die echte Supabase-Datenbank und ändern dort nichts.
