@@ -1,4 +1,4 @@
-import { createFileRoute, redirect } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -28,6 +28,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { mergeMessages } from "@/lib/chat-messages";
 import { berlinInputToIso } from "@/lib/berlin-time";
 import { useI18n } from "@/lib/i18n";
+import { useChatContactState } from "@/lib/use-chat-contact-state";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -56,6 +57,7 @@ function ConversationDetail() {
   const proposeDateFn = useServerFn(proposeGigDate);
   const respondFn = useServerFn(respondToBooking);
   const queryClient = useQueryClient();
+  const contact = useChatContactState(conversationId);
 
   const [userId, setUserId] = useState<string | null>(null);
   const [messages, setMessages] = useState<MessageItem[]>([]);
@@ -232,6 +234,7 @@ function ConversationDetail() {
       );
     } finally {
       setIsSending(false);
+      void contact.refresh();
     }
   }
 
@@ -401,38 +404,56 @@ function ConversationDetail() {
           )}
           <div ref={messagesEndRef} />
         </div>
-        {containsPrivateContact(input) ? (
-          <p className="border-t border-destructive/40 bg-destructive/10 px-4 py-2 text-xs text-destructive">
-            {tm(CONTACT_WARNING)}
-          </p>
+        {contact.locked ? (
+          <div role="status" className="space-y-1 border-t border-destructive/40 bg-destructive/10 px-4 py-3 text-sm">
+            <p className="font-medium text-destructive">{contact.locked}</p>
+            <p>
+              {t("app.chat.lockedReview")}{" "}
+              <Link to="/nutzungsbedingungen" hash="widerspruch" className="font-medium underline underline-offset-4">
+                {t("app.chat.lockedAppeal")}
+              </Link>
+            </p>
+          </div>
         ) : (
-          <p className="border-t border-border bg-muted/20 px-4 py-1.5 text-xs text-muted-foreground">
-            {t("app.chat.dontSharePrivateContactDetails")}
-          </p>
+          <>
+            {contact.warning ? (
+              <p role="status" className="border-t border-destructive/40 bg-destructive/10 px-4 py-2 text-sm text-destructive">
+                {contact.warning}
+              </p>
+            ) : containsPrivateContact(input) ? (
+              <p className="border-t border-destructive/40 bg-destructive/10 px-4 py-2 text-xs text-destructive">
+                {tm(CONTACT_WARNING)}
+              </p>
+            ) : (
+              <p className="border-t border-border bg-muted/20 px-4 py-1.5 text-xs text-muted-foreground">
+                {t("app.chat.dontSharePrivateContactDetails")}
+              </p>
+            )}
+            <form
+              className="flex items-end gap-3 border-t border-border bg-muted/30 p-3"
+              onSubmit={handleSubmit}
+            >
+              <Textarea
+                value={input}
+                onChange={(event) => setInput(event.target.value)}
+                aria-label={t("app.chat.writeAMessage")}
+                placeholder={t("app.chat.writeAMessage")}
+                className="min-h-11 max-h-32 resize-none"
+                disabled={isSending}
+                maxLength={4000}
+              />
+              <Button
+                type="submit"
+                size="icon"
+                className="size-11 shrink-0"
+                disabled={isSending || !input.trim()}
+                aria-label={t("app.chat.sendMessage")}
+              >
+                <Send />
+              </Button>
+            </form>
+          </>
         )}
-        <form
-          className="flex items-end gap-3 border-t border-border bg-muted/30 p-3"
-          onSubmit={handleSubmit}
-        >
-          <Textarea
-            value={input}
-            onChange={(event) => setInput(event.target.value)}
-            aria-label={t("app.chat.writeAMessage")}
-            placeholder={t("app.chat.writeAMessage")}
-            className="min-h-11 max-h-32 resize-none"
-            disabled={isSending}
-            maxLength={4000}
-          />
-          <Button
-            type="submit"
-            size="icon"
-            className="size-11 shrink-0"
-            disabled={isSending || !input.trim()}
-            aria-label={t("app.chat.sendMessage")}
-          >
-            <Send />
-          </Button>
-        </form>
       </section>
     </DashboardShell>
   );

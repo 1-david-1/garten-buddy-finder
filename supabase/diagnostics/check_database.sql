@@ -307,7 +307,11 @@ WITH checks (migration, kind, obj, extra) AS (
     ('20261231130000_remaining_fixes', 'trigger', 'guardian_links', 'trg_archive_guardian_consent'),
     ('20261231130000_remaining_fixes', 'trigger', 'admin_audit_log', 'trg_keep_admin_ref'),
     ('20261231130000_remaining_fixes', 'index', 'escrow_transactions_gig_idx', ''),
-    ('20261231130000_remaining_fixes', 'index', 'auction_bids_bidder_idx', '')
+    ('20261231130000_remaining_fixes', 'index', 'auction_bids_bidder_idx', ''),
+    ('20261231150000_chat_ban', 'column', 'account_restrictions', 'conversation_id'),
+    ('20261231150000_chat_ban', 'column', 'contact_attempts', 'youth'),
+    ('20261231150000_chat_ban', 'function', 'my_chat_contact_state', ''),
+    ('20261231150000_chat_ban', 'index', 'contact_attempts_conversation_idx', '')
 ),
 -- Alte Zugriffsregeln, die spätere Migrationen absichtlich entfernt haben. Sie dürfen NICHT vorhanden sein.
 verboten (tabelle, regel) AS (

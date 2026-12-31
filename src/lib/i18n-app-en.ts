@@ -72,9 +72,21 @@ export const appEn: Record<string, string> = {
   "app.cancelGigSection.withdrawNow": "Withdraw now",
   "app.chat.appointmentConfirmed": "Appointment confirmed!",
   "app.chat.arrangeAnAppointment": "Arrange an appointment",
+  "app.chat.contactLeft":
+    "You've already sent contact details here many times. After {n} more messages like that, this chat and every chat with teens will be blocked for you.",
+  "app.chat.contactLeftOne":
+    "You've already sent contact details here many times. After one more message like that, this chat and every chat with teens will be blocked for you.",
   "app.chat.dontSharePrivateContactDetails":
     "Don't share private contact details. In acute danger: emergency number 112.",
   "app.chat.loadingMessages": "Loading messages…",
+  "app.chat.lockedAppeal":
+    "How to object",
+  "app.chat.lockedChat":
+    "You can no longer write in this chat because you sent contact details here too often.",
+  "app.chat.lockedReview":
+    "Our team is reviewing the case.",
+  "app.chat.lockedYouth":
+    "You can't write to teens for now because you sent contact details too often in another chat.",
   "app.chat.messagesCouldntBeLoaded": "Messages couldn't be loaded.",
   "app.chat.noAppointmentSetYet": "No appointment set yet",
   "app.chat.noMessagesYetWriteThe": "No messages yet. Write the first one.",

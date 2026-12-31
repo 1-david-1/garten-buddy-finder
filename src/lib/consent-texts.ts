@@ -59,7 +59,7 @@ export const YOUTH_ID_CONSENT_TEXT =
  * Zustimmung zu den Nutzungsbedingungen (alle Konten). Wird der Text unter /nutzungsbedingungen inhaltlich geändert,
  * diese Version erhöhen: Dann fragt die App jede Person beim nächsten Login erneut.
  */
-export const TERMS_VERSION = "nutzungsbedingungen-2026-12-v2";
+export const TERMS_VERSION = "nutzungsbedingungen-2026-12-v3";
 
 /** Vermittlerhinweis am Annahme-Knopf (src/components/contract-notice.tsx). Bei Textänderung erhöhen. */
 export const CONTRACT_NOTICE_VERSION = "vermittlerhinweis-2026-12-v1";

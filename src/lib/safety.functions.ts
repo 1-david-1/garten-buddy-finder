@@ -54,6 +54,12 @@ export const RESTRICTION_KINDS = [
   { value: "permanent", label: "Dauerhafte Sperre (schwere oder wiederholte Verstöße)" },
 ] as const;
 
+/** Alle Sperrarten für die Anzeige. chat_ban setzt nur die Datenbank, weil sie einen bestimmten Chat braucht. */
+export const RESTRICTION_LABELS: Record<string, string> = {
+  ...Object.fromEntries(RESTRICTION_KINDS.map((r) => [r.value, r.label])),
+  chat_ban: "Sperre für einen Chat und alle Chats mit Jugendlichen",
+};
+
 const reasonValues = [
   ...REPORT_REASONS.map((r) => r.value),
   ...Object.keys(LEGACY_REPORT_REASON_LABELS),

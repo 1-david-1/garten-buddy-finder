@@ -991,6 +991,14 @@ export const MESSAGES_EN: Record<string, string> = {
   "Einwilligung deiner Eltern liegt vor":
     "Your parents have given their consent",
   "Dein Konto wurde eingeschränkt": "Your account has been restricted",
+  "Ein Chat ist für dich gesperrt":
+    "A chat is blocked for you",
+  "Unser System hat automatisch eine Sperre gesetzt, weil du in einem Chat zehnmal private Kontaktdaten geschickt hast. Du kannst in diesem Chat und in Chats mit Jugendlichen nicht mehr schreiben. Das regelt Abschnitt 10 der Nutzungsbedingungen. Ein Mensch aus unserem Team prüft den Fall. Du kannst innerhalb von 6 Monaten kostenlos widersprechen.":
+    "Our system automatically set a block because you sent private contact details ten times in one chat. You can no longer write in this chat or in chats with teens. This is covered by section 10 of the terms of use. A person on our team is reviewing the case. You can object free of charge within 6 months.",
+  "Du kannst in diesem Chat nicht mehr schreiben, weil du hier zu oft Kontaktdaten geschickt hast.":
+    "You can no longer write in this chat because you sent contact details here too often.",
+  "Du kannst Jugendlichen derzeit nicht schreiben, weil du in einem anderen Chat zu oft Kontaktdaten geschickt hast.":
+    "You can't write to teens for now because you sent contact details too often in another chat.",
   "Du kannst vorerst keine Nachrichten senden":
     "You can't send messages for now",
   "„{title}“ – {when}": "“{title}” – {when}",

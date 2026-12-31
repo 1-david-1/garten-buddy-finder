@@ -75,9 +75,21 @@ export const appDe: Record<string, string> = {
   "app.cancelGigSection.withdrawNow": "Jetzt zurückziehen",
   "app.chat.appointmentConfirmed": "Termin bestätigt!",
   "app.chat.arrangeAnAppointment": "Termin abstimmen",
+  "app.chat.contactLeft":
+    "Du hast hier schon oft Kontaktdaten geschickt. Noch {n} solche Nachrichten, dann ist dieser Chat für dich gesperrt und auch jeder Chat mit Jugendlichen.",
+  "app.chat.contactLeftOne":
+    "Du hast hier schon oft Kontaktdaten geschickt. Noch eine solche Nachricht, dann ist dieser Chat für dich gesperrt und auch jeder Chat mit Jugendlichen.",
   "app.chat.dontSharePrivateContactDetails":
     "Tausche keine privaten Kontaktdaten aus. Bei akuter Gefahr: Notruf 112.",
   "app.chat.loadingMessages": "Nachrichten werden geladen…",
+  "app.chat.lockedAppeal":
+    "So kannst du widersprechen",
+  "app.chat.lockedChat":
+    "Du kannst in diesem Chat nicht mehr schreiben, weil du hier zu oft Kontaktdaten geschickt hast.",
+  "app.chat.lockedReview":
+    "Unser Team prüft den Fall.",
+  "app.chat.lockedYouth":
+    "Du kannst Jugendlichen derzeit nicht schreiben, weil du in einem anderen Chat zu oft Kontaktdaten geschickt hast.",
   "app.chat.messagesCouldntBeLoaded":
     "Nachrichten konnten nicht geladen werden.",
   "app.chat.noAppointmentSetYet": "Noch kein Termin festgelegt",

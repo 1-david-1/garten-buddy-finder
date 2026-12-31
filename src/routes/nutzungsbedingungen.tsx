@@ -41,7 +41,7 @@ const A = "text-primary underline";
 function TermsPage() {
   return (
     <PublicPage title="Nutzungsbedingungen">
-      <p className="text-sm text-muted-foreground">Stand: 24. Dezember 2026</p>
+      <p className="text-sm text-muted-foreground">Stand: 31. Dezember 2026</p>
 
       <Section n={1} title="Worum es geht">
         <p>
@@ -190,9 +190,11 @@ function TermsPage() {
           dauerhaft sperren. Wir berücksichtigen dabei, wie schwer der Verstoß ist und ob Minderjährige betroffen sind.
         </p>
         <p>
-          Zwei Sperren laufen automatisch. Wird jemand von einer geprüften Person schwer beschuldigt, sind Chats und neue
-          Aufträge mit Minderjährigen angehalten, bis wir entschieden haben. Und wer in Chats mit Minderjährigen innerhalb von
-          24 Stunden dreimal private Kontaktdaten schickt, kann vorerst keine Nachrichten mehr senden. Beides prüft danach ein Mensch.
+          Drei Sperren laufen automatisch. Wird jemand von einer geprüften Person schwer beschuldigt, sind Chats und neue
+          Aufträge mit Minderjährigen angehalten, bis wir entschieden haben. Wer in Chats mit Minderjährigen innerhalb von
+          24 Stunden dreimal private Kontaktdaten schickt, kann vorerst keine Nachrichten mehr senden. Und
+          wer einer erwachsenen Person zehnmal private Kontaktdaten schickt, kann in diesem Chat und in Chats mit Minderjährigen
+          nicht mehr schreiben. Alle drei Fälle prüft danach ein Mensch.
         </p>
         <p id="widerspruch">
           <strong>Widerspruch:</strong> Wir begründen jede Sperre. Du kannst innerhalb von 6 Monaten kostenlos per E-Mail

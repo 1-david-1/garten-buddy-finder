@@ -205,6 +205,25 @@ export const getConversationMessages = createServerFn({ method: "GET" })
     };
   });
 
+/** Sperre wegen Kontaktdaten: in diesem Chat ("chat") oder in allen Chats mit Jugendlichen ("youth") */
+export interface ChatContactState {
+  locked: "chat" | "youth" | null;
+  /** So viele Nachrichten mit Kontaktdaten gehen noch bis zur Sperre, nur kurz vorher gesetzt */
+  left: number | null;
+}
+
+export const getChatContactState = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .validator((data: unknown) => conversationIdSchema.parse(data))
+  .handler(async ({ context, data }): Promise<ChatContactState> => {
+    const { data: state, error } = await context.supabase.rpc("my_chat_contact_state", {
+      p_conversation_id: data.conversationId,
+    });
+    if (error) throw error;
+    const { locked, left } = state as unknown as ChatContactState;
+    return { locked, left };
+  });
+
 export const sendMessage = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((data: unknown) => sendMessageSchema.parse(data))

@@ -56,6 +56,7 @@ export type Database = {
           created_at: string;
           lifted_at: string | null;
           lifted_by: string | null;
+          conversation_id: string | null;
         };
         Insert: {
           id?: string;
@@ -67,6 +68,7 @@ export type Database = {
           created_at?: string;
           lifted_at?: string | null;
           lifted_by?: string | null;
+          conversation_id?: string | null;
         };
         Update: {
           id?: string;
@@ -78,8 +80,10 @@ export type Database = {
           created_at?: string;
           lifted_at?: string | null;
           lifted_by?: string | null;
+          conversation_id?: string | null;
         };
         Relationships: [
+          { foreignKeyName: "account_restrictions_conversation_id_fkey"; columns: ["conversation_id"]; isOneToOne: false; referencedRelation: "conversations"; referencedColumns: ["id"] },
         ];
       };
       admin_audit_log: {
@@ -224,18 +228,21 @@ export type Database = {
           user_id: string;
           conversation_id: string | null;
           created_at: string;
+          youth: boolean;
         };
         Insert: {
           id?: string;
           user_id: string;
           conversation_id?: string | null;
           created_at?: string;
+          youth?: boolean;
         };
         Update: {
           id?: string;
           user_id?: string;
           conversation_id?: string | null;
           created_at?: string;
+          youth?: boolean;
         };
         Relationships: [
           { foreignKeyName: "contact_attempts_conversation_id_fkey"; columns: ["conversation_id"]; isOneToOne: false; referencedRelation: "conversations"; referencedColumns: ["id"] },
@@ -1608,6 +1615,7 @@ export type Database = {
     Functions: {
       accept_negotiation: { Args: { p_negotiation_id: string | null; p_expected_cents: number | null }; Returns: Json };
       accept_service_offer: { Args: { p_offer_id: string | null }; Returns: Database["public"]["Tables"]["gigs"]["Row"] };
+      adult_contact_count: { Args: { _user_id: string | null; _a: string | null; _b: string | null }; Returns: number };
       assert_can_book: { Args: { p_buyer: string | null; p_helper: string | null }; Returns: undefined };
       assert_reschedulable: { Args: { p_gig: Database["public"]["Tables"]["gigs"]["Row"] | null; p_when: string | null }; Returns: undefined };
       booking_block_reason: { Args: { p_buyer: string | null; p_helper: string | null }; Returns: string };
@@ -1616,6 +1624,7 @@ export type Database = {
       can_view_gig_location: { Args: { p_gig_id: string | null }; Returns: boolean };
       can_view_person: { Args: { p_target: string | null }; Returns: boolean };
       cancel_gig: { Args: { p_gig_id: string | null; p_reason: string | null }; Returns: Database["public"]["Tables"]["gigs"]["Row"] };
+      chat_ban_reason: { Args: { _user_id: string | null; _a: string | null; _b: string | null }; Returns: string };
       check_rate_limit: { Args: { _bucket: string | null; _max: number | null; _window_seconds: number | null }; Returns: boolean };
       close_listing_as_sold: { Args: { p_listing_id: string | null }; Returns: undefined };
       close_service_offer: { Args: { p_offer_id: string | null }; Returns: Database["public"]["Tables"]["offers"]["Row"] };
@@ -1643,6 +1652,7 @@ export type Database = {
       make_service_offer: { Args: { p_listing_id: string | null; p_amount_cents: number | null; p_message: string | null; p_address: string | null; p_postal_code: string | null; p_district?: string | null }; Returns: Database["public"]["Tables"]["offers"]["Row"] };
       max_gig_budget: { Args: Record<PropertyKey, never>; Returns: number };
       minor_contact_allowed: { Args: { p_a: string | null; p_b: string | null }; Returns: boolean };
+      my_chat_contact_state: { Args: { p_conversation_id: string | null }; Returns: Json };
       my_chat_overview: { Args: Record<PropertyKey, never>; Returns: { conversation_id: string; sender_id: string; body: string; created_at: string; unread: number }[] };
       normalize_contact_text: { Args: { _text: string | null }; Returns: string };
       open_email_login: { Args: { _link_hash: string | null; _device_hash: string | null; _code_hash: string | null }; Returns: Json };

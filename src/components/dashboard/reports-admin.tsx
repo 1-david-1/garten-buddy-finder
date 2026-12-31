@@ -14,6 +14,7 @@ import {
   REPORT_REASONS,
   resolveReport,
   RESTRICTION_KINDS,
+  RESTRICTION_LABELS,
   setRestriction,
   setReverificationRequired,
   type AdminReportItem,
@@ -23,7 +24,6 @@ const REASON_LABEL: Record<string, string> = {
   ...LEGACY_REPORT_REASON_LABELS,
   ...Object.fromEntries(REPORT_REASONS.map((r) => [r.value, r.label])),
 };
-const RESTRICTION_LABEL = Object.fromEntries(RESTRICTION_KINDS.map((r) => [r.value, r.label])) as Record<string, string>;
 const KEY = ["admin-reports"] as const;
 
 /** Admin-Tab: Meldungen von Nutzern und Eltern bearbeiten, Konten sperren oder entsperren. */
@@ -160,7 +160,7 @@ function ReportCard({ item, onDone }: { item: AdminReportItem; onDone: () => voi
             {item.activeRestrictions.map((r) => (
               <div key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-destructive/10 px-3 py-1.5">
                 <span>
-                  {RESTRICTION_LABEL[r.kind] ?? r.kind}
+                  {RESTRICTION_LABELS[r.kind] ?? r.kind}
                   {r.source === "auto" ? " (automatisch)" : ""}
                 </span>
                 <Button size="sm" variant="outline" disabled={busy} onClick={() => lift.mutate(r.id)}>

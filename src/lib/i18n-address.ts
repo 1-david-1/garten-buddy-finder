@@ -60,8 +60,18 @@ export const KEYS_SIE: Record<string, string> = {
   "app.bookingScheduler.yourSuggestedPrice": "Ihr Preisvorschlag (€)",
   "app.cancelGigSection.theJobEndsForBoth":
     "Der Auftrag wird für beide Seiten beendet. Der Helfer sieht Ihre Begründung.",
+  "app.chat.contactLeft":
+    "Sie haben hier schon oft Kontaktdaten geschickt. Noch {n} solche Nachrichten, dann ist dieser Chat für Sie gesperrt und auch jeder Chat mit Jugendlichen.",
+  "app.chat.contactLeftOne":
+    "Sie haben hier schon oft Kontaktdaten geschickt. Noch eine solche Nachricht, dann ist dieser Chat für Sie gesperrt und auch jeder Chat mit Jugendlichen.",
   "app.chat.dontSharePrivateContactDetails":
     "Tauschen Sie keine privaten Kontaktdaten aus. Bei akuter Gefahr: Notruf 112.",
+  "app.chat.lockedAppeal":
+    "So können Sie widersprechen",
+  "app.chat.lockedChat":
+    "Sie können in diesem Chat nicht mehr schreiben, weil Sie hier zu oft Kontaktdaten geschickt haben.",
+  "app.chat.lockedYouth":
+    "Sie können Jugendlichen derzeit nicht schreiben, weil Sie in einem anderen Chat zu oft Kontaktdaten geschickt haben.",
   "app.chat.noMessagesYetWriteThe":
     "Noch keine Nachrichten. Schreiben Sie die erste Nachricht.",
   "app.common.customersAreWaitingForYour": "Kunden warten auf Ihre Antwort",
@@ -1346,6 +1356,14 @@ export const MESSAGES_SIE: Record<string, string> = {
     "Sie können nicht auf Ihren eigenen Auftrag bieten.",
   "Du kannst nicht mit dir selbst chatten.":
     "Sie können nicht mit sich selbst chatten.",
+  "Ein Chat ist für dich gesperrt":
+    "Ein Chat ist für Sie gesperrt",
+  "Unser System hat automatisch eine Sperre gesetzt, weil du in einem Chat zehnmal private Kontaktdaten geschickt hast. Du kannst in diesem Chat und in Chats mit Jugendlichen nicht mehr schreiben. Das regelt Abschnitt 10 der Nutzungsbedingungen. Ein Mensch aus unserem Team prüft den Fall. Du kannst innerhalb von 6 Monaten kostenlos widersprechen.":
+    "Unser System hat automatisch eine Sperre gesetzt, weil Sie in einem Chat zehnmal private Kontaktdaten geschickt haben. Sie können in diesem Chat und in Chats mit Jugendlichen nicht mehr schreiben. Das regelt Abschnitt 10 der Nutzungsbedingungen. Ein Mensch aus unserem Team prüft den Fall. Sie können innerhalb von 6 Monaten kostenlos widersprechen.",
+  "Du kannst in diesem Chat nicht mehr schreiben, weil du hier zu oft Kontaktdaten geschickt hast.":
+    "Sie können in diesem Chat nicht mehr schreiben, weil Sie hier zu oft Kontaktdaten geschickt haben.",
+  "Du kannst Jugendlichen derzeit nicht schreiben, weil du in einem anderen Chat zu oft Kontaktdaten geschickt hast.":
+    "Sie können Jugendlichen derzeit nicht schreiben, weil Sie in einem anderen Chat zu oft Kontaktdaten geschickt haben.",
   "Du kannst vorerst keine Nachrichten senden":
     "Sie können vorerst keine Nachrichten senden",
   "Du kannst wieder bieten.": "Sie können wieder bieten.",
