@@ -109,10 +109,11 @@ function withSecurityHeaders(response: Response, nonce: string): Response {
 }
 
 // ---------------------------------------------------------------------------
-// Löschfristen (Ausweiskopien, Nachweise): läuft nach der Antwort im Hintergrund. Jede Serverinstanz fragt höchstens
+// Löschfristen (Ausweiskopien, Nachweise) und fällige Auktionen (jede Minute): läuft nach der Antwort im Hintergrund. Jede Serverinstanz fragt höchstens
 // alle 30 Minuten nach, die Datenbank lässt insgesamt nur einen Lauf alle 6 Stunden zu.
 // ---------------------------------------------------------------------------
 let lastRetentionCheck = 0;
+let lastAuctionCheck = 0;
 
 type Background = { waitUntil?: (p: Promise<unknown>) => void } | null | undefined;
 
@@ -122,6 +123,14 @@ type Background = { waitUntil?: (p: Promise<unknown>) => void } | null | undefin
  */
 function scheduleRetention(request: Request, ctx: unknown): void {
   const owner = [ctx as Background, request as unknown as Background].find((o) => typeof o?.waitUntil === "function");
+  if (owner?.waitUntil && Date.now() - lastAuctionCheck >= 60_000) {
+    lastAuctionCheck = Date.now();
+    owner.waitUntil(
+      import("@/lib/server/auctions.server")
+        .then((m) => m.endDueAuctions())
+        .catch((e) => console.error("[Auktion]", e)),
+    );
+  }
   if (!owner?.waitUntil || Date.now() - lastRetentionCheck < 30 * 60_000) return;
   lastRetentionCheck = Date.now();
   owner.waitUntil(

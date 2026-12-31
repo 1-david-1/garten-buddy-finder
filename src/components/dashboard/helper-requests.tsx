@@ -150,6 +150,7 @@ export function HelperRequests({ intlLocale }: { intlLocale: string }) {
               <p className="flex items-center gap-1">
                 <CalendarClock className="size-3 shrink-0" />
                 {new Date(r.scheduledAt).toLocaleString(intlLocale, {
+                  timeZone: "Europe/Berlin",
                   weekday: "short",
                   day: "2-digit",
                   month: "2-digit",

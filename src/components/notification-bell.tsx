@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -51,6 +51,10 @@ export function NotificationBell() {
     },
   });
 
+  // Sprache und Anrede über einen Ref: Sonst würde jeder Wechsel den Live-Kanal ab- und wieder anmelden, und der neue bliebe stumm.
+  const texts = useRef({ t, tm });
+  texts.current = { t, tm };
+
   // Live-Updates: neue Benachrichtigung poppt sofort auf, kein Neuladen nötig.
   useEffect(() => {
     if (!user?.id) return;
@@ -66,6 +70,7 @@ export function NotificationBell() {
           filter: `user_id=eq.${user.id}`,
         },
         (payload: { new: { title: string; body: string | null; link: string | null } }) => {
+          const { t, tm } = texts.current;
           toast(tm(payload.new.title), {
             description: tm(payload.new.body) ?? undefined,
             action: payload.new.link
@@ -83,7 +88,7 @@ export function NotificationBell() {
     return () => {
       void supabase.removeChannel(channel);
     };
-  }, [user?.id, queryClient, navigate, t, tm]);
+  }, [user?.id, queryClient, navigate]);
 
   if (!user) return null;
 

@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ImagePlus, Loader2, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -39,6 +39,11 @@ export function PhotoUpload({
   const { t, tm } = useI18n();
   const [isUploading, setIsUploading] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  // Während des Hochladens kann ein Foto entfernt werden: Am Ende zählt der Stand von dann.
+  const latest = useRef(photos);
+  useEffect(() => {
+    latest.current = photos;
+  }, [photos]);
 
   async function handleFiles(files: FileList | null) {
     if (!files || files.length === 0) return;
@@ -93,7 +98,7 @@ export function PhotoUpload({
       }
 
       if (uploadedUrls.length > 0) {
-        onChange([...photos, ...uploadedUrls]);
+        onChange([...latest.current, ...uploadedUrls].slice(0, MAX_PHOTOS));
       }
     } finally {
       setIsUploading(false);
@@ -136,7 +141,7 @@ export function PhotoUpload({
               type="button"
               onClick={() => handleRemove(url)}
               disabled={disabled}
-              className="absolute right-1.5 top-1.5 flex size-6 items-center justify-center rounded-full bg-background text-foreground opacity-0  transition group-hover:opacity-100 disabled:opacity-0"
+              className="absolute right-1.5 top-1.5 flex size-6 items-center justify-center rounded-full bg-background text-foreground transition focus-visible:opacity-100 disabled:hidden pointer-coarse:size-9 pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100"
               aria-label={t("app.photoUpload.removePhoto")}
             >
               <X className="size-3.5" />

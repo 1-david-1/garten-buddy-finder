@@ -27,6 +27,7 @@ import { parseEuroToCents } from "@/lib/money";
 import { SERVICE_TYPES } from "@/lib/service-types";
 import { postTitle } from "@/lib/simple-view";
 import { cn } from "@/lib/utils";
+import { berlinInputToIso } from "@/lib/berlin-time";
 import { useI18n } from "@/lib/i18n";
 
 const HOURS = [1, 2, 3, 4];
@@ -93,9 +94,7 @@ export function PostJobForm({
 
   const needsRules = consentsQuery.data?.customerRulesAccepted === false;
   const work = serviceType ? serviceParts(serviceType).name : "";
-  const when = date ? new Date(`${date}T${time}`) : null;
-  const scheduledAt =
-    when && !Number.isNaN(when.getTime()) ? when.toISOString() : null;
+  const scheduledAt = date ? berlinInputToIso(`${date}T${time}`) : null;
   const budgetCents = parseEuroToCents(price) ?? 0;
   const title = postTitle(work, place.district, scheduledAt);
   const check = checkGigPosting({
@@ -116,7 +115,9 @@ export function PostJobForm({
         ? t("app.common.pleaseFillInStreetHouse")
         : !budgetCents
           ? t("app.common.pleaseWriteHowMuchYoud")
-          : !check.ok
+          : date && !scheduledAt
+            ? t("app.postJobForm.timeMissing")
+            : !check.ok
             ? tm(describeGigIssues(check))
             : needsRules && !rules
               ? t("app.postJobForm.pleaseConfirmTheChildProtection")

@@ -16,6 +16,7 @@ export interface UpcomingJob {
 function formatWhen(iso: string | null, intlLocale: string) {
   if (!iso) return "—";
   return new Date(iso).toLocaleString(intlLocale, {
+    timeZone: "Europe/Berlin",
     weekday: "short",
     day: "2-digit",
     month: "2-digit",

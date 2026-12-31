@@ -24,9 +24,29 @@ export function useGardenCanvas(
   const [drawn, setDrawn] = useState<Daytime | null>(null);
   const [loaded, setLoaded] = useState<Daytime | null>(null);
 
+  // Nimmt der Browser der Leinwand die Grafikkarte weg (wenig Speicher, lange im Hintergrund), steht wieder das Ersatzbild da.
+  // Gibt er sie zurück, wird alles neu aufgebaut.
+  const [lost, setLost] = useState(false);
   useEffect(() => {
     const el = canvas.current;
-    const painter = active && el ? createPainter(el, time, view) : undefined;
+    if (!el) return;
+    const onLost = (e: Event) => {
+      // Ohne das gibt der Browser sie nie zurück.
+      e.preventDefault();
+      setLost(true);
+    };
+    const onRestored = () => setLost(false);
+    el.addEventListener("webglcontextlost", onLost);
+    el.addEventListener("webglcontextrestored", onRestored);
+    return () => {
+      el.removeEventListener("webglcontextlost", onLost);
+      el.removeEventListener("webglcontextrestored", onRestored);
+    };
+  }, []);
+
+  useEffect(() => {
+    const el = canvas.current;
+    const painter = active && !lost && el ? createPainter(el, time, view) : undefined;
     if (!el || !painter) return;
     const stop = new AbortController();
     const film: Film = { images: new Map() };
@@ -124,7 +144,7 @@ export function useGardenCanvas(
       setDrawn(null);
       setLoaded(null);
     };
-  }, [time, active, view]);
+  }, [time, active, view, lost]);
 
   const goTo = useCallback((place: number) => {
     if (target.current === place) return;

@@ -16,6 +16,7 @@ import type {
   ListingType,
   ServiceListingInput,
 } from "@/lib/service-listings.functions";
+import { berlinDateTimeLocalValue, berlinInputToIso } from "@/lib/berlin-time";
 import { useI18n } from "@/lib/i18n";
 
 const LISTING_TYPE_OPTIONS: {
@@ -42,20 +43,13 @@ const LISTING_TYPE_OPTIONS: {
 
 
 
-/** Datetime-local erwartet "YYYY-MM-DDTHH:mm" ohne Zeitzonen-Suffix. */
-function isoToDatetimeLocal(iso: string | null): string {
-  if (!iso) return "";
-  const d = new Date(iso);
-  const pad = (n: number) => n.toString().padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
-
 export function ServiceListingForm({
   value,
   onChange,
   disabled,
   helperId,
   listingId,
+  typeLocked,
 }: {
   value: ServiceListingInput;
   onChange: (patch: Partial<ServiceListingInput>) => void;
@@ -63,6 +57,8 @@ export function ServiceListingForm({
   /** Nötig für den Foto-Upload-Pfad im Storage-Bucket. */
   helperId: string;
   listingId: string;
+  /** Beim Bearbeiten: Die Datenbank ändert die Art eines Angebots nicht mehr. */
+  typeLocked?: boolean;
 }) {
   const { t, tm } = useI18n();
   return (
@@ -164,12 +160,12 @@ export function ServiceListingForm({
               <button
                 key={opt.value}
                 type="button"
-                disabled={disabled}
+                disabled={disabled || (typeLocked && value.listingType !== opt.value)}
                 onClick={() => onChange({ listingType: opt.value })}
                 className={`rounded-xl border p-3 text-left transition ${
                   value.listingType === opt.value
                     ? "border-primary bg-primary/10"
-                    : "border-border bg-muted/50 hover:border-primary/30"
+                    : "border-border bg-muted/50 hover:border-primary/30 disabled:opacity-50 disabled:hover:border-border"
                 }`}
               >
                 <p className="text-sm font-semibold">{t(opt.label)}</p>
@@ -179,6 +175,7 @@ export function ServiceListingForm({
               </button>
             ))}
           </div>
+          {typeLocked && <p className="text-xs text-muted-foreground">{t("app.serviceListingForm.typeLocked")}</p>}
 
           {(value.listingType === "fixed_price" ||
             value.listingType === "negotiable") && (
@@ -229,7 +226,7 @@ export function ServiceListingForm({
                     id="listing-min-increment"
                     placeholder="0,50"
                     cents={value.minBidIncrementCents}
-                    onCentsChange={(cents) => onChange({ minBidIncrementCents: cents ?? 50 })}
+                    onCentsChange={(cents) => onChange({ minBidIncrementCents: cents })}
                     className="mt-1"
                     disabled={disabled}
                   />
@@ -275,13 +272,9 @@ export function ServiceListingForm({
                 <Input
                   id="listing-end-time"
                   type="datetime-local"
-                  value={isoToDatetimeLocal(value.auctionEndTime)}
+                  value={value.auctionEndTime ? berlinDateTimeLocalValue(new Date(value.auctionEndTime)) : ""}
                   onChange={(e) =>
-                    onChange({
-                      auctionEndTime: e.target.value
-                        ? new Date(e.target.value).toISOString()
-                        : null,
-                    })
+                    onChange({ auctionEndTime: berlinInputToIso(e.target.value) })
                   }
                   className="mt-1"
                   disabled={disabled}

@@ -6,6 +6,7 @@ import { useBerlinToday } from "@/hooks/use-berlin-today";
 import { getHelperBookingInfo } from "@/lib/booking.functions";
 import {
   BOOKING_WINDOW_DAYS,
+  SLOT_MINUTES,
   buildSchedule,
   type DaySchedule,
   type HelperBookingInfo,
@@ -27,12 +28,14 @@ export function useBookingInfo(helperId: string, enabled = true) {
 }
 
 /** Alle Tage der nächsten vier Wochen, an denen noch etwas frei ist. */
-function freeDays(info: HelperBookingInfo): DaySchedule[] {
+function freeDays(info: HelperBookingInfo, minutes: number): DaySchedule[] {
   const days = new Map<string, DaySchedule>();
   for (let offset = 0; offset < BOOKING_WINDOW_DAYS; offset += 6) {
     for (const day of buildSchedule(
       info,
       Math.min(offset, BOOKING_WINDOW_DAYS - 6),
+      new Date(),
+      minutes,
     )) {
       if (day.hasAvailability) days.set(day.date, day);
     }
@@ -63,13 +66,16 @@ export function TimePicker({
   info,
   value,
   onChange,
+  minutes = SLOT_MINUTES,
 }: {
   info: HelperBookingInfo;
+  /** Dauer des Auftrags: Nur Zeiten, in die er ganz passt */
+  minutes?: number;
   value: string | null;
   onChange: (iso: string | null) => void;
 }) {
   const { t, intl } = useI18n();
-  const days = useMemo(() => freeDays(info), [info]);
+  const days = useMemo(() => freeDays(info, minutes), [info, minutes]);
   const [dayKey, setDayKey] = useState<string | null>(null);
   const [all, setAll] = useState(false);
   const day = days.find((d) => d.date === dayKey);

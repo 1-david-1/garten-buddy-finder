@@ -369,10 +369,14 @@ function GettingStartedWidget({ gigsQuery, profileName }: { gigsQuery: GigsQuery
 function NextAppointmentWidget({ gigsQuery }: { gigsQuery: GigsQuery }) {
   const { t, tm, intl } = useI18n();
   const compact = useDashboardDensity() === "compact";
-  const next = useMemo(() => pickNextAppointment(gigsQuery.data?.gigs ?? []), [gigsQuery.data]);
+  // Bleibt die Seite über Mitternacht offen, zählt der neue Tag.
+  const today = useBerlinToday();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const next = useMemo(() => pickNextAppointment(gigsQuery.data?.gigs ?? []), [gigsQuery.data, today]);
   const later = useMemo(
     () => upcomingAppointments(gigsQuery.data?.gigs ?? [], new Date(), compact ? 1 : 2),
-    [gigsQuery.data, compact],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [gigsQuery.data, compact, today],
   );
   const when = next?.scheduled_at ? new Date(next.scheduled_at) : null;
   const relative = next?.scheduled_at ? tm(relativeDay(next.scheduled_at)) : "";
@@ -1212,8 +1216,9 @@ export function CustomerDashboard({ view = "overview" }: { view?: "overview" | "
       budgetCents: number;
       listingId?: string;
     }) => createBookingRequest({ data: input }),
-    onSuccess: () => {
+    onSuccess: (res) => {
       toast.success(t("app.customerDashboard.bookingRequestSentTheHelper"));
+      if (res.guardian) toast.info(tm(res.guardian.message));
       setSelectedHelper(null);
       queryClient.invalidateQueries({ queryKey: ["marketplace-helpers"] });
       queryClient.invalidateQueries({ queryKey: ["helper-booking-info"] });

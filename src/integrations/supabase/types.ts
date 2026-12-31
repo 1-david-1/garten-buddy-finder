@@ -85,30 +85,33 @@ export type Database = {
       admin_audit_log: {
         Row: {
           id: string;
-          admin_id: string;
+          admin_id: string | null;
           action: string;
           target_type: string | null;
           target_id: string | null;
           metadata: Json | null;
           created_at: string;
+          admin_ref: string | null;
         };
         Insert: {
           id?: string;
-          admin_id: string;
+          admin_id?: string | null;
           action: string;
           target_type?: string | null;
           target_id?: string | null;
           metadata?: Json | null;
           created_at?: string;
+          admin_ref?: string | null;
         };
         Update: {
           id?: string;
-          admin_id?: string;
+          admin_id?: string | null;
           action?: string;
           target_type?: string | null;
           target_id?: string | null;
           metadata?: Json | null;
           created_at?: string;
+          admin_ref?: string | null;
         };
         Relationships: [
         ];
@@ -521,6 +524,29 @@ export type Database = {
           { foreignKeyName: "gig_safety_confirmations_gig_id_fkey"; columns: ["gig_id"]; isOneToOne: false; referencedRelation: "gigs"; referencedColumns: ["id"] },
         ];
       };
+      gig_withdrawals: {
+        Row: {
+          id: string;
+          gig_id: string;
+          helper_id: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          gig_id: string;
+          helper_id: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          gig_id?: string;
+          helper_id?: string;
+          created_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: "gig_withdrawals_gig_id_fkey"; columns: ["gig_id"]; isOneToOne: false; referencedRelation: "gigs"; referencedColumns: ["id"] },
+        ];
+      };
       gigs: {
         Row: {
           id: string;
@@ -544,6 +570,7 @@ export type Database = {
           cancelled_at: string | null;
           source_listing_id: string | null;
           district: string | null;
+          original_budget_cents: number | null;
         };
         Insert: {
           id?: string;
@@ -567,6 +594,7 @@ export type Database = {
           cancelled_at?: string | null;
           source_listing_id?: string | null;
           district?: string | null;
+          original_budget_cents?: number | null;
         };
         Update: {
           id?: string;
@@ -590,6 +618,7 @@ export type Database = {
           cancelled_at?: string | null;
           source_listing_id?: string | null;
           district?: string | null;
+          original_budget_cents?: number | null;
         };
         Relationships: [
           { foreignKeyName: "gigs_source_listing_id_fkey"; columns: ["source_listing_id"]; isOneToOne: false; referencedRelation: "service_listings"; referencedColumns: ["id"] },
@@ -1577,6 +1606,7 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      accept_negotiation: { Args: { p_negotiation_id: string | null; p_expected_cents: number | null }; Returns: Json };
       accept_service_offer: { Args: { p_offer_id: string | null }; Returns: Database["public"]["Tables"]["gigs"]["Row"] };
       assert_can_book: { Args: { p_buyer: string | null; p_helper: string | null }; Returns: undefined };
       assert_reschedulable: { Args: { p_gig: Database["public"]["Tables"]["gigs"]["Row"] | null; p_when: string | null }; Returns: undefined };
@@ -1604,6 +1634,7 @@ export type Database = {
       has_role: { Args: { _user_id: string | null; _role: Database["public"]["Enums"]["app_role"] | null }; Returns: boolean };
       is_helper: { Args: { _user_id: string | null }; Returns: boolean };
       is_public_holiday_bw: { Args: { _d: string | null }; Returns: boolean };
+      is_public_posting: { Args: { p_gig: Database["public"]["Tables"]["gigs"]["Row"] | null }; Returns: boolean };
       is_restricted: { Args: { _user_id: string | null; _scope: string | null }; Returns: boolean };
       is_suspended: { Args: { _user_id: string | null }; Returns: boolean };
       is_verified: { Args: { _user_id: string | null }; Returns: boolean };
@@ -1612,6 +1643,7 @@ export type Database = {
       make_service_offer: { Args: { p_listing_id: string | null; p_amount_cents: number | null; p_message: string | null; p_address: string | null; p_postal_code: string | null; p_district?: string | null }; Returns: Database["public"]["Tables"]["offers"]["Row"] };
       max_gig_budget: { Args: Record<PropertyKey, never>; Returns: number };
       minor_contact_allowed: { Args: { p_a: string | null; p_b: string | null }; Returns: boolean };
+      my_chat_overview: { Args: Record<PropertyKey, never>; Returns: { conversation_id: string; sender_id: string; body: string; created_at: string; unread: number }[] };
       normalize_contact_text: { Args: { _text: string | null }; Returns: string };
       open_email_login: { Args: { _link_hash: string | null; _device_hash: string | null; _code_hash: string | null }; Returns: Json };
       orphaned_files: { Args: Record<PropertyKey, never>; Returns: { bucket_id: string; name: string }[] };
@@ -1620,6 +1652,7 @@ export type Database = {
       propose_reschedule: { Args: { p_gig_id: string | null; p_scheduled_at: string | null }; Returns: Database["public"]["Tables"]["gig_reschedule_proposals"]["Row"] };
       purchase_service_listing: { Args: { p_listing_id: string | null; p_buy_now: boolean | null; p_address: string | null; p_postal_code: string | null; p_district?: string | null; p_expected_price_cents?: number | null }; Returns: Database["public"]["Tables"]["gigs"]["Row"] };
       purchase_with_schedule: { Args: { p_listing_id: string | null; p_scheduled_at: string | null; p_scheduled_end: string | null; p_message: string | null; p_address: string | null; p_postal_code: string | null; p_district?: string | null; p_expected_price_cents?: number | null }; Returns: Database["public"]["Tables"]["gigs"]["Row"] };
+      purge_auction_addresses: { Args: Record<PropertyKey, never>; Returns: undefined };
       purge_expired_legal_data: { Args: Record<PropertyKey, never>; Returns: Json };
       redeem_email_login_code: { Args: { _device_hash: string | null; _code_hash: string | null }; Returns: string };
       release_source_listing: { Args: { p_gig: Database["public"]["Tables"]["gigs"]["Row"] | null }; Returns: undefined };

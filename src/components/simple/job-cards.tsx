@@ -280,7 +280,7 @@ export function JobCard({
             <p className="text-xl">{t("app.common.loadingFreeTimes")}</p>
           ) : info?.bookable ? (
             <>
-              <TimePicker info={info} value={newDate} onChange={setNewDate} />
+              <TimePicker info={info} minutes={gig.duration_minutes ?? undefined} value={newDate} onChange={setNewDate} />
               {newDate && (
                 <BigButton
                   disabled={move.pending}
@@ -307,9 +307,9 @@ export function JobCard({
       {(step === "date" || changing) &&
         (infoQuery.isLoading ? (
           <p className="text-xl">{t("app.common.loadingFreeTimes")}</p>
-        ) : infoQuery.data?.bookable ? (
+        ) : info?.bookable ? (
           <div className="space-y-5">
-            <TimePicker info={infoQuery.data} value={when} onChange={setWhen} />
+            <TimePicker info={info} minutes={gig.duration_minutes ?? undefined} value={when} onChange={setWhen} />
             {when && (
               <BigButton
                 disabled={propose.isPending}
@@ -324,7 +324,7 @@ export function JobCard({
           </div>
         ) : (
           <p className="text-xl">
-            {t("app.jobCards.theFreeTimesCantBe", { reason: tm(infoQuery.data?.reason), helperName })}
+            {t("app.jobCards.theFreeTimesCantBe", { reason: tm(info?.reason), helperName })}
           </p>
         ))}
 

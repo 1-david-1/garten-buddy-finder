@@ -170,11 +170,29 @@ export function WalkScene({
     place();
   }, [scene, place]);
 
+  // Nimmt der Browser der Leinwand die Grafikkarte weg, steht wieder das Ersatzbild da, danach wird neu aufgebaut.
+  const [lost, setLost] = useState(false);
+  useEffect(() => {
+    const el = canvas.current;
+    if (!el) return;
+    const onLost = (e: Event) => {
+      e.preventDefault();
+      setLost(true);
+    };
+    const onRestored = () => setLost(false);
+    el.addEventListener("webglcontextlost", onLost);
+    el.addEventListener("webglcontextrestored", onRestored);
+    return () => {
+      el.removeEventListener("webglcontextlost", onLost);
+      el.removeEventListener("webglcontextrestored", onRestored);
+    };
+  }, []);
+
   // Bilder laden. Bei Tag und bei Nacht sind es andere.
   const { time } = light;
   useEffect(() => {
     const el = canvas.current;
-    if (!el) return;
+    if (!el || lost) return;
     const garden = createGardenView(el, scene, time, now.current.look);
     if (!garden) return;
     let gone = false;
@@ -206,7 +224,7 @@ export function WalkScene({
       garden.free();
       setReady(false);
     };
-  }, [scene, time, id, show]);
+  }, [scene, time, id, show, lost]);
 
   useLayoutEffect(show, [show, light]);
   // Neue Schilder

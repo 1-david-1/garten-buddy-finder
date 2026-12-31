@@ -207,7 +207,7 @@ function MobileTabBar({ items, activeKey }: { items: DashboardNavItem[]; activeK
             >
               {item.icon}
             </span>
-            <span className="max-w-full truncate">{item.tab}</span>
+            <span className="max-w-full truncate max-[359px]:text-[11px] max-[359px]:tracking-tight">{item.tab}</span>
             {item.badge ? <span className={cn(countBadge, "absolute right-2 top-1")}>{item.badge}</span> : null}
           </Link>
         );

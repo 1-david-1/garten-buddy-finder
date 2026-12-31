@@ -85,10 +85,10 @@ export function BookingForm({
         listingId?: string;
       },
     ) => bookFn({ data }),
-    onSuccess: () => {
+    onSuccess: (res) => {
       notify({
         tone: "good",
-        text: t("app.bookingForm.hasYourRequestAsSoon", { helperName }),
+        text: tm(res.guardian?.message) ?? t("app.bookingForm.hasYourRequestAsSoon", { helperName }),
       });
       rememberIfWanted();
       onSent();

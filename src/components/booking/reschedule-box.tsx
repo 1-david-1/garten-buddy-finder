@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useReschedule, useRescheduleProposals } from "@/lib/use-reschedule";
+import { berlinInputToIso } from "@/lib/berlin-time";
 import { useI18n } from "@/lib/i18n";
 
 const formatWhen = (iso: string, intl: string) =>
@@ -102,12 +103,12 @@ export function RescheduleBox({
           className="flex flex-wrap items-center gap-2"
           onSubmit={(e) => {
             e.preventDefault();
-            const at = new Date(`${date}T${time}`);
-            if (!date || Number.isNaN(at.getTime())) {
+            const at = berlinInputToIso(`${date}T${time}`);
+            if (!at) {
               toast.error(t("app.rescheduleBox.pleaseChooseADayAnd"));
               return;
             }
-            propose.mutate({ gigId, scheduledAt: at.toISOString() });
+            propose.mutate({ gigId, scheduledAt: at });
           }}
         >
           <Input

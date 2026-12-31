@@ -138,6 +138,11 @@ export function YouthDocumentsForm({
     onError: (e) => {
       const m = (e as Error).message ?? "";
       console.error("[Jugend-Unterlagen]", e);
+      if (m.includes("id_code_expired")) {
+        // Der alte Code steht auf dem Foto. Mit dem neuen Code braucht es ein neues Foto, sonst müsste das Team ablehnen.
+        void codeQuery.refetch();
+        setFiles(({ child_id_front: _old, ...rest }) => rest);
+      }
       const text = m.includes("already_pending")
         ? t("app.youthDocumentsForm.aSubmissionIsAlreadyBeing")
         : m.includes("id_code_expired")
@@ -334,7 +339,7 @@ export function YouthDocumentsForm({
 
       <Button
         className="w-full"
-        disabled={!complete || !accepted || !idConsent || submit.isPending}
+        disabled={!codeQuery.data || !complete || !accepted || !idConsent || submit.isPending}
         onClick={() => submit.mutate()}
       >
         {submit.isPending && <Loader2 className="mr-2 size-4 animate-spin" />}

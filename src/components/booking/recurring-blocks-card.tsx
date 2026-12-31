@@ -29,6 +29,7 @@ import {
   rulesToGrid,
   type BlockGrid,
 } from "@/lib/recurring-blocks";
+import { QueryErrorCard } from "@/components/query-error-card";
 import { useI18n } from "@/lib/i18n";
 
 const QUERY_KEY = ["my-recurring-blocks"];
@@ -55,17 +56,20 @@ export function RecurringBlocksCard({ variant = "card", pillLabel }: Props) {
 
   const blocksQuery = useQuery({ queryKey: QUERY_KEY, queryFn: () => getFn() });
 
-  // Beim Öffnen den gespeicherten Stand ins Formular laden
+  // Beim Öffnen den gespeicherten Stand ins Formular laden, einmal je Öffnen. Vorher bleibt Speichern gesperrt: Ein leeres Formular
+  // würde sonst alle gespeicherten Sperrzeiten löschen.
+  const [filled, setFilled] = useState(false);
+  const saved = blocksQuery.data?.blocks;
   useEffect(() => {
-    if (!open) return;
-    const blocks = blocksQuery.data?.blocks ?? [];
+    if (!open) return setFilled(false);
+    if (filled || !saved) return;
+    const blocks = saved;
     setGrid(rulesToGrid(blocks));
     setLabel(blocks.find((b) => b.label)?.label ?? "");
     setValidFrom(blocks.find((b) => b.validFrom)?.validFrom?.slice(0, 10) ?? "");
     setValidUntil(blocks.find((b) => b.validUntil)?.validUntil?.slice(0, 10) ?? "");
-    // nur beim Öffnen laden - sonst würde ein Hintergrund-Refresh Eingaben überschreiben
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
+    setFilled(true);
+  }, [open, filled, saved]);
 
   const saveMutation = useMutation({
     mutationFn: () =>
@@ -143,7 +147,13 @@ export function RecurringBlocksCard({ variant = "card", pillLabel }: Props) {
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4">
+        {!filled &&
+          (blocksQuery.isLoadingError ? (
+            <QueryErrorCard error={blocksQuery.error} />
+          ) : (
+            <p className="text-sm text-muted-foreground">{t("app.common.loading2")}</p>
+          ))}
+        <div className={cn("space-y-4", !filled && "hidden")}>
           <div
             className="select-none overflow-x-auto"
             style={{ touchAction: "none" }}
@@ -300,7 +310,7 @@ export function RecurringBlocksCard({ variant = "card", pillLabel }: Props) {
           <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
             {t("app.common.cancel")}
           </Button>
-          <Button type="button" onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending} className="gap-2">
+          <Button type="button" onClick={() => saveMutation.mutate()} disabled={!filled || saveMutation.isPending} className="gap-2">
             {saveMutation.isPending ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
             {t("app.common.save")}
           </Button>
@@ -313,6 +323,7 @@ export function RecurringBlocksCard({ variant = "card", pillLabel }: Props) {
 
   const summary = (() => {
     if (blocksQuery.isLoading) return t("app.common.loading");
+    if (blocksQuery.isLoadingError) return t("app.customerDashboard.thisCouldntBeLoadedRight");
     if (savedHours === 0) return t("app.recurringBlocksCard.noBlockedTimesYetAdd");
     const days = GRID_WEEKDAYS.filter((_, d) => rulesToGrid(blocksQuery.data?.blocks ?? [])[d].some(Boolean))
       .map((d) => tm(d.short))

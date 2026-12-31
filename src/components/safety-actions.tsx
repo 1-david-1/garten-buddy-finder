@@ -42,7 +42,7 @@ export function SafetyActions({
   onChanged?: () => void;
   size?: "sm" | "default";
 }) {
-  const { t } = useI18n();
+  const { t, tm } = useI18n();
   const queryClient = useQueryClient();
   const blockFn = useServerFn(blockUser);
   const getBlocksFn = useServerFn(getMyBlockedUserIds);
@@ -66,7 +66,7 @@ export function SafetyActions({
       queryClient.invalidateQueries({ queryKey: BLOCKS_KEY });
       onChanged?.();
     },
-    onError: () => toast.error(t("app.common.thatDidntWorkPleaseTry2")),
+    onError: (e) => toast.error(e.message ? tm(e.message) : t("app.common.thatDidntWorkPleaseTry2")),
   });
 
   function toggleBlock() {
@@ -145,7 +145,7 @@ function ReportDialog({
       setDetails("");
       onOpenChange(false);
     },
-    onError: () => toast.error(t("app.safetyActions.theReportCouldntBeSent")),
+    onError: (e) => toast.error(e.message ? tm(e.message) : t("app.safetyActions.theReportCouldntBeSent")),
   });
 
   return (

@@ -66,7 +66,7 @@ function Figure({ label, value, note }: { label: string; value: ReactNode; note:
 
 export function HelperStats({ stats, locale }: { stats: HelperStatsData; locale: string }) {
   const { t } = useI18n();
-  const rate = stats.completionRate ? Math.min(Math.max(stats.completionRate, 0), 1) : null;
+  const rate = stats.completionRate !== null ? Math.min(Math.max(stats.completionRate, 0), 1) : null;
   return (
     <Card className={CARD}>
       <CardContent className="pt-[var(--card-pad)]">

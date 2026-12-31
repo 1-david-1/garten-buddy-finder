@@ -94,9 +94,10 @@ export function VerificationCard() {
 
   const changeEmail = useMutation({
     mutationFn: (email: string) => changeEmailFn({ data: { email } }),
-    onSuccess: () => {
+    onSuccess: (res) => {
       setEditingEmail(false);
-      toast.success(t("app.verificationCard.parentEmailSavedOpenApproval"));
+      if (res.emailSent === false) toast.warning(t("app.verificationCard.addressSavedMailFailed"));
+      else toast.success(t("app.verificationCard.parentEmailSavedOpenApproval"));
       refresh();
     },
     onError: () => toast.error(t("app.verificationCard.theAddressCouldntBeSaved")),

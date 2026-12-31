@@ -19,6 +19,7 @@ import {
 import { cancelGig, proposeGigDate } from "@/lib/gigs.functions";
 import { plainTitle, whenInWords } from "@/lib/simple-view";
 import { cn, formatEuros } from "@/lib/utils";
+import { berlinInputToIso } from "@/lib/berlin-time";
 import { useI18n } from "@/lib/i18n";
 
 /** Eine ausgeschriebene Arbeit, für die noch niemand ausgewählt ist: ansehen, Termin ändern, zurückziehen. */
@@ -88,12 +89,12 @@ export function OpenJobCard({ gig, offers }: { gig: MyGig; offers: number }) {
           className="flex flex-wrap items-end gap-4"
           onSubmit={(e) => {
             e.preventDefault();
-            const when = new Date(`${date}T${time}`);
-            if (!date || Number.isNaN(when.getTime())) {
+            const when = berlinInputToIso(`${date}T${time}`);
+            if (!when) {
               notify({ tone: "bad", text: t("app.openJobCard.pleaseChooseADayFirst") });
               return;
             }
-            propose.mutate(when.toISOString());
+            propose.mutate(when);
           }}
         >
           <label className="block text-xl">

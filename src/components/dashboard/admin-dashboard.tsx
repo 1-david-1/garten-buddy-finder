@@ -86,16 +86,21 @@ type GigStatusFilter =
   | "draft"
   | "open"
   | "negotiating"
+  | "pending_helper"
   | "assigned"
   | "in_progress"
   | "completed"
   | "cancelled";
+
+/** So viele Nutzer stehen höchstens gleichzeitig auf der Seite. Gesucht wird in allen. */
+const USER_ROWS = 200;
 
 const statusVariant: Record<string, "default" | "secondary" | "destructive" | "outline"> = {
   completed: "default",
   in_progress: "secondary",
   assigned: "secondary",
   negotiating: "outline",
+  pending_helper: "outline",
   open: "outline",
   cancelled: "destructive",
   draft: "outline",
@@ -622,7 +627,7 @@ export function AdminDashboard() {
                 <p className="text-sm text-muted-foreground">{t("admin.users.empty")}</p>
               ) : (
                 <ul className="divide-y divide-border">
-                  {filteredUsers.map((u) => (
+                  {filteredUsers.slice(0, USER_ROWS).map((u) => (
                     <li key={u.id} className="space-y-3 py-4 first:pt-0 last:pb-0">
                       <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                         <div className="min-w-0">
@@ -760,6 +765,11 @@ export function AdminDashboard() {
                   ))}
                 </ul>
               )}
+              {filteredUsers.length > USER_ROWS && (
+                <p className="mt-4 text-sm text-muted-foreground">
+                  {USER_ROWS} von {filteredUsers.length} Nutzern. Über die Suche erscheinen auch die übrigen.
+                </p>
+              )}
             </CardContent>
           </Card>
         </TabsContent>
@@ -787,6 +797,7 @@ export function AdminDashboard() {
                     "draft",
                     "open",
                     "negotiating",
+                    "pending_helper",
                     "assigned",
                     "in_progress",
                     "completed",
@@ -868,6 +879,11 @@ export function AdminDashboard() {
                     </TableBody>
                   </Table>
                 </div>
+              )}
+              {gigsQ.data?.truncated && (
+                <p className="mt-4 text-sm text-muted-foreground">
+                  Nur die neuesten {gigsQ.data.gigs.length} Aufträge. Ältere erscheinen über den Statusfilter.
+                </p>
               )}
             </CardContent>
           </Card>

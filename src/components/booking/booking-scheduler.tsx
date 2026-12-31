@@ -18,7 +18,7 @@ import { SERVICE_TYPES } from "@/lib/service-types";
 import { RememberAddress, useJobAddress } from "@/components/booking/saved-address";
 import { addressExample, checkFreiburgAddress } from "@/lib/address-rules";
 import { GIG_DISTRICTS, type GigDistrict } from "@/lib/gig-location";
-import { berlinDayFrom } from "@/lib/berlin-time";
+import { berlinDayFrom, berlinInputToIso } from "@/lib/berlin-time";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useI18n } from "@/lib/i18n";
@@ -208,21 +208,19 @@ export function BookingScheduler({
     ? checkFreiburgAddress(address, null).issues.filter((i) => i.code !== "plz_missing")
     : [];
 
+  const budgetCents = parseEuroToCents(budget);
   const missing = [
     !serviceType && t("app.bookingScheduler.service"),
     (!address || addressIssues.length > 0) && t("app.bookingScheduler.address"),
     !district && t("app.bookingScheduler.district"),
-    !budget && t("app.bookingScheduler.price"),
+    !budgetCents && t("app.bookingScheduler.price"),
   ].filter(Boolean);
 
   const handleConfirmBooking = () => {
-    if (!selectedTimeSlot || !serviceType || !address || !district || !budget || addressIssues.length > 0) return;
-    const budgetCents = parseEuroToCents(budget);
-    if (budgetCents === null) return;
+    if (!selectedTimeSlot || !serviceType || !address || !district || !budgetCents || addressIssues.length > 0) return;
 
-    const scheduledAt = new Date(
-      `${selectedTimeSlot.day}T${selectedTimeSlot.time}:00`,
-    ).toISOString();
+    const scheduledAt = berlinInputToIso(`${selectedTimeSlot.day}T${selectedTimeSlot.time}`);
+    if (!scheduledAt) return;
 
     onBookingRequest?.({
       helperId: helper.id,
@@ -614,7 +612,7 @@ export function BookingScheduler({
             whileHover={shouldAnimate ? { scale: 1.02 } : {}}
             whileTap={shouldAnimate ? { scale: 0.98 } : {}}
             onClick={handleConfirmBooking}
-            disabled={!selectedTimeSlot || !serviceType || !address || !district || !budget || addressIssues.length > 0}
+            disabled={!selectedTimeSlot || !serviceType || !address || !district || !budgetCents || addressIssues.length > 0}
             className="w-full py-3 rounded-lg font-semibold transition-all bg-primary hover:bg-primary/90 text-primary-foreground border disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {t("app.bookingScheduler.sendBookingRequest")}

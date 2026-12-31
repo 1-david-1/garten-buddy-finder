@@ -46,6 +46,8 @@ import { cancelGig } from "@/lib/gigs.functions";
 import { respondToBooking } from "@/lib/service-listings.functions";
 import { startConversation } from "@/lib/messaging.functions";
 import { createReview, getGigReview, updateReview } from "@/lib/reviews.functions";
+import { berlinDayFrom } from "@/lib/berlin-time";
+import { QueryErrorCard } from "@/components/query-error-card";
 import { useI18n } from "@/lib/i18n";
 import { toast } from "sonner";
 import { IdCheckNotice } from "@/components/verification-card";
@@ -197,18 +199,15 @@ export function HelperDashboard() {
         return {
           ...old,
           pendingBookings: old.pendingBookings?.filter((b: any) => b.id !== variables.gigId),
-          recentGigs: old.recentGigs?.map((gig: any) =>
-            gig.id === variables.gigId ? { ...gig, status: variables.accept ? "assigned" : "open" } : gig,
-          ),
+          recentGigs: variables.accept
+            ? old.recentGigs?.map((gig: any) => (gig.id === variables.gigId ? { ...gig, status: "assigned" } : gig))
+            : old.recentGigs?.filter((gig: any) => gig.id !== variables.gigId),
         };
       });
 
-      queryClient.setQueryData(["helper-gigs"], (old: any[]) => {
-        if (!old) return old;
-        return old.map((gig: any) =>
-          gig.id === variables.gigId ? { ...gig, status: variables.accept ? "assigned" : "open" } : gig,
-        );
-      });
+      void queryClient.invalidateQueries({ queryKey: ["helper-gigs"] });
+      // Das Fenster zeigt sonst weiter „Annehmen“ und „Ablehnen“ für eine schon beantwortete Anfrage.
+      setSelectedGig((gig) => (gig?.id === variables.gigId ? null : gig));
 
       if (variables.accept && result.conversationId) {
         toast.success(t("app.common.bookingRequestAcceptedOpeningChat"));
@@ -388,6 +387,7 @@ export function HelperDashboard() {
                           {t("app.common.wouldLikeToBookYou", { customerName: booking.customerName })}
                           {booking.scheduledAt &&
                             `: ${new Date(booking.scheduledAt).toLocaleString(intlLocale, {
+                              timeZone: "Europe/Berlin",
                               weekday: "short",
                               day: "2-digit",
                               month: "2-digit",
@@ -520,7 +520,7 @@ export function HelperDashboard() {
                         <span className="block font-medium leading-snug">{tm(gig.title)}</span>
                         <span className="mt-0.5 block text-sm text-muted-foreground">
                           {gig.customerName}
-                          {gig.scheduledAt && `, ${new Date(gig.scheduledAt).toLocaleDateString(intlLocale)}`}
+                          {gig.scheduledAt && `, ${new Date(gig.scheduledAt).toLocaleDateString(intlLocale, { timeZone: "Europe/Berlin" })}`}
                         </span>
                         <Badge variant="outline" className={`mt-1.5 ${statusColors[gig.status] ?? ""}`}>
                           {t(`status.${gig.status}`)}
@@ -634,7 +634,7 @@ export function HelperDashboard() {
             {profile.vacationMode ? (
               <p className="text-muted-foreground">
                 {profile.vacationReturnDate
-                  ? `${t("dashboard.helper.vacation.backOn")} ${new Date(profile.vacationReturnDate).toLocaleDateString(intlLocale, { day: "2-digit", month: "2-digit", year: "numeric" })}`
+                  ? `${t("dashboard.helper.vacation.backOn")} ${new Date(profile.vacationReturnDate).toLocaleDateString(intlLocale, { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" })}`
                   : t("dashboard.helper.vacation.activeNoDate")}
               </p>
             ) : (
@@ -642,6 +642,7 @@ export function HelperDashboard() {
                 {t("dashboard.helper.vacation.returnDateLabel")}
                 <Input
                   type="date"
+                  min={berlinDayFrom(new Date(), 1).key}
                   value={vacationReturnDateInput}
                   onChange={(e) => setVacationReturnDateInput(e.target.value)}
                   className="h-10 w-40"
@@ -861,7 +862,9 @@ export function HelperDashboard() {
                     <p className="mb-2 text-sm font-medium">
                       {t("app.helperDashboard.review", { customerName: selectedGig.customerName })}
                     </p>
-                    {customerReviewQuery.isLoading ? (
+                    {customerReviewQuery.isLoadingError ? (
+                      <QueryErrorCard error={customerReviewQuery.error} />
+                    ) : customerReviewQuery.isLoading ? (
                       <p className="text-xs text-muted-foreground">{t("app.helperDashboard.loading")}</p>
                     ) : (
                       <>
