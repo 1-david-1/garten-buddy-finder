@@ -25,6 +25,8 @@ vi.mock("@/integrations/supabase/client.server", () => ({
     },
   },
 }));
+// Die Sicherheitsprüfung hat eigene Tests (turnstile-server.test.ts).
+vi.mock("@/lib/server/turnstile.server", () => ({ requireSecurityCheck: async () => {} }));
 vi.mock("@/lib/server/rate-limit.server", () => ({
   enforceIpRateLimit: async (...a: unknown[]) => void world.limits.push(a),
   enforceRateLimit: async (a: unknown) => void world.limits.push([a]),

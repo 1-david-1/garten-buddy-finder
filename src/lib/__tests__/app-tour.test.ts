@@ -30,10 +30,15 @@ const NAV = readFileSync(
   resolve(process.cwd(), "src/lib/use-app-nav.tsx"),
   "utf-8",
 );
-const SIMPLE = readFileSync(
-  resolve(process.cwd(), "src/components/simple/simple-view.tsx"),
-  "utf-8",
-);
+/** Die Bereiche der einfachen Ansicht: Auftraggeber, Helfer, Eltern */
+const SIMPLE = ["simple-view", "helper-view", "guardian-view"]
+  .map((f) =>
+    readFileSync(
+      resolve(process.cwd(), `src/components/simple/${f}.tsx`),
+      "utf-8",
+    ),
+  )
+  .join("\n");
 
 /** Steht das Element irgendwo im Code? Menüpunkte bekommen ihren Namen aus dem Schlüssel des Punktes. */
 function isTagged(target: string): boolean {
@@ -82,8 +87,9 @@ describe("Schritte der Führung", () => {
   it("sprechen Eltern mit Sie an, alle anderen mit du", () => {
     const text = (a: keyof typeof TOURS) =>
       TOURS[a].map((s) => `${dicts.de[s.title]} ${dicts.de[s.text]}`).join(" ");
-    expect(text("guardian")).not.toMatch(/\b(du|dir|dich|deine?[mnrs]?)\b/i);
-    for (const a of ["customer", "helper", "youth", "simple"] as const)
+    for (const a of ["guardian", "simpleParent"] as const)
+      expect(text(a)).not.toMatch(/\b(du|dir|dich|deine?[mnrs]?)\b/i);
+    for (const a of ["customer", "helper", "youth", "simple", "simpleHelper"] as const)
       expect(text(a)).not.toMatch(/\b(Ihnen|Ihre?[mnrs]?)\b/);
   });
 

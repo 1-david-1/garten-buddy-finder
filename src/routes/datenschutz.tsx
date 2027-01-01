@@ -27,7 +27,7 @@ export const Route = createFileRoute("/datenschutz")({
 function PrivacyPage() {
   return (
     <PublicPage title="Datenschutzerklärung">
-      <p className="text-sm text-muted-foreground">Stand: 30. Dezember 2026</p>
+      <p className="text-sm text-muted-foreground">Stand: 1. Januar 2027</p>
 
       <h2 className="pt-2 font-brand text-2xl">1. Verantwortlicher</h2>
       <p>
@@ -173,7 +173,14 @@ function PrivacyPage() {
           {operatorField(OPERATOR.databaseRegion, "Server-Region")}.
         </li>
         <li>
-          <strong>Cloudflare:</strong> Hosting und Auslieferung der Website.
+          <strong>Cloudflare:</strong> Hosting und Auslieferung der Website. Beim Anmelden, Registrieren und Zurücksetzen des
+          Passworts prüft Cloudflare Turnstile außerdem, ob ein Mensch das Formular ausfüllt. Dafür verarbeitet Cloudflare
+          unter anderem die IP-Adresse und technische Angaben zu Browser und Gerät. Grundlage ist unser berechtigtes Interesse
+          am Schutz vor automatischen Anmeldungen und Missbrauch (Art. 6 Abs. 1 lit. f DSGVO). Mehr dazu:{" "}
+          <a href="https://www.cloudflare.com/turnstile-privacy-policy/" className="text-primary underline">
+            Datenschutzhinweise zu Turnstile
+          </a>
+          .
         </li>
         <li>
           <strong>Resend:</strong> Versand von E-Mails (Benachrichtigungen, Eltern-Freigaben, Zurücksetzen des Passworts).

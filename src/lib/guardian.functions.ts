@@ -93,12 +93,16 @@ export const registerGuardianFn = createServerFn({ method: "POST" })
         fullName: displayNameSchema,
         password: z.string().min(8).max(72),
         confirmedParent: z.literal(true),
+        /** Ergebnis der Sicherheitsprüfung */
+        check: z.string().optional(),
       })
       .parse(input),
   )
   .handler(async ({ data }) => {
     const { enforceIpRateLimit, enforceRateLimit } = await import("@/lib/server/rate-limit.server");
     await enforceIpRateLimit("guardian_register", 10, 3600);
+    const { requireSecurityCheck } = await import("@/lib/server/turnstile.server");
+    await requireSecurityCheck(data.check, "guardian-signup");
     await enforceRateLimit({ action: "guardian_register_token", key: data.token.slice(0, 16), max: 10, windowSeconds: 3600 });
     const { registerGuardianFromEmailLink } = await import("@/lib/server/guardian.server");
     return registerGuardianFromEmailLink({
@@ -136,6 +140,8 @@ export const decideJobAsGuardian = createServerFn({ method: "POST" })
         activityChecked: z.boolean().optional(),
         /** Dauerfreigabe: "none" = nur dieses Mal, "gig" = für diesen Auftrag nicht mehr fragen, "customer" = für diesen Auftraggeber immer erlauben */
         remember: z.enum(["none", "gig", "customer"]).optional(),
+        /** nur bei "customer": bei Terminen in der möglichen Schulzeit trotzdem nachfragen */
+        askSchoolTime: z.boolean().optional(),
       })
       .parse(input),
   )
@@ -147,6 +153,7 @@ export const decideJobAsGuardian = createServerFn({ method: "POST" })
       data.decision,
       data.activityChecked === true,
       data.remember ?? "none",
+      data.askSchoolTime,
     );
   });
 
@@ -160,6 +167,8 @@ export const decideOfferAsGuardianFn = createServerFn({ method: "POST" })
         decision: z.enum(["approve", "decline", "revoke"]),
         activityChecked: z.boolean().optional(),
         remember: z.enum(["none", "gig", "customer"]).optional(),
+        /** nur bei "customer": bei Terminen in der möglichen Schulzeit trotzdem nachfragen */
+        askSchoolTime: z.boolean().optional(),
       })
       .parse(input),
   )
@@ -171,6 +180,7 @@ export const decideOfferAsGuardianFn = createServerFn({ method: "POST" })
       data.decision,
       data.activityChecked === true,
       data.remember ?? "none",
+      data.askSchoolTime,
     );
   });
 
@@ -184,6 +194,7 @@ export const setStandingApprovalFn = createServerFn({ method: "POST" })
         customerId: z.string().uuid(),
         /** auch Tätigkeiten mit erhöhtem Risiko (Heckenschnitt u. a.) unter den bekannten Bedingungen */
         acknowledgesRisky: z.boolean(),
+        askSchoolTime: z.boolean().optional(),
       })
       .parse(input),
   )

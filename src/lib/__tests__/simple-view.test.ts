@@ -5,8 +5,14 @@ import {
   buildTodos,
   openJobs,
   postTitle,
+  brokenOff,
+  droppedOut,
+  filterHelpers,
   gigsWithHelper,
+  leftWithoutTrace,
+  missedJobs,
   plainTitle,
+  seenIds,
   simpleProgress,
   simpleStep,
   whenInWords,
@@ -80,6 +86,49 @@ describe("simpleStep", () => {
   it("lässt stornierte und noch nicht vergebene Aufträge weg", () => {
     expect(simpleStep(gig({ status: "cancelled" }), NOW)).toBeNull();
     expect(simpleStep(gig({ status: "open" }), NOW)).toBeNull();
+  });
+});
+
+describe("missedJobs", () => {
+  const off = (over: Partial<SimpleGig>) => gig({ status: "cancelled", cancelled_by_me: false, ...over });
+  const ids = (gigs: SimpleGig[], seen: string[] = []) => missedJobs(gigs, seen, NOW).map((g) => g.id);
+
+  it("zeigt Absagen anderer, nicht die eigenen und nicht laufende Termine", () => {
+    expect(ids([off({ id: "helfer" }), off({ id: "ich", cancelled_by_me: true }), gig({ id: "läuft" })])).toEqual(["helfer"]);
+  });
+  it("lässt sie nach zwei Wochen oder nach dem Lesen verschwinden", () => {
+    const past = { scheduled_at: "2026-11-01T09:00:00Z" };
+    expect(ids([
+      off({ id: "neu", ...past, cancelled_at: "2026-12-20T09:00:00Z" }),
+      off({ id: "abgelehnt", ...past, cancelled_at: null, updated_at: "2026-12-20T09:00:00Z" }),
+      off({ id: "alt", ...past, cancelled_at: "2026-11-01T09:00:00Z" }),
+    ])).toEqual(["neu", "abgelehnt"]);
+    expect(ids([off({ id: "gelesen" })], ["gelesen"])).toEqual([]);
+  });
+  it("steht auf der Startseite ganz oben, statt „Alles erledigt“", () => {
+    const todos = buildTodos([], [], [], NOW, [], [
+      { id: "a", gig: off({ id: "a" }), helperName: "Lukas", stillPosted: false },
+      { id: "b", gig: gig({ id: "b", status: "open" }), helperName: null, stillPosted: true },
+    ]);
+    expect(todos[0]).toMatchObject({ text: "Termin mit Lukas findet nicht statt", target: { seite: "termine" } });
+    expect(todos[1].text).toBe("Ein Helfer macht die Arbeit doch nicht");
+  });
+});
+
+describe("droppedOut und brokenOff", () => {
+  const bid = (id: string, helper_id: string, status: string, day: number) => {
+    const at = `2026-12-${day}T09:00:00Z`;
+    return { id, helper_id, status, created_at: at, updated_at: at };
+  };
+  it("meldet Rückzüge, aber nicht, wenn dieselbe Person neu bietet", () => {
+    const bids = [bid("neu", "anna", "pending", 21), bid("alt", "anna", "withdrawn", 20), bid("ben", "ben", "withdrawn", 20)];
+    expect(droppedOut(bids, [], NOW).map((b) => b.id)).toEqual(["ben"]);
+    expect(droppedOut(bids, ["ben"], NOW)).toEqual([]);
+  });
+  it("unterscheidet abgebrochen von abgesagt", () => {
+    const at = { scheduled_at: "2026-12-20T09:00:00Z" };
+    expect(brokenOff(gig({ ...at, cancelled_at: "2026-12-20T10:00:00Z" }))).toBe(true);
+    expect(brokenOff(gig({ ...at, cancelled_at: "2026-12-19T10:00:00Z" }))).toBe(false);
   });
 });
 
@@ -195,10 +244,12 @@ describe("buildMyHelpers", () => {
     ).toBe(false);
   });
 
-  it("zeigt niemanden wegen eines stornierten Auftrags", () => {
-    expect(buildMyHelpers([gig({ status: "cancelled" })], [], [], NOW)).toEqual(
-      [],
-    );
+  it("zeigt nach einer Absage den Helfer ganz unten, damit man ihn melden kann", () => {
+    const off = gig({ id: "ab", status: "cancelled", assigned_helper_id: "h9", helper_name: "Anna" });
+    const list = buildMyHelpers([off, gig({ status: "completed" })], [], [], NOW);
+    expect(list.map((h) => h.id)).toEqual(["h1", "h9"]);
+    expect(list[1]).toMatchObject({ hint: "Termin abgesagt", needsYou: false, onlyCancelled: true });
+    expect(list[0].onlyCancelled).toBeUndefined();
   });
 });
 
@@ -273,5 +324,60 @@ describe("Terminvorschläge in der Übersicht", () => {
     expect(todos.map((t) => [t.text, t.target])).toEqual([
       ["Lukas schlägt einen neuen Termin vor", { seite: "termine" }],
     ]);
+  });
+});
+
+describe("Anfragen ohne Zusage", () => {
+  const late = gig({ status: "pending_helper", scheduled_at: "2026-12-24T10:00:00Z" });
+  it("gelten nach dem Termin nicht mehr als wartend", () => {
+    expect(simpleStep(late, NOW)).toBe("unanswered");
+    expect(allJobs([late], NOW).current.map((x) => x.step)).toEqual(["unanswered"]);
+  });
+  it("stehen in der Liste der offenen Dinge und beim Helfer", () => {
+    expect(buildTodos([late], [], [], NOW).map((t) => t.text)).toEqual(["Lukas hat nicht zugesagt"]);
+    expect(buildMyHelpers([late], [], [], NOW)[0]).toMatchObject({ hint: "Hat nicht zugesagt", needsYou: true });
+  });
+});
+
+describe("leftWithoutTrace", () => {
+  const left = "2026-12-23T11:00:00Z";
+  const open = gig({ status: "open", assigned_helper_id: null, helper_left_at: left });
+  const withdrawn = { status: "withdrawn", updated_at: "2026-12-23T11:00:02Z" };
+  it("meldet die Absage, wenn das Gebot mit dem Konto verschwunden ist", () => {
+    expect(leftWithoutTrace(open, [], [], NOW)).toBe(`g1:${left}`);
+    expect(leftWithoutTrace(open, [{ ...withdrawn, updated_at: "2026-12-20T11:00:00Z" }], [], NOW)).toBe(`g1:${left}`);
+  });
+  it("schweigt, wenn droppedOut() sie schon zeigt, sie gelesen oder alt ist oder es keine gab", () => {
+    expect(leftWithoutTrace(open, [withdrawn], [], NOW)).toBeNull();
+    expect(leftWithoutTrace(open, [], [`g1:${left}`], NOW)).toBeNull();
+    expect(leftWithoutTrace({ ...open, helper_left_at: "2026-12-01T11:00:00Z" }, [], [], NOW)).toBeNull();
+    expect(leftWithoutTrace({ ...open, helper_left_at: null }, [], [], NOW)).toBeNull();
+  });
+});
+
+describe("seenIds", () => {
+  const left = "2026-12-23T11:00:00Z";
+  const card = { id: "gebot", gig: gig({ status: "open", helper_left_at: left }), helperName: "Lukas", stillPosted: true };
+  it("merkt sich auch die namenlose Meldung, damit sie nach einer Kontolöschung nicht noch einmal kommt", () => {
+    const ids = seenIds("gebot", [card]);
+    expect(ids).toEqual(["gebot", `g1:${left}`]);
+    expect(leftWithoutTrace(card.gig, [], ids, NOW)).toBeNull();
+  });
+  it("legt keine andere, noch ungelesene Meldung weg", () => {
+    expect(seenIds("gebot", [card, { ...card, id: `g1:${left}`, helperName: null }])).toEqual(["gebot"]);
+    expect(seenIds("g1", [{ ...card, id: "g1", stillPosted: false }])).toEqual(["g1"]);
+  });
+});
+
+describe("filterHelpers", () => {
+  const h = (id: string, serviceTypes: string[], city: string | null) => ({ id, serviceTypes, city });
+  const all = [h("offen", [], "Freiburg"), h("rasen", ["rasenmähen"], "Freiburg "), h("hecke", ["heckenschnitt"], "Gundelfingen")];
+  const ids = (work: string, city: string) => filterHelpers(all, { work, city }).map((x) => x.id);
+  it("ohne Auswahl bleibt alles, wie es ist", () => expect(ids("", "")).toEqual(["offen", "rasen", "hecke"]));
+  it("wer die Arbeit anbietet, steht vor denen, die man fragen kann", () => expect(ids("rasenmähen", "")).toEqual(["rasen", "offen"]));
+  it("Ort und Arbeit zusammen", () => {
+    expect(ids("", "Freiburg")).toEqual(["offen", "rasen"]);
+    expect(ids("heckenschnitt", "Freiburg")).toEqual(["offen"]);
+    expect(ids("heckenschnitt", "Gundelfingen")).toEqual(["hecke"]);
   });
 });

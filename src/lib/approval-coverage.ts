@@ -17,6 +17,8 @@ export interface StandingApproval {
   gigId: string | null;
   /** Die Eltern haben bei dieser Dauerfreigabe auch Tätigkeiten mit erhöhtem Risiko ausdrücklich bestätigt. */
   acknowledgesRisky: boolean;
+  /** false = Die Eltern achten bei dieser Dauerfreigabe selbst auf die Schulzeit. Sonst wird nachgefragt. */
+  askSchoolTime?: boolean;
 }
 
 /** Stand, den die Eltern bei der ersten Freigabe (dem Gebot) gesehen haben. */
@@ -76,14 +78,27 @@ function standingMatches(standing: StandingApproval, final: Pick<FinalTerms, "gi
   return true;
 }
 
+/**
+ * Termin in der möglichen Schulzeit: Keine frühere Entscheidung deckt ihn, außer die Eltern haben genau diesen Termin schon gesehen
+ * oder die Nachfrage bei der passenden Dauerfreigabe abgestellt.
+ */
+function schoolTimeOpen(standing: StandingApproval | null, first: FirstApproval | null, when: string): boolean {
+  if (standing?.askSchoolTime === false) return false;
+  return !first || isUndetermined(first.when) || norm(first.when) !== norm(when);
+}
+
 /** Endgültige Freigabe: ist sie schon durch eine frühere Entscheidung der Eltern gedeckt? null = Eltern fragen. */
 export function coverageReason(input: {
   standing: StandingApproval | null;
   first: FirstApproval | null;
   final: FinalTerms;
+  /** Der Termin liegt in der möglichen Schulzeit des Kindes (siehe school-hours.ts). */
+  inSchoolTime?: boolean;
 }): CoverageReason | null {
-  const { standing, first, final } = input;
-  if (standing && standingMatches(standing, final, first)) {
+  const { first, final } = input;
+  const standing = input.standing && standingMatches(input.standing, final, first) ? input.standing : null;
+  if (input.inSchoolTime && schoolTimeOpen(standing, first, final.when)) return null;
+  if (standing) {
     return standing.scope === "customer" ? "standing_customer" : "standing_gig";
   }
   if (first && negotiatedChanges(first, final).length === 0) return "unchanged_since_first_approval";
@@ -98,9 +113,12 @@ export function bidCoverageReason(input: {
   standing: StandingApproval | null;
   first: FirstApproval | null;
   job: Omit<FinalTerms, "priceCents">;
+  inSchoolTime?: boolean;
 }): BidCoverageReason | null {
-  const { standing, first, job } = input;
-  if (standing && standingMatches(standing, job, first)) {
+  const { first, job } = input;
+  const standing = input.standing && standingMatches(input.standing, job, first) ? input.standing : null;
+  if (input.inSchoolTime && schoolTimeOpen(standing, first, job.when)) return null;
+  if (standing) {
     return standing.scope === "customer" ? "standing_customer" : "standing_gig";
   }
   if (first) {

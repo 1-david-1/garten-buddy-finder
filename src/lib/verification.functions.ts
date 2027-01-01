@@ -37,6 +37,8 @@ export interface MyVerification {
     reason: string | null;
   } | null;
   identity: { state: RequestState; sentAt: string | null } | null;
+  /** Geprüfter Auftraggeber, der sich für Aufträge mit Jugendlichen noch persönlich ausweisen muss */
+  youthNeedsLiveCheck: boolean;
   /** Eltern-Zusatzkonto (nur Jugendliche): Pflichtschritt */
   guardianAccount: {
     state: "none" | "invited" | "active";
@@ -160,6 +162,19 @@ export const getMyVerification = createServerFn({ method: "GET" })
       }
     }
 
+    let youthNeedsLiveCheck = false;
+    if (kind === "customer" && profileRes.data?.verified_at) {
+      try {
+        const { hasLiveCheck } = await import("@/lib/server/id-check.server");
+        const { data: required, error } = await supabaseAdmin.rpc("youth_requires_live_check");
+        if (error) throw error;
+        youthNeedsLiveCheck = required === true && !(await hasLiveCheck(userId));
+      } catch (e) {
+        // Nur ein Hinweis vorab: Ohne ihn entscheidet wie immer die Datenbank beim Abschicken.
+        console.warn("[Persönlicher Abgleich]", e);
+      }
+    }
+
     const requests = (reqRes.data ?? []).filter((r) => r.status !== "cancelled");
     const latestGuardian = requests.find((r) => r.kind === "youth_documents");
     const latestIdentity = requests.find((r) => r.kind === "identity");
@@ -217,6 +232,7 @@ export const getMyVerification = createServerFn({ method: "GET" })
               sentAt: latestIdentity?.created_at ?? null,
             }
           : null,
+      youthNeedsLiveCheck,
     };
   });
 

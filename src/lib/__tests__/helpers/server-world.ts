@@ -48,7 +48,8 @@ export class Q {
     if (S.fail?.(this)) return { data: null, count: null, error: Object.assign(new Error("connection terminated"), { code: "57P01" }) };
     let sql = "";
     if (this.op === "select") {
-      const cols = this.cols.includes("gigs (") ? "t.*, (select row_to_json(g) from gigs g where g.id = t.gig_id) gigs" : this.cols;
+      const cols = this.cols.includes("gigs (") ? "t.*, (select row_to_json(g) from gigs g where g.id = t.gig_id) gigs"
+        : this.cols.replace("reviews(id, direction)", "(select coalesce(json_agg(r), '[]') from reviews r where r.gig_id = t.id) reviews");
       sql = `select ${cols} from ${this.table} t${this.where()}${this.ord}${this.lim}`;
     } else if (this.op === "delete") sql = `delete from ${this.table}${this.where()}${this.server ? " returning *" : this.back ? ` returning ${this.ret}` : ""}`;
     else if (this.op === "update") {
@@ -138,7 +139,7 @@ export async function seed(t: TestDb) {
   await t.sys("insert into guardian_links(child_id,guardian_user_id,status,consent_given_at,accepted_at) values($1,$2,'active',now(),now())", [Y, G]);
   await t.sys("insert into user_consents(user_id,kind,text_version) values($1,'helper_safety_info','t')", [Y]);
   await t.sys("insert into verification_results(user_id,status,method,live_checked_at) values($1,'verified','x',now())", [V]);
-  return (await t.sys("select (((date_trunc('week',now()+interval '16 days'))::date+time '10:00') at time zone 'Europe/Berlin')::text d"))[0].d as string;
+  return (await t.sys("select (((date_trunc('week',now()+interval '16 days'))::date+time '16:00') at time zone 'Europe/Berlin')::text d"))[0].d as string;
 }
 let n = 1;
 export async function gig(owner: string, day: string, extra: any = {}) {

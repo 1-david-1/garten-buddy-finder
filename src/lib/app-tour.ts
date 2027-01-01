@@ -7,7 +7,14 @@
  */
 
 export type TourAudience =
-  "customer" | "helper" | "youth" | "guardian" | "simple";
+  | "customer"
+  | "helper"
+  | "youth"
+  | "guardian"
+  // Einfache Ansicht: Auftraggeber, Helfer, Eltern
+  | "simple"
+  | "simpleHelper"
+  | "simpleParent";
 
 export type TourPath =
   | "/dashboard"
@@ -220,6 +227,73 @@ export const TOURS: Record<TourAudience, TourStep[]> = {
       targets: ["simple-text-size"],
       title: "app.tour.simpleSizeTitle",
       text: "app.tour.simpleSizeText",
+    },
+  ],
+  simpleHelper: [
+    {
+      id: "simple-requests",
+      path: "/einfach",
+      targets: ["simple-nav-anfragen"],
+      title: "app.simpleHelper.tourRequestsTitle",
+      text: "app.simpleHelper.tourRequestsText",
+    },
+    {
+      id: "simple-work",
+      path: "/einfach",
+      targets: ["simple-work"],
+      title: "app.simpleHelper.tourWorkTitle",
+      text: "app.simpleHelper.tourWorkText",
+    },
+    {
+      id: "simple-dates",
+      path: "/einfach",
+      targets: ["simple-nav-termine"],
+      title: "app.tour.simpleDatesTitle",
+      text: "app.simpleHelper.tourDatesText",
+    },
+    {
+      id: "simple-messages",
+      path: "/einfach",
+      targets: ["simple-nav-nachrichten"],
+      title: "app.simpleHelper.tourMessagesTitle",
+      text: "app.simpleHelper.tourMessagesText",
+    },
+    {
+      id: "simple-text",
+      path: "/einfach",
+      targets: ["simple-text-size"],
+      title: "app.tour.simpleSizeTitle",
+      text: "app.tour.simpleSizeText",
+    },
+  ],
+  simpleParent: [
+    {
+      id: "simple-decide",
+      path: "/einfach",
+      targets: ["simple-nav-zustimmen"],
+      title: "app.simpleParent.tourDecideTitle",
+      text: "app.simpleParent.tourDecideText",
+    },
+    {
+      id: "simple-dates",
+      path: "/einfach",
+      targets: ["simple-nav-termine"],
+      title: "app.simpleParent.tourDatesTitle",
+      text: "app.simpleParent.tourDatesText",
+    },
+    {
+      id: "simple-child",
+      path: "/einfach",
+      targets: ["simple-nav-kind"],
+      title: "app.simpleParent.tourChildTitle",
+      text: "app.simpleParent.tourChildText",
+    },
+    {
+      id: "simple-text",
+      path: "/einfach",
+      targets: ["simple-text-size"],
+      title: "app.tour.simpleSizeTitle",
+      text: "app.simpleParent.tourSizeText",
     },
   ],
 };

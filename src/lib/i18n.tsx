@@ -10,6 +10,7 @@ import { addressMessage, addressText, isAddress, type Address } from "@/lib/addr
 import { appDe } from "@/lib/i18n-app-de";
 import { appEn } from "@/lib/i18n-app-en";
 import { guestDe, guestEn } from "@/lib/i18n-guest";
+import { simpleDe, simpleEn } from "@/lib/i18n-simple";
 import { fillText, translateMessage, type TextVars } from "@/lib/i18n-messages";
 
 export type Locale = "de" | "en";
@@ -19,6 +20,7 @@ type Dict = Record<string, string>;
 const de: Dict = {
   ...appDe,
   ...guestDe,
+  ...simpleDe,
   "address.question": "Welche Anrede ist angenehmer?",
   "address.du": "Du",
   "address.du.example": "Schön, dass du da bist.",
@@ -536,6 +538,7 @@ const de: Dict = {
 const en: Dict = {
   ...appEn,
   ...guestEn,
+  ...simpleEn,
   "address.question": "Which form of address is preferred?",
   "address.du": "Du",
   "address.du.example": "Informal German",
@@ -1085,6 +1088,40 @@ function store(key: string, value: string | null) {
   }
 }
 
+function useTexts(locale: Locale, address: Address | null): Pick<Ctx, "t" | "tm"> {
+  // Gleichbleibend, solange Sprache und Anrede gleich bleiben: So dürfen t und tm in Abhängigkeitslisten stehen.
+  const t = useCallback(
+    (k: string, vars?: TextVars) =>
+      fillText(
+        locale === "de"
+          ? addressText(k, dicts.de[k] ?? k, address)
+          : (dicts[locale][k] ?? dicts.de[k] ?? k),
+        vars,
+      ),
+    [locale, address],
+  );
+  const tm = useCallback(
+    (message: string | null | undefined) =>
+      !message
+        ? message
+        : locale === "de"
+          ? addressMessage(message, address)
+          : translateMessage(message, locale),
+    [locale, address],
+  ) as Ctx["tm"];
+  return { t, tm };
+}
+
+/**
+ * Für Eltern-Seiten, die Bausteine der Auftraggeber und Helfer mitbenutzen: Deren Texte duzen von Haus aus. Solange die Eltern
+ * keine Anrede gewählt haben, gilt hier „Sie“.
+ */
+export function SieByDefault({ children }: { children: ReactNode }) {
+  const ctx = useI18n();
+  const texts = useTexts(ctx.locale, ctx.address ?? "sie");
+  return <I18nCtx.Provider value={{ ...ctx, ...texts }}>{children}</I18nCtx.Provider>;
+}
+
 export function I18nProvider({ children }: { children: ReactNode }) {
   const [locale, setLocaleState] = useState<Locale>("de");
   const [address, setAddressState] = useState<Address | null>(null);
@@ -1111,26 +1148,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     store(ADDRESS_KEY, a);
   }, []);
 
-  // Gleichbleibend, solange Sprache und Anrede gleich bleiben: So dürfen t und tm in Abhängigkeitslisten stehen.
-  const t = useCallback(
-    (k: string, vars?: TextVars) =>
-      fillText(
-        locale === "de"
-          ? addressText(k, dicts.de[k] ?? k, address)
-          : (dicts[locale][k] ?? dicts.de[k] ?? k),
-        vars,
-      ),
-    [locale, address],
-  );
-  const tm = useCallback(
-    (message: string | null | undefined) =>
-      !message
-        ? message
-        : locale === "de"
-          ? addressMessage(message, address)
-          : translateMessage(message, locale),
-    [locale, address],
-  ) as Ctx["tm"];
+  const texts = useTexts(locale, address);
   return (
     <I18nCtx.Provider
       value={{
@@ -1138,8 +1156,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
         setLocale,
         address,
         setAddress,
-        t,
-        tm,
+        ...texts,
         intl: INTL_LOCALE[locale],
       }}
     >

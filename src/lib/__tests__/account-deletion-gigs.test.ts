@@ -88,3 +88,32 @@ it("auch am Server vorbei gelöscht: Die Datenbank lässt keinen zugesagten Auft
   await t.sys("delete from auth.users where id=$1", [helper]);
   expect(await state(g)).toEqual({ status: "cancelled", assigned_helper_id: null });
 });
+
+it("der Kunde erfährt in seiner Liste, dass ein Helfer abgesprungen ist, auch wenn es dessen Konto nicht mehr gibt", async () => {
+  const helper = await person("helper_adult");
+  const g = await job(V, helper, "assigned", { bid: true });
+  const mine = async () => {
+    login(V);
+    const { gigs } = await (await import("../gigs.functions")).getMyGigs();
+    return gigs.find((x) => x.id === g)!;
+  };
+  expect((await mine()).helper_left_at).toBeNull();
+  await remove(helper);
+  const after = await mine();
+  expect(after).toMatchObject({ status: "open", assigned_helper_id: null });
+  expect(Date.now() - new Date(after.helper_left_at!).getTime()).toBeLessThan(60_000);
+});
+
+it("fehlt die neue Tabelle noch auf dem Server, lädt die Liste trotzdem", async () => {
+  await job(V, H, "assigned");
+  const g = await gig(V, day);
+  S.fail = (q) => q.table === "gig_reopenings";
+  login(V);
+  const { gigs } = await (await import("../gigs.functions")).getMyGigs();
+  expect(gigs).toHaveLength(2);
+  expect(gigs.find((x) => x.id === g)!.helper_left_at).toBeNull();
+});
+
+it("wann ein Helfer abgesprungen ist, liest nur der Server", async () => {
+  for (const who of [V, H]) await expect(t.as(who, "select * from gig_reopenings")).rejects.toThrow(/permission denied/);
+});

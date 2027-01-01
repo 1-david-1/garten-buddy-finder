@@ -10,6 +10,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { bootStep } from "@/lib/boot";
 import { loadUser } from "@/lib/current-user";
 import { guardianReturnPath } from "@/lib/guardian-return-path";
+import { simpleTargetFor, simpleViewOf } from "@/lib/simple-choice";
 import { forgetGuest, guestMayOpen, readGuest, type GuestRole } from "@/lib/guest";
 
 export const Route = createFileRoute("/_authenticated")({
@@ -26,6 +27,10 @@ export const Route = createFileRoute("/_authenticated")({
       throw redirect({ to: "/auth", search: { next: guardianReturnPath(location.href) } });
     }
     forgetGuest();
+    // Wer die einfache Ansicht benutzt, landet nach der Anmeldung und über Links aus E-Mails dort.
+    const role = simpleViewOf(user.id);
+    const simple = role && simpleTargetFor(role, location.pathname, location.search);
+    if (simple) throw redirect({ to: "/einfach", search: simple, replace: true });
     return { user, guest: null };
   },
   // Der Server schickt den Ladebildschirm schon mit, er steht also vor dem Laden der App.

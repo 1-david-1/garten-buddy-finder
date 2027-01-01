@@ -96,7 +96,7 @@ beforeAll(async () => {
   await t.sys("insert into guardian_links(child_id,guardian_user_id,status,consent_given_at,accepted_at) values($1,$2,'active',now(),now())", [Y, G]);
   await t.sys("insert into user_consents(user_id,kind,text_version) values($1,'helper_safety_info','t')", [Y]);
   await t.sys("insert into verification_results(user_id,status,method,live_checked_at) values($1,'verified','x',now())", [V]);
-  day = (await t.sys("select (((date_trunc('week',now()+interval '16 days'))::date+time '10:00') at time zone 'Europe/Berlin')::text d"))[0].d;
+  day = (await t.sys("select (((date_trunc('week',now()+interval '16 days'))::date+time '16:00') at time zone 'Europe/Berlin')::text d"))[0].d;
 }, 120_000);
 
 const gig = async (extra: Row = {}) => {
@@ -149,7 +149,7 @@ describe("Freigaben der Eltern", () => {
     await ve.requestJobApprovalIfNeeded(g);
     const first = await lastRequest(g);
     if (first?.status === "pending") await ve.decideJobApprovalAsGuardian(G, first.id, "approve");
-    await t.sys("update gigs set scheduled_at=scheduled_at+interval '1 day 4 hours' where id=$1", [g]);
+    await t.sys("update gigs set scheduled_at=scheduled_at+interval '1 day 1 hour' where id=$1", [g]);
     await ve.requestJobApprovalIfNeeded(g);
     expect((await lastRequest(g))?.status).toBe("pending");
   });

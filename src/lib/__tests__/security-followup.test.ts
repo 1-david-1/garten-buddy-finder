@@ -34,7 +34,7 @@ beforeAll(async () => {
   await sys("insert into guardian_links(child_id,guardian_user_id,status,consent_given_at,accepted_at) values($1,$2,'active',now(),now())", [Y, G]);
   await sys("insert into user_consents(user_id,kind,text_version) values($1,'helper_safety_info','t')", [Y]);
   await sys("insert into verification_results(user_id,status,method,live_checked_at) values($1,'verified','x',now())", [V]);
-  day = (await sys("select (((date_trunc('week',now()+interval '16 days'))::date+time '10:00') at time zone 'Europe/Berlin')::text d"))[0].d;
+  day = (await sys("select (((date_trunc('week',now()+interval '16 days'))::date+time '16:00') at time zone 'Europe/Berlin')::text d"))[0].d;
 }, 120_000);
 
 beforeEach(async () => {

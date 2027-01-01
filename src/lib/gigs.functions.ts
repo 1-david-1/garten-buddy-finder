@@ -341,7 +341,7 @@ export const getMyGigs = createServerFn({ method: "GET" })
 
     const { data: gigs, error } = await supabase
       .from("gigs")
-      .select(`${GIG_PUBLIC_COLUMNS}, reviews(id, direction)` as const)
+      .select(`${GIG_PUBLIC_COLUMNS}, cancelled_by, cancelled_at, reviews(id, direction)` as const)
       .eq("customer_id", userId)
       .order("created_at", { ascending: false });
 
@@ -363,6 +363,17 @@ export const getMyGigs = createServerFn({ method: "GET" })
     const offersByGig = new Map<string, number>();
     for (const o of offers) offersByGig.set(o.gig_id, (offersByGig.get(o.gig_id) ?? 0) + 1);
 
+    // Wann ein Helfer abgesprungen ist. Fehlt die Tabelle noch (Migration 20270101090000), gibt es nur diesen Hinweis nicht.
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const openIds = withLocations.filter((g) => g.status === "open" || g.status === "negotiating").map((g) => g.id);
+    const reopenings = await inChunks(openIds, (ids) =>
+      rowsOf(supabaseAdmin.from("gig_reopenings").select("gig_id, reopened_at").in("gig_id", ids)),
+    ).catch((e: unknown) => {
+      console.error("[getMyGigs] gig_reopenings", e);
+      return [];
+    });
+    const reopenedAt = new Map(reopenings.map((r) => [r.gig_id, r.reopened_at]));
+
     // Name des gewählten Helfers (für Bewertung, Nachrichten und die Anzeige in der Liste)
     const helperProfiles = await fetchProfilesByIds(
       supabase,
@@ -370,8 +381,10 @@ export const getMyGigs = createServerFn({ method: "GET" })
     );
 
     return {
-      gigs: withLocations.map((g) => ({
+      gigs: withLocations.map(({ cancelled_by, ...g }) => ({
         ...g,
+        // Wer sonst abgesagt hat, bleibt auf dem Server (z. B. Eltern eines Jugendlichen).
+        cancelled_by_me: cancelled_by === userId,
         reviews: (Array.isArray(g.reviews)
           ? g.reviews
           : g.reviews && typeof g.reviews === "object" && "id" in g.reviews
@@ -379,6 +392,7 @@ export const getMyGigs = createServerFn({ method: "GET" })
             : []) as GigReviewRef[],
         payment_state: paymentByGig.get(g.id) ?? null,
         pending_offers: offersByGig.get(g.id) ?? 0,
+        helper_left_at: reopenedAt.get(g.id) ?? null,
         helper_name: g.assigned_helper_id ? (helperProfiles.get(g.assigned_helper_id)?.displayName ?? null) : null,
       })),
     };

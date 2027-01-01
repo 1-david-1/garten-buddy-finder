@@ -5,13 +5,18 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Clock, Loader2, Lock, XCircle } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { signInWithKey } from "@/components/auth/email-login";
+import { SecurityCheck, useSecurityCheck } from "@/components/auth/security-check";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/password-input";
 import { Label } from "@/components/ui/label";
 import { YouthProtectionRules } from "@/components/youth-protection-rules";
+import { addressMessage } from "@/lib/address";
 import { useAuth } from "@/lib/auth";
+import { authErrorText } from "@/lib/auth-errors";
+import { isCheckError } from "@/lib/turnstile";
 import {
   acceptGuardianByRegistrationFn,
   getGuardianRegistration,
@@ -50,6 +55,7 @@ const ERRORS: Record<string, string> = {
 
 function errorText(e: unknown): string {
   const m = (e as Error)?.message ?? "";
+  if (isCheckError(e)) return addressMessage(authErrorText(e), "sie");
   const hit = Object.entries(ERRORS).find(([code]) => m.includes(code));
   if (hit) return hit[1];
   if (/zu viele.*stunde/i.test(m)) return "Zu viele Versuche. Bitte versuchen Sie es in einer Stunde noch einmal.";
@@ -67,6 +73,7 @@ function GuardianRegistrationPage() {
   const registerFn = useServerFn(registerGuardianFn);
   const acceptFn = useServerFn(acceptGuardianByRegistrationFn);
 
+  const check = useSecurityCheck();
   const [mode, setMode] = useState<"new" | "existing">("new");
   const [fullName, setFullName] = useState("");
   const [password, setPassword] = useState("");
@@ -89,14 +96,21 @@ function GuardianRegistrationPage() {
   const register = useMutation({
     mutationFn: async () => {
       const res = await registerFn({
-        data: { token, fullName, password, confirmedParent: true },
+        data: { token, fullName, password, confirmedParent: true, check: await check.take() },
       });
-      const { error: signInError } = await supabase.auth.signInWithPassword({
-        email: res.email,
-        password,
-      });
-      if (signInError) throw signInError;
+      try {
+        if (!res.signInKey) throw new Error("Kein Schlüssel");
+        await signInWithKey(res.signInKey);
+      } catch {
+        const { error: signInError } = await supabase.auth.signInWithPassword({
+          email: res.email,
+          password,
+          options: { captchaToken: await check.take() },
+        });
+        if (signInError) throw signInError;
+      }
     },
+    onSettled: () => check.renew(),
     onSuccess: goToGuardianArea,
     onError: (e) => {
       if (((e as Error).message ?? "").includes("account_exists")) {
@@ -122,11 +136,14 @@ function GuardianRegistrationPage() {
         const { error: signInError } = await supabase.auth.signInWithPassword({
           email: open!.email,
           password,
+          options: { captchaToken: await check.take() },
         });
+        if (isCheckError(signInError)) throw signInError;
         if (signInError) throw new Error("Anmeldung fehlgeschlagen. Bitte prüfen Sie Ihr Passwort.");
       }
       await acceptFn({ data: { token } });
     },
+    onSettled: () => check.renew(),
     onSuccess: goToGuardianArea,
     onError: (e) => {
       const m = (e as Error).message ?? "";
@@ -278,6 +295,7 @@ function GuardianRegistrationPage() {
                     </span>
                   </label>
 
+                  <SecurityCheck gate={check} action="guardian-signup" formal />
                   {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
 
                   <Button type="submit" size="lg" className="w-full" disabled={!canRegister}>
@@ -337,6 +355,7 @@ function GuardianRegistrationPage() {
                       möchte mein Konto als Eltern-Konto mit diesem Kind verknüpfen.
                     </span>
                   </label>
+                  <SecurityCheck gate={check} action="guardian-signin" formal />
                   {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
                   <Button
                     type="submit"

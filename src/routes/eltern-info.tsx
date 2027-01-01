@@ -31,8 +31,9 @@ function ParentsInfoPage() {
       <ul className="list-disc space-y-3 pl-5">
         <li>
           <strong>Was Ihr Kind tun darf:</strong> leichte, ungefährliche Gartenarbeit wie Beete jäten, Laub harken oder
-          Pflanzen gießen, höchstens 2 Stunden pro Tag, nur zwischen 08:00 und 18:00 Uhr, nicht während des
-          Schulunterrichts und nicht an Sonn- und Feiertagen. Die Plattform lehnt alles andere selbst ab.
+          Pflanzen gießen, höchstens 2 Stunden pro Tag, nur zwischen 08:00 und 18:00 Uhr, an
+          Schultagen erst ab 13:00 Uhr und nicht an Sonn- und Feiertagen. Fällt ein Termin am Nachmittag in die mögliche
+          Schulzeit, fragen wir Sie, ob Ihr Kind dann schon Schulschluss hat. Die Plattform lehnt alles andere selbst ab.
         </li>
         <li>
           <strong>Rasenmäher und Heckenscheren:</strong> Rasenmäher sowie Akku- und Elektrogeräte vermitteln wir erst ab 16

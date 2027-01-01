@@ -14,6 +14,8 @@ vi.mock("@tanstack/react-start/server", () => ({
   deleteCookie: (n: string) => void w.jar.delete(n),
 }));
 vi.mock("@/integrations/supabase/client.server", async () => ({ supabaseAdmin: (await import("./helpers/server-world")).supabaseAdmin }));
+// Die Sicherheitsprüfung hat eigene Tests (turnstile-server.test.ts).
+vi.mock("@/lib/server/turnstile.server", () => ({ requireSecurityCheck: async () => {} }));
 vi.mock("@/lib/server/rate-limit.server", () => ({
   enforceIpRateLimit: async (...a: unknown[]) => void w.limits.push(a[0]),
   enforceRateLimit: async (a: any) => void w.limits.push(a.action),

@@ -40,11 +40,11 @@ describe("booking-slots", () => {
   });
 
   describe("deutsche Ortszeit, egal wo der Code läuft (Server = UTC)", () => {
-    it("ein jugendlicher Helfer ist im Sommer um 09:00 Uhr buchbar (früher auf dem Server abgelehnt: 07:00 UTC)", () => {
-      const summerNow = berlinWallTimeToDate(2026, 7, 12, 8, 0);
+    it("ein jugendlicher Helfer ist in den Sommerferien um 09:00 Uhr buchbar (früher auf dem Server abgelehnt: 07:00 UTC)", () => {
+      const summerNow = berlinWallTimeToDate(2027, 8, 1, 8, 0);
       const youth = { busy: [], isYouth: true, unavailableUntil: null };
-      expect(slotProblem(youth, berlinWallTimeToDate(2026, 7, 14, 9, 0), 60, summerNow)).toBeNull();
-      expect(slotProblem(youth, berlinWallTimeToDate(2026, 7, 14, 17, 30), 60, summerNow)).not.toBeNull(); // endet nach 18:00
+      expect(slotProblem(youth, berlinWallTimeToDate(2027, 8, 3, 9, 0), 60, summerNow)).toBeNull();
+      expect(slotProblem(youth, berlinWallTimeToDate(2027, 8, 3, 17, 30), 60, summerNow)).not.toBeNull(); // endet nach 18:00
     });
 
     it("kurz nach Mitternacht in Deutschland ist schon der neue Tag \"heute\"", () => {

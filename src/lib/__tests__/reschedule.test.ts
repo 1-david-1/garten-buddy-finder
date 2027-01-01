@@ -138,7 +138,7 @@ describe("Termin verschieben", () => {
   });
 
   it("Jugendschutz gilt schon beim Vorschlagen; nach der Annahme müssen die Eltern neu freigeben", async () => {
-    const g = await makeGig(Y);
+    const g = await makeGig(Y, "assigned", 15);
     await blocked(propose(C, g, await at(1, 20)), /zwischen 08:00 und 18:00/);
     await blocked(propose(C, g, await at(6, 10)), /sonntags/);
     const p = await propose(C, g, await at(1, 14));

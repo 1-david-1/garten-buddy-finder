@@ -181,6 +181,14 @@ export const MESSAGES_EN: Record<string, string> = {
   "{name} schlägt einen neuen Termin vor": "{name} suggests a new appointment",
   "Dein Helfer": "Your helper",
   "den Helfer": "the helper",
+  "dem Helfer": "the helper",
+  "{name} hat nicht zugesagt": "{name} did not accept",
+  "Dein Helfer hat nicht zugesagt": "Your helper did not accept",
+  "Hat nicht zugesagt": "Did not accept",
+  "Termin abgesagt": "Appointment cancelled",
+  "{name} macht die Arbeit doch nicht": "{name} will not do the work after all",
+  "Termin mit {name} wurde abgebrochen": "Appointment with {name} was broken off",
+  "Termin mit {name} findet nicht statt": "Appointment with {name} is not taking place",
   "Bezahlung an {name} bestätigen": "Confirm payment to {name}",
   "Ist die Arbeit mit {name} fertig?": "Is the work with {name} finished?",
   "Termin mit {name} auswählen": "Choose an appointment with {name}",
@@ -499,6 +507,10 @@ export const MESSAGES_EN: Record<string, string> = {
     "No appointments are possible on Sundays.",
   "Jugendliche Helfer arbeiten nur zwischen 08:00 und 18:00 Uhr.":
     "Teen helpers only work between 08:00 and 18:00.",
+  "An Schultagen können Jugendliche erst ab 13:00 Uhr arbeiten.":
+    "On school days, teens can only work from 13:00.",
+  "Hat Ihr Kind an diesem Tag vor {zeit} Uhr Schulschluss? Geben Sie den Termin nur frei, wenn dann kein Unterricht mehr ist.":
+    "Does your child finish school before {zeit} that day? Only approve this appointment if there are no more lessons by then.",
   "Der Helfer ist zu dieser Zeit nicht verfügbar.":
     "The helper isn't available at that time.",
   "Zu diesem Zeitpunkt hat der Helfer schon einen anderen Termin.":
@@ -1068,6 +1080,20 @@ export const MESSAGES_EN: Record<string, string> = {
     "The link has expired. Please request a new one.",
   "Die Anmeldung wurde abgebrochen.":
     "The sign-in was cancelled.",
+  "Bitte bestätige zuerst die Sicherheitsprüfung.": "Please confirm the security check first.",
+  "Die Sicherheitsprüfung ist abgelaufen. Bitte bestätige sie noch einmal.":
+    "The security check has expired. Please confirm it again.",
+  "Die Sicherheitsprüfung dauert gerade zu lange. Bitte versuche es noch einmal.":
+    "The security check is taking too long. Please try again.",
+  "Die Sicherheitsprüfung lädt nicht. Bitte prüfe deine Internetverbindung oder schalte einen Werbeblocker kurz aus.":
+    "The security check isn't loading. Please check your internet connection or briefly turn off any ad blocker.",
+  "Die Sicherheitsprüfung hat nicht geklappt. Bitte versuche es noch einmal.":
+    "The security check didn't work. Please try again.",
+  "Die Sicherheitsprüfung ist gerade nicht erreichbar. Bitte versuche es in ein paar Minuten noch einmal.":
+    "The security check can't be reached right now. Please try again in a few minutes.",
+  "Bitte setze hier kurz das Häkchen.": "Please tick the box here.",
+  "Bitte lade zuerst die Sicherheitsprüfung neu.": "Please reload the security check first.",
+  "Prüfung neu laden": "Reload the check",
   "Keine Verbindung. Bitte prüfe deine Internetverbindung und versuche es noch einmal.":
     "No connection. Please check your internet connection and try again.",
   "Bitte gib deinen Namen an.":

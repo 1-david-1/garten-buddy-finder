@@ -22,6 +22,7 @@ import {
 } from "@/lib/consent-texts";
 import { requiresParentAcknowledgement } from "@/lib/hedge-rules";
 import { COVERAGE_TEXT, coverageReason } from "@/lib/approval-coverage";
+import { schoolQuestion } from "@/lib/server/school-time.server";
 import type { RememberChoice } from "@/lib/server/standing-approvals.server";
 import { jobEnd, requiresNewApproval, type JobSnapshot } from "@/lib/job-snapshot";
 import { guardianHintForCustomer, type GuardianRequestCode, type GuardianRequestHint } from "@/lib/job-approval-gaps";
@@ -531,6 +532,7 @@ export async function ensureJobApproval(userId: string, gigId: string): Promise<
   const verificationText = details.customerVerified
     ? "Identität geprüft ✓"
     : "nicht verifiziert";
+  const question = await schoolQuestion(userId, details.scheduledAt);
 
   const html = emailTemplate({
     badge: "Jugendschutz & Auftragsfreigabe",
@@ -546,6 +548,7 @@ export async function ensureJobApproval(userId: string, gigId: string): Promise<
       { label: "Auftraggeber", value: `${e(details.customerName)} (${e(verificationText)})` },
       { label: "Ort", value: e(details.location) },
       { label: "Termin & Zeit", value: `${e(details.dateLabel)}, ${e(details.startLabel)} – ${e(details.endLabel)} (ca. ${e(details.durationLabel)})` },
+      ...(question ? [{ label: "Mögliche Schulzeit", value: e(question) }] : []),
       { label: "Vergütung", value: details.priceCents > 0 ? formatEuro(details.priceCents) : "nicht angegeben" },
       { label: "Besondere Risiken", value: e(details.risks) },
       ...(requiresParentAcknowledgement(details.serviceType)
@@ -633,6 +636,7 @@ export async function decideJobApprovalAsGuardian(
   activityChecked = false,
   /** Dauerfreigabe: nur dieses Mal fragen / für diesen Auftrag nicht mehr fragen / für diesen Auftraggeber immer erlauben */
   remember: RememberChoice = "none",
+  askSchoolTime?: boolean,
 ): Promise<{ state: "approved" | "declined" }> {
   const { data: request } = await supabaseAdmin
     .from("verification_requests")
@@ -746,6 +750,7 @@ export async function decideJobApprovalAsGuardian(
       customerId: gig.customer_id,
       serviceType: approvedServiceType,
       remember,
+      askSchoolTime,
     });
   }
   await notifyHelperAboutJob(request.user_id, gig?.title ?? "Auftrag", approved);
@@ -808,9 +813,10 @@ async function coverJobApprovalIfPossible(input: {
     import("@/lib/server/standing-approvals.server"),
     import("@/lib/server/youth-offers.server"),
   ]);
-  const [standing, first] = await Promise.all([
+  const [standing, first, question] = await Promise.all([
     findStandingApproval(userId, details.customerId, gigId),
     loadFirstApprovedBid(userId, gigId),
+    schoolQuestion(userId, details.scheduledAt),
   ]);
   // Gab es für diesen Auftrag schon einmal eine Freigabe-Anfrage mit anderen Daten (z. B. anderer Termin), deckt die
   // allererste Freigabe den neuen Stand nicht mehr: Die Eltern haben ihn nie gesehen.
@@ -829,6 +835,7 @@ async function coverJobApprovalIfPossible(input: {
   const reason = coverageReason({
     standing,
     first: changedSince ? null : first,
+    inSchoolTime: question !== null,
     final: {
       gigId,
       customerId: details.customerId,

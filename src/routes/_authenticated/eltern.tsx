@@ -1,6 +1,6 @@
-import { createFileRoute, useNavigate, useRouterState } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { BadgeCheck, Clock, Loader2, PauseCircle, PlayCircle, ShieldAlert } from "lucide-react";
 import { toast } from "sonner";
@@ -9,7 +9,7 @@ import { QueryErrorCard } from "@/components/query-error-card";
 import { SafetyActions } from "@/components/safety-actions";
 import { YouthProtectionRules } from "@/components/youth-protection-rules";
 import { ActivityInfoBanner } from "@/components/hedge-info-banner";
-import { RememberChoice, type RememberValue } from "@/components/remember-choice";
+import { RememberChoice, SchoolTimeChoice, type RememberValue } from "@/components/remember-choice";
 import { TourStartButton } from "@/components/tour/app-tour";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -22,15 +22,17 @@ import {
   confirmGuardianConsentFn,
   decideJobAsGuardian,
   endGuardianLinkFn,
-  getMyGuardianOverview,
   revokeStandingApprovalFn,
   setChildPausedFn,
   setStandingApprovalFn,
 } from "@/lib/guardian.functions";
 import { VERIFICATION_STATUS_LABEL } from "@/lib/verification-status";
 import { useAuth } from "@/lib/auth";
+import { GUARDIAN_OVERVIEW_KEY, useGuardianOverview } from "@/hooks/use-guardian-overview";
+import { useSimpleRole } from "@/hooks/use-simple-role";
+import { decisionError } from "@/lib/guardian-errors";
 import { guardianReturnPath } from "@/lib/guardian-return-path";
-import { acceptGuardianInviteFn, decideOfferAsGuardianFn } from "@/lib/guardian.functions";
+import { decideOfferAsGuardianFn } from "@/lib/guardian.functions";
 import type { GuardianApprovalItem, GuardianChildOverview } from "@/lib/server/guardian.server";
 import type { GuardianOfferItem } from "@/lib/server/youth-offers.server";
 import { AddressCard } from "@/components/address-choice";
@@ -58,55 +60,27 @@ export const Route = createFileRoute("/_authenticated/eltern")({
   component: GuardianPage,
 });
 
-const QUERY_KEY = ["guardian-overview"] as const;
-
-function decisionError(e: unknown, t: (key: string) => string): string {
-  const m = (e as Error)?.message ?? "";
-  if (m.includes("job_changed"))
-    return t("app.parents.theJobHasChangedSince");
-  if (m.includes("guardian_not_verified"))
-    return t("app.parents.pleaseHaveYourParentAccount");
-  if (m.includes("job_already_started")) return t("app.parents.theJobIsAlreadyIn");
-  if (m.includes("expired")) return t("app.parents.theRequestHasExpiredYour");
-  if (m.includes("already_decided")) return t("app.parents.thisRequestHasAlreadyBeen");
-  if (m.includes("activity_check_required"))
-    return t("app.parents.thisActivityNeedsYourExplicit");
-  if (m.includes("offer_changed"))
-    return t("app.parents.theListingHasChangedSince");
-  if (m.includes("offer_gone")) return t("app.parents.theListingOrJobIs");
-  if (m.includes("bid_not_allowed")) return t("app.parents.bidNotAllowed");
-  if (m.includes("account_paused")) return t("app.parents.theAccountIsPausedPlease");
-  if (m.includes("forbidden")) return t("app.parents.youDontHavePermissionTo");
-  return t("app.parents.thatDidntWorkPleaseTry");
-}
-
 function GuardianPage() {
   const { t, tm } = useI18n();
   useEffect(() => {
     document.title = t("app.parents.pageTitle");
   }, [t]);
-  const overviewFn = useServerFn(getMyGuardianOverview);
-  const query = useQuery({ queryKey: QUERY_KEY, queryFn: () => overviewFn() });
+  const query = useGuardianOverview();
+  const { role: simpleRole } = useSimpleRole();
   const { user } = useAuth();
-  const acceptFn = useServerFn(acceptGuardianInviteFn);
-
-  // Konto wurde automatisch angelegt (Einladungs-Mail): Falls die Weiterleitung auf die Einladungsseite nicht
-  // geklappt hat, steht der Einladungs-Token in den Konto-Daten - dann hier verknüpfen.
-  const pendingInvite = user?.user_metadata?.guardian_invite as string | undefined;
-  const autoLink = useMutation({
-    mutationFn: () => acceptFn({ data: { token: pendingInvite! } }),
-    onSuccess: () => query.refetch(),
-  });
-  useEffect(() => {
-    if (pendingInvite && query.data && query.data.children.length === 0 && autoLink.isIdle) {
-      autoLink.mutate();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pendingInvite, query.data]);
 
   return (
     <div className="min-h-screen bg-background text-foreground">
       <SiteNav />
+      {/* Wer auch Auftraggeber ist, bekäme unter /einfach die Ansicht für Auftraggeber. */}
+      {simpleRole === "guardian" && (
+        <Link
+          to="/einfach"
+          className="flex min-h-14 items-center justify-center gap-2 border-b border-border bg-secondary px-4 py-2 text-center font-semibold text-primary underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+        >
+          {t("app.simpleView.openSimple")}
+        </Link>
+      )}
       <main className="mx-auto max-w-3xl space-y-6 px-4 py-10">
         <div>
           <h1 className="font-brand text-3xl sm:text-4xl">{t("app.parents.yourChildsSafety")}</h1>
@@ -276,7 +250,7 @@ function ChildSection({ child, guardianVerified }: { child: GuardianChildOvervie
   const { t, tm } = useI18n();
   const queryClient = useQueryClient();
   const pauseFn = useServerFn(setChildPausedFn);
-  const refresh = () => queryClient.invalidateQueries({ queryKey: QUERY_KEY });
+  const refresh = () => queryClient.invalidateQueries({ queryKey: GUARDIAN_OVERVIEW_KEY });
 
   const pause = useMutation({
     mutationFn: (paused: boolean) => pauseFn({ data: { childId: child.childId, paused } }),
@@ -483,11 +457,13 @@ function ApprovalCard({
   const standingFn = useServerFn(setStandingApprovalFn);
   const [confirmed, setConfirmed] = useState(false);
   const [remember, setRemember] = useState<RememberValue>("none");
+  const [askSchoolTime, setAskSchoolTime] = useState(true);
+  const [choosingAlways, setChoosingAlways] = useState(false);
   const needsAck = requiresParentAcknowledgement(item.job.serviceType);
   const hasCustomerStanding = child.standing.some((st) => st.scope === "customer" && st.customerId === item.job.customerId);
   const alwaysAllow = useMutation({
     mutationFn: () =>
-      standingFn({ data: { childId: child.childId, customerId: item.job.customerId, acknowledgesRisky: needsAck } }),
+      standingFn({ data: { childId: child.childId, customerId: item.job.customerId, acknowledgesRisky: needsAck, askSchoolTime } }),
     onSuccess: () => {
       toast.success(t("app.parents.nowSetForAlwaysAllow", { customerName: item.job.customerName }));
       onDone();
@@ -503,6 +479,7 @@ function ApprovalCard({
           decision,
           activityChecked: decision === "approve" && needsAck,
           remember: decision === "approve" ? remember : undefined,
+          askSchoolTime,
         },
       }),
     onSuccess: (_r, decision) => {
@@ -567,6 +544,9 @@ function ApprovalCard({
 
         {item.status === "pending" && (
           <div className="space-y-3">
+            {item.schoolQuestion && (
+              <p className="rounded-lg bg-primary/10 p-3 text-sm font-medium">{tm(item.schoolQuestion)}</p>
+            )}
             <label className="flex items-start gap-3 text-sm">
               <input
                 type="checkbox"
@@ -583,6 +563,8 @@ function ApprovalCard({
               onChange={setRemember}
               customerName={job.customerName}
               risky={needsAck}
+              askSchoolTime={askSchoolTime}
+              onAskSchoolTimeChange={setAskSchoolTime}
             />
             {needsAck ? (
               <ActivityInfoBanner serviceType={job.serviceType}>
@@ -623,9 +605,20 @@ function ApprovalCard({
               {tm(`Sie können ${job.customerName} dauerhaft erlauben, Aufträge für ${child.childName} zu vergeben. Sie werden dann nur noch per E-Mail informiert und können es jederzeit widerrufen.`)}
               {needsAck ? " Gilt auch für Tätigkeiten mit erhöhtem Risiko wie diese, unter denselben Bedingungen." : ""}
             </p>
-            <Button size="sm" variant="outline" className="h-auto min-h-9 max-w-full whitespace-normal py-2 text-left" disabled={alwaysAllow.isPending} onClick={() => alwaysAllow.mutate()}>
+            {choosingAlways && (
+              <div className="mb-3">
+                <SchoolTimeChoice name={`always-${item.requestId}-school`} value={askSchoolTime} onChange={setAskSchoolTime} />
+              </div>
+            )}
+            <Button
+              size="sm"
+              variant={choosingAlways ? "default" : "outline"}
+              className="h-auto min-h-9 max-w-full whitespace-normal py-2 text-left"
+              disabled={alwaysAllow.isPending}
+              onClick={() => (choosingAlways ? alwaysAllow.mutate() : setChoosingAlways(true))}
+            >
               {alwaysAllow.isPending && <Loader2 className="mr-2 size-4 animate-spin" />}
-              Für diesen Auftraggeber immer erlauben
+              {choosingAlways ? "Auswahl speichern und immer erlauben" : "Für diesen Auftraggeber immer erlauben"}
             </Button>
           </div>
         )}
@@ -670,6 +663,7 @@ function OfferCard({ item, onDone }: { item: GuardianOfferItem; onDone: () => vo
   const card = useScrollTo(focused);
   const [confirmed, setConfirmed] = useState(false);
   const [remember, setRemember] = useState<RememberValue>("none");
+  const [askSchoolTime, setAskSchoolTime] = useState(true);
   const needsAck = requiresParentAcknowledgement(item.serviceType);
   const decide = useMutation({
     // Tätigkeiten mit erhöhtem Risiko: Der Klick auf "Trotzdem erlauben" ist die ausdrückliche Bestätigung der Bedingungen.
@@ -680,6 +674,7 @@ function OfferCard({ item, onDone }: { item: GuardianOfferItem; onDone: () => vo
           decision,
           activityChecked: decision === "approve" && needsAck,
           remember: decision === "approve" && item.kind === "bid" ? remember : undefined,
+          askSchoolTime,
         },
       }),
     onSuccess: (_r, decision) => {
@@ -735,6 +730,9 @@ function OfferCard({ item, onDone }: { item: GuardianOfferItem; onDone: () => vo
 
         {item.status === "pending" && (
           <div className="space-y-3">
+            {item.schoolQuestion && (
+              <p className="rounded-lg bg-primary/10 p-3 text-sm font-medium">{tm(item.schoolQuestion)}</p>
+            )}
             <label className="flex items-start gap-3 text-sm">
               <Checkbox checked={confirmed} onCheckedChange={(v) => setConfirmed(v === true)} className="mt-0.5" />
               <span>
@@ -749,6 +747,8 @@ function OfferCard({ item, onDone }: { item: GuardianOfferItem; onDone: () => vo
                 onChange={setRemember}
                 customerName={item.customerName}
                 risky={needsAck}
+                askSchoolTime={askSchoolTime}
+                onAskSchoolTimeChange={setAskSchoolTime}
               />
             )}
             {needsAck ? (
@@ -803,8 +803,8 @@ function StandingApprovals({ child, onDone }: { child: GuardianChildOverview; on
     },
     onError: (e) => toast.error(decisionError(e, t)),
   });
-  const toggleRisky = useMutation({
-    mutationFn: (v: { customerId: string; acknowledgesRisky: boolean }) => setFn({ data: { childId: child.childId, ...v } }),
+  const change = useMutation({
+    mutationFn: (v: { customerId: string; acknowledgesRisky: boolean; askSchoolTime: boolean }) => setFn({ data: { childId: child.childId, ...v } }),
     onSuccess: onDone,
     onError: (e) => toast.error(decisionError(e, t)),
   });
@@ -833,15 +833,30 @@ function StandingApprovals({ child, onDone }: { child: GuardianChildOverview; on
                   {t("app.parents.since", { x: new Date(st.createdAt).toLocaleDateString(intl), x2: st.acknowledgesRisky ? t("app.parents.inclHigherRiskActivitiesE") : "" })}
                 </p>
                 {st.scope === "customer" && st.customerId && (
-                  <label className="flex items-center gap-2 text-xs">
-                    <input
-                      type="checkbox"
-                      checked={st.acknowledgesRisky}
-                      disabled={toggleRisky.isPending}
-                      onChange={(e) => toggleRisky.mutate({ customerId: st.customerId!, acknowledgesRisky: e.target.checked })}
-                    />
-                    Auch Tätigkeiten mit erhöhtem Risiko einschließen (Heckenschnitt, Gartenumgestaltung, Bewässerung)
-                  </label>
+                  <>
+                    <label className="flex items-center gap-2 text-xs">
+                      <input
+                        type="checkbox"
+                        checked={st.acknowledgesRisky}
+                        disabled={change.isPending}
+                        onChange={(e) =>
+                          change.mutate({ customerId: st.customerId!, acknowledgesRisky: e.target.checked, askSchoolTime: st.askSchoolTime })
+                        }
+                      />
+                      Auch Tätigkeiten mit erhöhtem Risiko einschließen (Heckenschnitt, Gartenumgestaltung, Bewässerung)
+                    </label>
+                    <label className="flex items-center gap-2 text-xs">
+                      <input
+                        type="checkbox"
+                        checked={st.askSchoolTime}
+                        disabled={change.isPending}
+                        onChange={(e) =>
+                          change.mutate({ customerId: st.customerId!, acknowledgesRisky: st.acknowledgesRisky, askSchoolTime: e.target.checked })
+                        }
+                      />
+                      Nachfragen, wenn ein Termin in die mögliche Schulzeit fällt (Montag bis Donnerstag nachmittags)
+                    </label>
+                  </>
                 )}
               </div>
               <Button variant="outline" size="sm" disabled={revoke.isPending} onClick={() => revoke.mutate(st.id)}>

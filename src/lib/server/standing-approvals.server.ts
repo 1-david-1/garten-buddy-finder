@@ -24,6 +24,8 @@ export interface StandingApprovalItem {
   gigId: string | null;
   gigTitle: string | null;
   acknowledgesRisky: boolean;
+  /** Bei Terminen in der möglichen Schulzeit trotzdem nachfragen? */
+  askSchoolTime: boolean;
   createdAt: string;
 }
 
@@ -37,6 +39,7 @@ type StandingRow = {
   customer_id: string | null;
   gig_id: string | null;
   acknowledges_risky: boolean;
+  ask_school_time: boolean;
   created_at: string;
 };
 
@@ -72,7 +75,7 @@ export async function findStandingApproval(
 
   const { data: rows } = await supabaseAdmin
     .from("guardian_standing_approvals")
-    .select("id, guardian_user_id, child_id, scope, customer_id, gig_id, acknowledges_risky, created_at")
+    .select("id, guardian_user_id, child_id, scope, customer_id, gig_id, acknowledges_risky, ask_school_time, created_at")
     .eq("child_id", childId)
     .eq("guardian_user_id", link.guardian_user_id)
     .is("revoked_at", null)
@@ -86,7 +89,13 @@ export async function findStandingApproval(
   const { lastParentRefusal } = await import("@/lib/server/youth-offers.server");
   const refusedAt = await lastParentRefusal(childId, gigId);
   if (refusedAt && new Date(refusedAt) >= new Date(row.created_at)) return null;
-  return { scope: row.scope, customerId: row.customer_id, gigId: row.gig_id, acknowledgesRisky: row.acknowledges_risky };
+  return {
+    scope: row.scope,
+    customerId: row.customer_id,
+    gigId: row.gig_id,
+    acknowledgesRisky: row.acknowledges_risky,
+    askSchoolTime: row.ask_school_time,
+  };
 }
 
 /** Merkt sich die Wahl der Eltern bei einer Freigabe ("remember"). */
@@ -97,6 +106,7 @@ export async function rememberDecision(input: {
   customerId: string;
   serviceType: string;
   remember: RememberChoice;
+  askSchoolTime?: boolean;
 }): Promise<void> {
   if (input.remember === "none") return;
   const link = await activeLink(input.childId);
@@ -135,6 +145,7 @@ export async function rememberDecision(input: {
     childId: input.childId,
     customerId: input.customerId,
     acknowledgesRisky: risky,
+    askSchoolTime: input.askSchoolTime,
   });
 }
 
@@ -144,6 +155,8 @@ export async function setCustomerStanding(input: {
   childId: string;
   customerId: string;
   acknowledgesRisky: boolean;
+  /** Ohne Angabe: neu = nachfragen, vorhandene Wahl bleibt. */
+  askSchoolTime?: boolean;
 }): Promise<void> {
   const link = await activeLink(input.childId);
   if (!link || link.guardian_user_id !== input.guardianUserId) throw new VerificationError("forbidden");
@@ -158,7 +171,7 @@ export async function setCustomerStanding(input: {
 
   const { data: existing } = await supabaseAdmin
     .from("guardian_standing_approvals")
-    .select("id, acknowledges_risky")
+    .select("id, acknowledges_risky, ask_school_time")
     .eq("child_id", input.childId)
     .eq("scope", "customer")
     .eq("customer_id", input.customerId)
@@ -167,10 +180,11 @@ export async function setCustomerStanding(input: {
 
   if (existing) {
     // Der Haken für Tätigkeiten mit erhöhtem Risiko wird gesetzt oder entfernt, so wie die Eltern es jetzt wünschen
-    if (existing.acknowledges_risky !== input.acknowledgesRisky) {
+    const askSchoolTime = input.askSchoolTime ?? existing.ask_school_time;
+    if (existing.acknowledges_risky !== input.acknowledgesRisky || existing.ask_school_time !== askSchoolTime) {
       const { error } = await supabaseAdmin
         .from("guardian_standing_approvals")
-        .update({ acknowledges_risky: input.acknowledgesRisky })
+        .update({ acknowledges_risky: input.acknowledgesRisky, ask_school_time: askSchoolTime })
         .eq("id", existing.id);
       if (error) throw error;
     }
@@ -182,6 +196,7 @@ export async function setCustomerStanding(input: {
     scope: "customer",
     customer_id: input.customerId,
     acknowledges_risky: input.acknowledgesRisky,
+    ask_school_time: input.askSchoolTime ?? true,
   });
   if (error) throw error;
 }
@@ -206,7 +221,7 @@ export async function revokeStandingApproval(guardianUserId: string, id: string)
 export async function listStandingApprovals(guardianUserId: string, childId: string): Promise<StandingApprovalItem[]> {
   const { data, error } = await supabaseAdmin
     .from("guardian_standing_approvals")
-    .select("id, guardian_user_id, child_id, scope, customer_id, gig_id, acknowledges_risky, created_at")
+    .select("id, guardian_user_id, child_id, scope, customer_id, gig_id, acknowledges_risky, ask_school_time, created_at")
     .eq("guardian_user_id", guardianUserId)
     .eq("child_id", childId)
     .is("revoked_at", null)
@@ -243,6 +258,7 @@ export async function listStandingApprovals(guardianUserId: string, childId: str
       gigId: r.gig_id,
       gigTitle: gig?.title ?? null,
       acknowledgesRisky: r.acknowledges_risky,
+      askSchoolTime: r.ask_school_time,
       createdAt: r.created_at,
     };
   });

@@ -14,11 +14,21 @@ export const getLoginOptions = createServerFn({ method: "GET" }).handler(async (
 /** Ohne Anmeldung aufrufbar. Die Antwort ist immer gleich, egal ob eine Mail rausging. */
 export const requestEmailLogin = createServerFn({ method: "POST" })
   .validator((input: unknown) =>
-    z.object({ email: z.string().trim().toLowerCase().email().max(200), next: z.string().max(300).optional() }).parse(input),
+    z
+      .object({
+        email: z.string().trim().toLowerCase().email().max(200),
+        next: z.string().max(300).optional(),
+        /** Ergebnis der Sicherheitsprüfung */
+        check: z.string().optional(),
+      })
+      .parse(input),
   )
   .handler(async ({ data }) => {
     const { enforceIpRateLimit, enforceRateLimit, shortHash } = await import("@/lib/server/rate-limit.server");
     await enforceIpRateLimit("email_login", 20, 3600);
+    // Vor der Grenze je Adresse: Sonst könnten Bots sie für andere aufbrauchen.
+    const { requireSecurityCheck } = await import("@/lib/server/turnstile.server");
+    await requireSecurityCheck(data.check, "login-link");
     await enforceRateLimit({ action: "email_login_mail", key: await shortHash(data.email), max: 6, windowSeconds: 3600 });
     const { startEmailLogin } = await import("@/lib/server/email-login.server");
     await Promise.all([

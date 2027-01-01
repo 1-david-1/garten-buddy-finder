@@ -64,6 +64,17 @@ export const getSystemStatus = createServerFn({ method: "GET" })
       fix: mail.siteUrlConfigured ? undefined : "PUBLIC_SITE_URL auf die echte Adresse setzen, z. B. https://deine-domain.de",
     });
 
+    const { turnstileConfigured } = await import("@/lib/server/turnstile.server");
+    checks.push({
+      key: "turnstile",
+      label: "Sicherheitsprüfung gegen Bots (Cloudflare Turnstile)",
+      ok: turnstileConfigured(),
+      detail: turnstileConfigured()
+        ? "Schlüssel gesetzt. Ob auch Supabase prüft, lässt sich hier nicht erkennen."
+        : "TURNSTILE_SECRET fehlt – Anmelde-Links, „Passwort vergessen“ und die Eltern-Registrierung werden abgelehnt.",
+      fix: turnstileConfigured() ? undefined : "TURNSTILE_SECRET als Secret beim Hoster setzen. Anleitung: docs/anmeldung/LIESMICH.md",
+    });
+
     const missing = missingOperatorFields();
     checks.push({
       key: "operator",

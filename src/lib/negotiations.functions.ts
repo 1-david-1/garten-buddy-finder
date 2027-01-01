@@ -575,7 +575,14 @@ export const getNegotiationsForGig = createServerFn({ method: "GET" })
       (negotiations ?? []).map((negotiation) => negotiation.helper_id),
     );
     const { fetchTrustLevels } = await import("@/lib/server/trust.server");
-    const trust = await fetchTrustLevels((negotiations ?? []).map((n) => n.helper_id));
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const helperIds = [...new Set((negotiations ?? []).map((n) => n.helper_id))];
+    const [trust, youth] = await Promise.all([
+      fetchTrustLevels(helperIds),
+      supabaseAdmin.from("user_roles").select("user_id").eq("role", "helper_youth").in("user_id", helperIds),
+    ]);
+    if (youth.error) throw youth.error;
+    const youthIds = new Set((youth.data ?? []).map((r) => r.user_id));
     return {
       negotiations: (negotiations ?? []).map((negotiation) => {
         const profile = profiles.get(negotiation.helper_id);
@@ -583,6 +590,8 @@ export const getNegotiationsForGig = createServerFn({ method: "GET" })
           ...negotiation,
           /** Vertrauens-Schild des Helfers für <TrustBadge level={…} /> */
           trust_level: trust.get(negotiation.helper_id) ?? null,
+          /** Unter 18: Der Auftraggeber muss sich vorher einmal persönlich ausweisen. */
+          is_youth: youthIds.has(negotiation.helper_id),
           profiles: profile
             ? {
                 id: profile.id,

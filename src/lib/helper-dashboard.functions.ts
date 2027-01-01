@@ -337,7 +337,7 @@ export const getHelperGigs = createServerFn({ method: "GET" })
 
     const { data: gigRows, error } = await supabase
       .from("gigs")
-      .select(GIG_PUBLIC_COLUMNS)
+      .select(`${GIG_PUBLIC_COLUMNS}, cancelled_by, cancelled_at` as const)
       .eq("assigned_helper_id", userId)
       .order("updated_at", { ascending: false })
       .limit(300);
@@ -379,6 +379,10 @@ export const getHelperGigs = createServerFn({ method: "GET" })
       district: g.district,
       paymentState: paymentByGig.get(g.id) ?? null,
       updatedAt: g.updated_at,
+      // Nur gesetzt, wenn ein Termin abgesagt wurde. Eine abgelehnte Anfrage hat keinen Zeitpunkt.
+      cancelledAt: g.cancelled_at,
+      // Wer sonst abgesagt hat, bleibt auf dem Server.
+      cancelledByMe: g.cancelled_by === userId,
     }));
 
     // Was auf dich wartet zuerst, dann anstehende Aufträge nach Termin, dann der Verlauf (neueste zuerst)

@@ -21,7 +21,7 @@ export async function world(youthAge = 15) {
   await sys("insert into verification_results(user_id,status,method,live_checked_at) values($1,'verified','x',now()),($2,'verified','x',now()),($3,'verified','x',now())", [P.V, P.C, P.S]);
   await sys("update profiles set suspended_at=now() where id=$1", [P.S]);
   await sys("insert into account_restrictions(user_id,kind,reason) values($1,'permanent','x')", [P.B]);
-  const day = (await sys("select (((date_trunc('week',now()+interval '16 days'))::date+time '10:00') at time zone 'Europe/Berlin')::text d"))[0].d as string;
+  const day = (await sys("select (((date_trunc('week',now()+interval '16 days'))::date+time '16:00') at time zone 'Europe/Berlin')::text d"))[0].d as string;
   const later = (h: number, d = 0) => new Date(new Date(day).getTime() + h * 3600e3 + d * 864e5).toISOString();
   let street = 1;
   const ins = (who: string | null, table: string, row: Row) => {

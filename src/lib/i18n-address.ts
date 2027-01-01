@@ -1,3 +1,5 @@
+import { simpleDu, simpleSie } from "@/lib/i18n-simple";
+
 /**
  * Abweichende Fassungen je Anrede (lib/address.ts). Ausgangstexte duzen Auftraggeber und Helfer und siezen Eltern; hier steht
  * jeweils nur, was sich mit der anderen Anrede ändert.
@@ -9,6 +11,7 @@
 
 /** Oberfläche mit „Sie“ */
 export const KEYS_SIE: Record<string, string> = {
+  ...simpleSie,
   "app.walk.otherHint": "In eigenen Worten. Ihr Helfer bekommt es mit Ihren Wünschen.",
   "app.walk.noteHint": "Zum Beispiel: Der Rosenstock bleibt stehen. Ihr Helfer sieht das, sobald Sie die Wünsche schicken.",
   "app.walk.noteAsk": "Anmerkungen: Was ist Ihnen noch wichtig?",
@@ -514,6 +517,36 @@ export const KEYS_SIE: Record<string, string> = {
     "Ihre Nachricht an {helperName} ist verschickt.",
   "app.simpleParts.thatDidntWorkPleaseTry":
     "Das hat nicht geklappt. Bitte versuchen Sie es noch einmal.",
+  "app.simpleView.leaveTitle": "Möchten Sie wirklich weggehen?",
+  "app.simpleView.leaveText": "Was Sie eingegeben haben, ist noch nicht abgeschickt und geht dann verloren.",
+  "app.simpleView.youthCheck": "{helperName} ist unter 18. Bevor Sie Jugendliche buchen können, müssen Sie sich einmal persönlich bei uns ausweisen: in einem kurzen Videogespräch oder vor Ort.",
+  "app.simpleView.youthCheckContact": "Schreiben Sie uns dafür eine E-Mail:",
+  "app.simpleView.youthCheckShort": "Unter 18: Vorher müssen Sie sich einmal persönlich ausweisen.",
+  "app.simpleView.youthCheckPost": "Bevor Sie Jugendliche auswählen können, müssen Sie sich einmal persönlich ausweisen.",
+  "app.simpleView.droppedOutLate": "Der Termin ist schon vorbei. Unter „Ausgeschrieben“ können Sie einen neuen wählen.",
+  "app.simpleView.somethingMissing": "Es fehlt noch etwas. Schauen Sie bitte oben bei den roten Feldern.",
+  "app.simpleView.dayOver": "Dieser Tag ist schon vorbei. Wählen Sie bitte einen neuen.",
+  "app.simpleView.unansweredText": "Der gewünschte Termin {when} ist jetzt vorbei. Sie können einen anderen Tag vorschlagen oder jemand anderen suchen.",
+  "app.simpleView.myDataText": "Hier ändern Sie, was wir über Sie gespeichert haben.",
+  "app.simpleView.idIntro": "Vier Schritte, etwa fünf Minuten. Sie brauchen Ihren Ausweis, einen Zettel, einen Stift und etwas Papier zum Abdecken.",
+  "app.simpleView.idVerified": "Ihr Ausweis ist geprüft. Sie müssen nichts weiter tun.",
+  "app.simpleView.suspended": "Ihr Konto ist zurzeit gesperrt. Schreiben Sie uns bitte eine E-Mail. Die Adresse steht unter „Hilfe“.",
+  "app.simpleView.idRejected": "Die Ausweisprüfung hat nicht geklappt. Bitte machen Sie ein neues Foto.",
+  "app.simpleView.idAgain": "Ihr Ausweis muss noch einmal geprüft werden.",
+  "app.simpleView.idStep1Text": "Schreiben Sie diesen Code groß auf einen Zettel. Er gilt {days} Tage. So sehen wir, dass das Foto wirklich von Ihnen kommt.",
+  "app.simpleView.idStep2Text": "Legen Sie Ihren eigenen Ausweis mit der Vorderseite nach oben auf den Tisch und den Zettel daneben. Decken Sie dann mit Papierstreifen ab, was uns nichts angeht:",
+  "app.simpleView.idStep3Text": "Fotografieren Sie Ausweis und Zettel zusammen von oben. Danach können Sie alles schwärzen, was noch zu sehen ist. Das Foto verlässt Ihr Gerät erst, wenn Sie es unten abschicken.",
+  "app.simpleView.mailsOffHint": "Ohne E-Mails erfahren Sie von einer Absage erst, wenn Sie hier nachschauen.",
+  "app.simpleView.deleteAddressText": "Bei der nächsten Buchung müssen Sie sie dann neu eintippen.",
+  "app.simpleView.deleteText": "Ihr Profil und Ihr Zugang werden gelöscht. Offene Termine sagen wir ab. Das lässt sich nicht rückgängig machen.",
+  "app.simpleView.deleteAsk": "Danach können Sie sich nicht mehr anmelden. Alle Daten in Ihrem Profil sind dann weg.",
+  "app.simpleView.contactText": "Kommen Sie nicht weiter? Schreiben Sie uns eine E-Mail.",
+  "app.simpleView.reportText": "Suchen Sie den Helfer in Ihrer Liste aus. Ganz unten auf seiner Seite können Sie ihn melden oder blockieren.",
+  "app.simpleView.faqCancelA": "Drücken Sie oben auf „Termine“ und beim Termin auf „Absagen“. Der Helfer bekommt gleich Bescheid.",
+  "app.simpleView.faqNoShowA": "Schreiben Sie ihm zuerst eine Nachricht. Kommt er nicht, sagen Sie den Termin unter „Termine“ ab und wählen Sie als Grund, dass er nicht gekommen ist. Zahlen müssen Sie dann nichts.",
+  "app.simpleView.faqNoAnswerA": "Ist der gewünschte Tag vorbei, steht das unter „Termine“. Dort können Sie einen anderen Tag vorschlagen oder jemand anderen suchen.",
+  "app.simpleView.filterNone": "Dafür ist gerade niemand eingetragen. Sie können die Arbeit auch ausschreiben.",
+  "app.simpleView.filterAsk": "Bietet nichts Bestimmtes an. Sie können danach fragen.",
   "app.simpleView.helpersNearbyWillMakeYou":
     "Helfer aus der Nähe machen Ihnen ein Angebot. Sie entscheiden.",
   "app.simpleView.partOfThePageCouldnt":
@@ -823,6 +856,7 @@ export const KEYS_SIE: Record<string, string> = {
 
 /** Oberfläche mit „Du“, wo sonst gesiezt wird (Eltern) */
 export const KEYS_DU: Record<string, string> = {
+  ...simpleDu,
   "app.availabilityCalendar.setWhenYouCanWork":
     "Leg fest, wann du arbeiten kannst",
   "app.parents.asSoonAsHaveBeen":
@@ -1083,6 +1117,7 @@ export const MESSAGES_SIE: Record<string, string> = {
   "Dein GreenMatch-Konto wurde eingeschränkt":
     "Ihr GreenMatch-Konto wurde eingeschränkt",
   "Dein Helfer": "Ihr Helfer",
+  "Dein Helfer hat nicht zugesagt": "Ihr Helfer hat nicht zugesagt",
   "Dein Helfer schlägt einen neuen Termin vor":
     "Ihr Helfer schlägt einen neuen Termin vor",
   "Dein Konto ist derzeit als Minderjährigenprofil gesperrt.":
@@ -1437,6 +1472,19 @@ export const MESSAGES_SIE: Record<string, string> = {
     "Ist die Arbeit erledigt? Dann bezahlen Sie den Helfer direkt und schließen Sie den Auftrag ab.",
   "Jemand schlägt dir {amount} für „{title}“ vor.":
     "Jemand schlägt Ihnen {amount} für „{title}“ vor.",
+  "Bitte bestätige zuerst die Sicherheitsprüfung.": "Bitte bestätigen Sie zuerst die Sicherheitsprüfung.",
+  "Bitte setze hier kurz das Häkchen.": "Bitte setzen Sie hier kurz das Häkchen.",
+  "Bitte lade zuerst die Sicherheitsprüfung neu.": "Bitte laden Sie zuerst die Sicherheitsprüfung neu.",
+  "Die Sicherheitsprüfung ist abgelaufen. Bitte bestätige sie noch einmal.":
+    "Die Sicherheitsprüfung ist abgelaufen. Bitte bestätigen Sie sie noch einmal.",
+  "Die Sicherheitsprüfung dauert gerade zu lange. Bitte versuche es noch einmal.":
+    "Die Sicherheitsprüfung dauert gerade zu lange. Bitte versuchen Sie es noch einmal.",
+  "Die Sicherheitsprüfung lädt nicht. Bitte prüfe deine Internetverbindung oder schalte einen Werbeblocker kurz aus.":
+    "Die Sicherheitsprüfung lädt nicht. Bitte prüfen Sie Ihre Internetverbindung oder schalten Sie einen Werbeblocker kurz aus.",
+  "Die Sicherheitsprüfung hat nicht geklappt. Bitte versuche es noch einmal.":
+    "Die Sicherheitsprüfung hat nicht geklappt. Bitte versuchen Sie es noch einmal.",
+  "Die Sicherheitsprüfung ist gerade nicht erreichbar. Bitte versuche es in ein paar Minuten noch einmal.":
+    "Die Sicherheitsprüfung ist gerade nicht erreichbar. Bitte versuchen Sie es in ein paar Minuten noch einmal.",
   "Keine Verbindung. Bitte prüfe deine Internetverbindung und versuche es noch einmal.":
     "Keine Verbindung. Bitte prüfen Sie Ihre Internetverbindung und versuchen Sie es noch einmal.",
   "Klärt vor Beginn, welche Haftpflicht greift und ob die Hilfe als Minijob angemeldet werden muss.":

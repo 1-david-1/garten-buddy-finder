@@ -13,6 +13,8 @@ import { ageOn, requiresParentAcknowledgement, youthActivityProblem } from "@/li
 import { berlinDateKey } from "@/lib/berlin-time";
 import { bidCoverageReason, COVERAGE_TEXT, type BidCoverageReason, type FirstApproval } from "@/lib/approval-coverage";
 import { findStandingApproval, rememberDecision, type RememberChoice } from "@/lib/server/standing-approvals.server";
+import { schoolQuestion } from "@/lib/server/school-time.server";
+import { schoolMorningProblem } from "@/lib/school-hours";
 import { notifyUserByEmail } from "@/lib/server/notifications.server";
 import {
   formatEuro,
@@ -54,6 +56,8 @@ export interface GuardianOfferItem {
   serviceType: string;
   /** Nur Gebot: Wurde automatisch freigegeben (Dauerfreigabe oder bereits freigegebener Auftrag)? Begründung als Text. */
   autoReason: string | null;
+  /** Nur Gebot: Frage nach dem Schulschluss, wenn der Termin in die mögliche Schulzeit fällt */
+  schoolQuestion: string | null;
 }
 
 // ---------------------------------------------------------------------------
@@ -294,10 +298,12 @@ export async function ensureListingApproval(userId: string, listingId: string): 
  */
 async function assertBidAllowed(
   userId: string,
-  job: { gigId: string; customerId: string; serviceType: string; title: string; description: string | null },
+  job: { gigId: string; customerId: string; serviceType: string; title: string; description: string | null; scheduledAt: string | null },
   bidCents: number,
 ) {
-  const problem = youthActivityProblem(job.serviceType, await childAge(userId), job.title, job.description);
+  const problem =
+    youthActivityProblem(job.serviceType, await childAge(userId), job.title, job.description) ??
+    (job.scheduledAt ? schoolMorningProblem(new Date(job.scheduledAt)) : null);
   if (problem) throw new OfferApprovalRequired(problem);
 
   const [block, max, gig] = await Promise.all([
@@ -434,13 +440,15 @@ export async function tryAutoApproveBid(
     throw e;
   }
 
-  const [standing, first] = await Promise.all([
+  const [standing, first, question] = await Promise.all([
     findStandingApproval(userId, job.customerId, input.gigId),
     loadFirstApprovedBid(userId, input.gigId),
+    schoolQuestion(userId, job.scheduledAt),
   ]);
   const reason = bidCoverageReason({
     standing,
     first,
+    inSchoolTime: question !== null,
     job: {
       gigId: input.gigId,
       customerId: job.customerId,
@@ -566,6 +574,7 @@ export async function requestBidApproval(
   if (error || !created) throw error ?? new Error("insert_failed");
 
   const e = escapeHtml;
+  const question = await schoolQuestion(userId, job.scheduledAt);
   const mailed = await sendApprovalMail({
     approvalId: created.id,
     recipients: ctx.recipients,
@@ -579,6 +588,7 @@ export async function requestBidApproval(
       { label: "Auftraggeber", value: `${e(job.customerName)} (${job.customerVerified ? "Identität geprüft" : "nicht verifiziert"})` },
       { label: "Ort", value: e(job.publicLocation) },
       { label: "Termin", value: e(job.when) },
+      ...(question ? [{ label: "Mögliche Schulzeit", value: e(question) }] : []),
       { label: "Gebot", value: formatEuro(input.bidCents) },
       ...(input.message ? [{ label: "Nachricht", value: e(input.message) }] : []),
       ...(requiresParentAcknowledgement(job.serviceType)
@@ -604,6 +614,7 @@ export async function decideOfferAsGuardian(
   decision: "approve" | "decline" | "revoke",
   activityChecked = false,
   remember: RememberChoice = "none",
+  askSchoolTime?: boolean,
 ): Promise<{ state: "approved" | "declined" }> {
   const { data: a, error: loadError } = await supabaseAdmin
     .from("youth_offer_approvals")
@@ -722,6 +733,7 @@ export async function decideOfferAsGuardian(
           customerId: job.customerId,
           serviceType: job.serviceType,
           remember,
+          askSchoolTime,
         });
       }
     }
@@ -890,6 +902,7 @@ export async function listOffersForChild(childId: string): Promise<GuardianOffer
         photoCount: (s.photos ?? []).length,
         serviceType: s.serviceType ?? "",
         autoReason: null,
+        schoolQuestion: null,
       });
     } else {
       const job = a.gig_id ? await loadJobDetails(a.gig_id) : null;
@@ -912,6 +925,7 @@ export async function listOffersForChild(childId: string): Promise<GuardianOffer
         photoCount: 0,
         serviceType: (s as { serviceType?: string }).serviceType ?? job?.serviceType ?? "",
         autoReason: autoReasonText((a.snapshot as { auto?: string } | null)?.auto),
+        schoolQuestion: status === "pending" ? await schoolQuestion(childId, job?.scheduledAt ?? null) : null,
       });
     }
   }

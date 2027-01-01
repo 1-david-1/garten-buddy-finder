@@ -1,6 +1,9 @@
+import { CHECK_TEXT } from "@/lib/turnstile";
+
 export const MIN_PASSWORD_LENGTH = 8;
 
 const TEXTS: [RegExp, string][] = [
+  [/captcha/i, CHECK_TEXT.rejected],
   [/invalid_credentials|invalid login/i, "E-Mail-Adresse oder Passwort stimmt nicht. Bitte versuche es noch einmal."],
   [/email_not_confirmed|not confirmed/i, "Bitte bestätige zuerst deine E-Mail-Adresse. Den Link findest du in deinem Postfach, vielleicht auch im Spam-Ordner."],
   [

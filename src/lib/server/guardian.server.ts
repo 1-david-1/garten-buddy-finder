@@ -20,6 +20,7 @@ import { emailTemplate, getSiteUrl, sendEmail } from "@/lib/server/email.server"
 import { notifyUserByEmail } from "@/lib/server/notifications.server";
 import { GUARDIAN_CONSENT_VERSION } from "@/lib/consent-texts";
 import { listOffersForChild, type GuardianOfferItem } from "@/lib/server/youth-offers.server";
+import { schoolQuestion } from "@/lib/server/school-time.server";
 import { listStandingApprovals, type StandingApprovalItem } from "@/lib/server/standing-approvals.server";
 import { deriveVerificationStatus, type VerificationStatus } from "@/lib/verification-status";
 import {
@@ -356,7 +357,7 @@ export async function registerGuardianFromEmailLink(input: {
   token: string;
   fullName: string;
   password: string;
-}): Promise<{ email: string; childName: string }> {
+}): Promise<{ email: string; childName: string; signInKey: string | null }> {
   await assertServiceRole();
   const link = await findLinkByRegistrationToken(input.token);
   if (!link || !link.invited_email) throw new VerificationError("invalid_token");
@@ -384,7 +385,10 @@ export async function registerGuardianFromEmailLink(input: {
 
   try {
     const res = await completeGuardianLink(link, created.user.id);
-    return { email, childName: res.childName };
+    // Einmal-Schlüssel für die erste Anmeldung: Das Ergebnis der Sicherheitsprüfung ist schon verbraucht, eine zweite Prüfung
+    // gleich nach dem Anlegen soll den Eltern erspart bleiben. Klappt das nicht, meldet sich die Seite mit dem Passwort an.
+    const key = await supabaseAdmin.auth.admin.generateLink({ type: "magiclink", email }).catch(() => null);
+    return { email, childName: res.childName, signInKey: key?.data?.properties?.hashed_token ?? null };
   } catch (e) {
     // Konto existiert, Verknüpfung nicht: nicht stillschweigend scheitern, die Eltern können sich anmelden
     // und über denselben Link (Anmelden-Variante) verknüpfen. Ein verwaistes Konto wird NICHT gelöscht,
@@ -423,6 +427,8 @@ export interface GuardianApprovalItem {
   createdAt: string;
   expiresAt: string | null;
   job: JobDetails & { customerId: string };
+  /** Frage nach dem Schulschluss, wenn der Termin in die mögliche Schulzeit fällt */
+  schoolQuestion: string | null;
 }
 
 /** Zugewiesener Auftrag des Kindes, für den noch keine Freigabe-Anfrage an die Eltern existiert. */
@@ -518,6 +524,7 @@ export async function getGuardianOverview(
         createdAt: r.created_at,
         expiresAt: r.expires_at,
         job,
+        schoolQuestion: status === "pending" ? await schoolQuestion(link.child_id, job.scheduledAt) : null,
       });
     }
 

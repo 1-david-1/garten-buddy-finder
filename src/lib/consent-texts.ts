@@ -163,8 +163,16 @@ export function activityConditionsText(serviceType: string): string {
 /** Auswahl "Wie soll es weitergehen?" bei der Freigabe */
 export const REMEMBER_OPTIONS = {
   none: { label: "Nur dieses Mal fragen", hint: "Sie werden beim ersten Schritt und – falls verhandelt wird – am Ende gefragt." },
-  gig: { label: "Für diesen Auftrag nicht mehr fragen", hint: "Auch nach einer Verhandlung (anderer Preis, Termin ...) müssen Sie nicht erneut bestätigen." },
+  gig: { label: "Für diesen Auftrag nicht mehr fragen", hint: "Auch nach einer Verhandlung (anderer Preis, Termin ...) müssen Sie nicht erneut bestätigen. Ausnahme: ein neuer Termin in der möglichen Schulzeit." },
   customer: { label: "Für diesen Auftraggeber immer erlauben", hint: "Alle künftigen Aufträge dieses Auftraggebers werden automatisch freigegeben. Sie werden per E-Mail informiert und können es jederzeit widerrufen." },
+} as const;
+
+/** Zusatzfrage zu "immer erlauben": Termine, in denen das Kind noch Unterricht haben könnte (siehe school-hours.ts). */
+export const SCHOOL_TIME_CHOICE = {
+  title: "Sollen wir trotzdem nachfragen, wenn ein Termin in die mögliche Schulzeit fällt?",
+  hint: "Gemeint ist Montag bis Donnerstag, unter 16 Jahren bis 16:00 Uhr, ab 16 Jahren bis 17:40 Uhr. Vormittage an Schultagen sind immer gesperrt.",
+  ask: "Ja, bitte nachfragen (empfohlen)",
+  skip: "Nein, ich achte selbst darauf, dass mein Kind dann keinen Unterricht hat",
 } as const;
 
 export const REMEMBER_RISKY_NOTE =

@@ -17,6 +17,8 @@ import { GuestButton } from "@/components/guest/guest-entry";
 import { AddressChoice } from "@/components/address-choice";
 import { AuthLayout } from "@/components/auth/auth-layout";
 import { EmailLogin } from "@/components/auth/email-login";
+import { SecurityCheck, useSecurityCheck } from "@/components/auth/security-check";
+import { isCheckError } from "@/lib/turnstile";
 import { useLoginOptions } from "@/hooks/use-login-options";
 import { readLoginPreference, type LoginPreference } from "@/lib/login-preference";
 import { Button } from "@/components/ui/button";
@@ -117,14 +119,22 @@ function AuthPage() {
     return () => clearTimeout(id);
   }, [pause]);
 
+  const check = useSecurityCheck();
+  const fail = (err: unknown) => {
+    // An der Prüfung gescheitert: Es ging keine Mail raus, also auch keine Wartezeit.
+    if (isCheckError(err)) setPause(0);
+    setError(authErrorText(err));
+  };
+
   const resetMailFn = useServerFn(sendPasswordResetMail);
   const sendReset = async () => {
     setPause(MAIL_PAUSE_S);
     await requestPasswordReset(
-      () => resetMailFn({ data: { email } }),
+      async () => resetMailFn({ data: { email, check: await check.take() } }),
       async () => {
         const { error } = await supabase.auth.resetPasswordForEmail(email, {
           redirectTo: `${window.location.origin}/passwort-neu`,
+          captchaToken: await check.take(),
         });
         if (error) throw error;
       },
@@ -143,14 +153,15 @@ function AuthPage() {
         const { error } = await supabase.auth.resend({
           type: "signup",
           email,
-          options: { emailRedirectTo: window.location.origin + afterAuthUrl },
+          options: { emailRedirectTo: window.location.origin + afterAuthUrl, captchaToken: await check.take() },
         });
         if (error) throw error;
       }
       setSentAgain(true);
     } catch (err) {
-      setError(authErrorText(err));
+      fail(err);
     } finally {
+      check.renew();
       setLoading(false);
     }
   };
@@ -182,6 +193,7 @@ function AuthPage() {
           password,
           options: {
             emailRedirectTo: window.location.origin + afterAuthUrl,
+            captchaToken: await check.take(),
             data: { full_name: nameCheck.value, signup_role: role, ...(address && { address }) },
           },
         });
@@ -199,12 +211,17 @@ function AuthPage() {
           setPause(MAIL_PAUSE_S);
         }
       } else {
-        const { error } = await supabase.auth.signInWithPassword({ email, password });
+        const { error } = await supabase.auth.signInWithPassword({
+          email,
+          password,
+          options: { captchaToken: await check.take() },
+        });
         if (error) throw error;
       }
     } catch (err) {
-      setError(authErrorText(err));
+      fail(err);
     } finally {
+      check.renew();
       setLoading(false);
     }
   };
@@ -240,6 +257,9 @@ function AuthPage() {
               {tm(error)}
             </p>
           )}
+          <div className="mt-4">
+            <SecurityCheck gate={check} action={mode === "reset" ? "password-reset" : "signup"} quiet />
+          </div>
           <div className="mt-6 flex flex-col gap-2">
             <Button onClick={() => switchMode("signin")}>{t("auth.back")}</Button>
             <Button variant="outline" disabled={loading || pause > 0} onClick={sendAgain}>
@@ -406,6 +426,7 @@ function AuthPage() {
               )}
             </div>
           )}
+          <SecurityCheck gate={check} action={mode === "reset" ? "password-reset" : mode} />
           {error && (
             <p role="alert" className="text-sm text-destructive max-lg:-mx-2 max-lg:rounded-lg max-lg:bg-(--s-sky) max-lg:px-2 max-lg:py-1">
               {tm(error)}
