@@ -311,7 +311,12 @@ WITH checks (migration, kind, obj, extra) AS (
     ('20261231150000_chat_ban', 'column', 'account_restrictions', 'conversation_id'),
     ('20261231150000_chat_ban', 'column', 'contact_attempts', 'youth'),
     ('20261231150000_chat_ban', 'function', 'my_chat_contact_state', ''),
-    ('20261231150000_chat_ban', 'index', 'contact_attempts_conversation_idx', '')
+    ('20261231150000_chat_ban', 'index', 'contact_attempts_conversation_idx', ''),
+    ('20270101090000_gig_reopenings', 'table', 'gig_reopenings', ''),
+    ('20270101090000_gig_reopenings', 'trigger', 'gigs', 'trg_log_gig_reopening'),
+    ('20270101100000_youth_school_hours', 'column', 'guardian_standing_approvals', 'ask_school_time'),
+    ('20270101100000_youth_school_hours', 'function', 'is_school_holiday_bw', ''),
+    ('20270101100000_youth_school_hours', 'trigger', 'gigs', 'trg_enforce_youth_school_hours')
 ),
 -- Alte Zugriffsregeln, die spätere Migrationen absichtlich entfernt haben. Sie dürfen NICHT vorhanden sein.
 verboten (tabelle, regel) AS (

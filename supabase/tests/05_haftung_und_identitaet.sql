@@ -18,7 +18,7 @@ CREATE FUNCTION pg_temp.run(_sql text) RETURNS text LANGUAGE plpgsql AS $$
 BEGIN EXECUTE _sql; RETURN 'ok'; EXCEPTION WHEN OTHERS THEN RETURN SQLERRM; END $$;
 CREATE FUNCTION pg_temp.book(_day int) RETURNS text LANGUAGE sql AS $$
   SELECT pg_temp.run(format($q$INSERT INTO public.gigs (customer_id, assigned_helper_id, title, description, service_type, budget_cents, status, scheduled_at, duration_minutes)
-  VALUES ('00000000-0000-0000-0000-0000000000c1','00000000-0000-0000-0000-000000000016','Laub','x','laub',1000,'pending_helper','2027-04-%s 12:00+02',60)$q$, _day)) $$;
+  VALUES ('00000000-0000-0000-0000-0000000000c1','00000000-0000-0000-0000-000000000016','Laub','x','laub',1000,'pending_helper','2027-04-%s 14:00+02',60)$q$, _day)) $$;
 
 -- Neue Funktionen sind seit 20261225 nicht mehr automatisch für alle freigegeben
 GRANT EXECUTE ON FUNCTION pg_temp.expect(text, text, text), pg_temp.run(text) TO authenticated;
@@ -73,4 +73,4 @@ SELECT pg_temp.expect('nur die gesperrte Person bleibt erkennbar', (SELECT strin
 -- Schalter
 CREATE OR REPLACE FUNCTION public.youth_jobs_enabled() RETURNS BOOLEAN LANGUAGE sql IMMUTABLE AS $$ SELECT false $$;
 INSERT INTO public.verification_results (user_id, status, method, live_checked_at) VALUES (:'adm','verified','x',now());
-SELECT pg_temp.expect('Jugend-Schalter aus', pg_temp.run($$INSERT INTO public.gigs (customer_id, assigned_helper_id, title, description, service_type, budget_cents, status, scheduled_at, duration_minutes) VALUES ('00000000-0000-0000-0000-0000000000ad','00000000-0000-0000-0000-000000000016','Laub','x','laub',1000,'pending_helper','2027-04-20 12:00+02',60)$$), 'zurzeit nicht möglich');
+SELECT pg_temp.expect('Jugend-Schalter aus', pg_temp.run($$INSERT INTO public.gigs (customer_id, assigned_helper_id, title, description, service_type, budget_cents, status, scheduled_at, duration_minutes) VALUES ('00000000-0000-0000-0000-0000000000ad','00000000-0000-0000-0000-000000000016','Laub','x','laub',1000,'pending_helper','2027-04-20 14:00+02',60)$$), 'zurzeit nicht möglich');

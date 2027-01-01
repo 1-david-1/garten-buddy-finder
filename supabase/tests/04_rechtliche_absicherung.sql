@@ -25,21 +25,23 @@ BEGIN
 END $$;
 
 -- 2027-04-13 ist ein Dienstag. Alles läuft ohne auth.uid(), also wie der Server.
-SELECT pg_temp.expect('14: Laub harken geht', pg_temp.try(:'y14','laub','Laub harken','2027-04-13 10:00+02'), '^ok$');
-SELECT pg_temp.expect('14: Rasenmähen gesperrt', pg_temp.try(:'y14','rasenmähen','Rasen','2027-04-13 12:00+02'), 'erst ab 16');
-SELECT pg_temp.expect('16: Rasenmähen geht', pg_temp.try(:'y16','rasenmähen','Rasen','2027-04-13 12:00+02'), '^ok$');
-SELECT pg_temp.expect('14: Akku-Heckenschere gesperrt', pg_temp.try(:'y14','heckenschnitt','Akku-Heckenschere','2027-04-14 12:00+02'), 'erst ab 16');
-SELECT pg_temp.expect('14: Hecke mit Handschere geht', pg_temp.try(:'y14','heckenschnitt','Hecke mit Handschere, ohne Leiter','2027-04-14 12:00+02'), '^ok$');
-SELECT pg_temp.expect('16: Häcksler bei Laub gesperrt', pg_temp.try(:'y16','laub','Laub und Häcksler','2027-04-14 12:00+02'), 'gefährliches Gerät');
-SELECT pg_temp.expect('16: Unkrautvernichter gesperrt', pg_temp.try(:'y16','unkraut','Unkrautvernichter sprühen','2027-04-14 12:00+02'), 'chemisches Mittel');
-SELECT pg_temp.expect('Sonntag gesperrt', pg_temp.try(:'y16','laub','Laub','2027-04-18 12:00+02'), 'sonntags');
-SELECT pg_temp.expect('Himmelfahrt 2027 gesperrt', pg_temp.try(:'y16','laub','Laub','2027-05-06 12:00+02'), 'Feiertagen');
+SELECT pg_temp.expect('14: Laub harken geht', pg_temp.try(:'y14','laub','Laub harken','2027-04-13 13:00+02'), '^ok$');
+SELECT pg_temp.expect('14: Rasenmähen gesperrt', pg_temp.try(:'y14','rasenmähen','Rasen','2027-04-13 14:00+02'), 'erst ab 16');
+SELECT pg_temp.expect('16: Rasenmähen geht', pg_temp.try(:'y16','rasenmähen','Rasen','2027-04-13 14:00+02'), '^ok$');
+SELECT pg_temp.expect('14: Akku-Heckenschere gesperrt', pg_temp.try(:'y14','heckenschnitt','Akku-Heckenschere','2027-04-14 14:00+02'), 'erst ab 16');
+SELECT pg_temp.expect('14: Hecke mit Handschere geht', pg_temp.try(:'y14','heckenschnitt','Hecke mit Handschere, ohne Leiter','2027-04-14 14:00+02'), '^ok$');
+SELECT pg_temp.expect('16: Häcksler bei Laub gesperrt', pg_temp.try(:'y16','laub','Laub und Häcksler','2027-04-14 14:00+02'), 'gefährliches Gerät');
+SELECT pg_temp.expect('16: Unkrautvernichter gesperrt', pg_temp.try(:'y16','unkraut','Unkrautvernichter sprühen','2027-04-14 14:00+02'), 'chemisches Mittel');
+SELECT pg_temp.expect('Vormittag an Schultagen gesperrt', pg_temp.try(:'y16','laub','Laub','2027-04-14 12:59+02'), 'erst ab 13:00');
+SELECT pg_temp.expect('Vormittag in den Ferien geht', pg_temp.try(:'y16','laub','Laub','2027-04-01 10:00+02'), '^ok$');
+SELECT pg_temp.expect('Sonntag gesperrt', pg_temp.try(:'y16','laub','Laub','2027-04-18 14:00+02'), 'sonntags');
+SELECT pg_temp.expect('Himmelfahrt 2027 gesperrt', pg_temp.try(:'y16','laub','Laub','2027-05-06 14:00+02'), 'Feiertagen');
 SELECT pg_temp.expect('Heilige Drei Könige gesperrt', pg_temp.try(:'y16','laub','Laub','2027-01-06 12:00+01'), 'Feiertagen');
 
 INSERT INTO public.gigs (customer_id, assigned_helper_id, title, description, service_type, budget_cents, status, scheduled_at, duration_minutes)
-SELECT :'c', :'y16', 'Laub', 'x', 'laub', 1000, 'assigned', (d::date + time '12:00') AT TIME ZONE 'Europe/Berlin', 60
+SELECT :'c', :'y16', 'Laub', 'x', 'laub', 1000, 'assigned', (d::date + time '14:00') AT TIME ZONE 'Europe/Berlin', 60
 FROM generate_series('2027-06-07'::date, '2027-06-11'::date, interval '1 day') d;
-SELECT pg_temp.expect('6. Tag der Woche gesperrt', pg_temp.try(:'y16','laub','Laub','2027-06-12 12:00+02'), 'höchstens an 5 Tagen');
+SELECT pg_temp.expect('6. Tag der Woche gesperrt', pg_temp.try(:'y16','laub','Laub','2027-06-12 14:00+02'), 'höchstens an 5 Tagen');
 
 -- Beweissicherung
 INSERT INTO public.user_consents (user_id, kind, text_version) VALUES (:'g', 'terms_of_use', 'test-v1');
