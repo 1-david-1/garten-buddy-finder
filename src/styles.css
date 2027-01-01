@@ -357,6 +357,8 @@
   --border: #48604f;
   --input: #7d9786;
 }
+/* Bei sehr großer Schrift passt ein langes Wort sonst nicht auf ein schmales Handy. */
+.gm-simple :is(h1, h2, h3) { hyphens: auto; hyphenate-limit-chars: 12 4 4; overflow-wrap: break-word; }
 .gm-simple :is(button, a, input, textarea, select):focus-visible {
   outline: 3px solid var(--ring);
   outline-offset: 3px;

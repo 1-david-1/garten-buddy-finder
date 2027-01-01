@@ -81,9 +81,11 @@ export function RedactionDialog({
             {t("app.redactionDialog.useYourFingerOrMouse")}
           </DialogDescription>
         </DialogHeader>
+        {/* shrink-0: Passt das Fenster nicht auf den Bildschirm, würde sonst das Bild zu einer Linie gequetscht. Höchstens halb so
+            hoch wie der Bildschirm: Auf dem Bild zeichnet der Finger, daneben muss Platz zum Scrollen bleiben. */}
         {url && (
           <div
-            className="relative cursor-crosshair touch-none select-none overflow-hidden rounded-lg border border-border"
+            className="relative w-fit max-w-full shrink-0 self-center cursor-crosshair touch-none select-none overflow-hidden rounded-lg border border-border"
             data-testid="redaction-area"
             onPointerDown={(e) => {
               e.currentTarget.setPointerCapture(e.pointerId);
@@ -96,7 +98,7 @@ export function RedactionDialog({
               setDraft(null);
             }}
           >
-            <img src={url} alt={t("app.redactionDialog.yourIdPhoto")} draggable={false} className="block w-full" />
+            <img src={url} alt={t("app.redactionDialog.yourIdPhoto")} draggable={false} className="block h-auto max-h-[50dvh] w-auto max-w-full" />
             {rects.map((r, i) => (
               <div key={i} className="absolute bg-black" style={style(r)} />
             ))}

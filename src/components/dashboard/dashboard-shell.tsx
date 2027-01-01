@@ -1,7 +1,7 @@
 import { createContext, useContext, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { usePathname } from "@/hooks/use-pathname";
-import { Bell, ClipboardList, Footprints, Home, LogOut, Menu, MessageSquare, UserRound, Wallet, ZoomIn } from "lucide-react";
+import { ArrowLeft, Bell, ClipboardList, Footprints, Home, LogOut, Menu, MessageSquare, UserRound, Wallet, ZoomIn } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -35,9 +35,10 @@ import { NotificationBell } from "@/components/notification-bell";
 import { LanguageSwitch } from "@/components/language-switch";
 import { ThemeSwitch } from "@/components/theme-switch";
 import { useAppTour } from "@/components/tour/app-tour";
-import { useIsEmployer } from "@/hooks/use-is-employer";
+import { useSimpleRole } from "@/hooks/use-simple-role";
 import { useAuth } from "@/lib/auth";
 import { useI18n } from "@/lib/i18n";
+import { usesSimpleView } from "@/lib/simple-choice";
 
 /** Unterpunkt im Menü, z. B. ein einzelner Kunde oder Helfer */
 export interface DashboardNavSubItem {
@@ -69,17 +70,42 @@ export interface DashboardNavItem {
 
 const DashboardShellContext = createContext(false);
 
-/** Führt Auftraggeber zur einfachen Ansicht mit großer Schrift. Helfer sehen den Link (noch) nicht. */
+/** Führt Auftraggeber und Helfer zur einfachen Ansicht mit großer Schrift. Eltern haben den Weg auf ihrer eigenen Seite. */
 function SimpleViewLink() {
   const { t } = useI18n();
-  const { isEmployer } = useIsEmployer();
-  if (!isEmployer) return null;
+  const { user } = useAuth();
+  const { role: simpleRole } = useSimpleRole();
+  if (!simpleRole || usesSimpleView(user?.id)) return null;
   return (
     <Link
       to="/einfach"
       className="flex min-h-10 items-center rounded-md px-1 text-sm leading-tight max-[429px]:text-xs max-sm:w-min sm:whitespace-nowrap font-medium text-primary underline underline-offset-4 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-[389px]:hidden"
     >
       {t("nav.tooComplicated")}
+    </Link>
+  );
+}
+
+/**
+ * Derselbe Weg als breite Zeile unter der Kopfzeile: auf schmalen Bildschirmen (auch bei vergrößerter Anzeige), wo der Link
+ * oben keinen Platz hat, und überall für alle, die sonst die einfache Ansicht benutzen.
+ */
+function SimpleViewBar() {
+  const { t } = useI18n();
+  const { user } = useAuth();
+  const { role: simpleRole } = useSimpleRole();
+  if (!simpleRole) return null;
+  const back = usesSimpleView(user?.id);
+  return (
+    <Link
+      to="/einfach"
+      className={cn(
+        "flex items-center justify-center gap-2 border-b border-border bg-secondary px-4 py-2 text-center font-semibold text-primary underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+        back ? "min-h-14 text-xl" : "min-h-12 text-base min-[390px]:hidden",
+      )}
+    >
+      {back && <ArrowLeft aria-hidden className="size-6 shrink-0" />}
+      {t(back ? "app.simpleView.backToSimple" : "app.simpleView.openSimple")}
     </Link>
   );
 }
@@ -121,7 +147,7 @@ function SignOutItem() {
 function AccountMenu() {
   const { t } = useI18n();
   const { user } = useAuth();
-  const { isEmployer } = useIsEmployer();
+  const { role: simpleRole } = useSimpleRole();
   const { audience, start: startTour } = useAppTour();
   const signOutToHome = useSignOutToHome();
   return (
@@ -142,7 +168,7 @@ function AccountMenu() {
             {t("app.common.myProfile")}
           </Link>
         </DropdownMenuItem>
-        {isEmployer && (
+        {simpleRole && (
           <DropdownMenuItem asChild className="min-h-10">
             <Link to="/einfach">
               <ZoomIn />
@@ -350,6 +376,7 @@ export function DashboardShell({
             </div>
           </header>
           <GuestBar />
+          {!guest && <SimpleViewBar />}
           <main className="mx-auto w-full max-w-6xl px-4 py-6 md:px-6 md:py-8">{children}</main>
           <footer className="mx-auto w-full max-w-6xl px-4 pb-tabbar text-sm text-muted-foreground md:px-6 md:pb-8">
             <p className="max-w-2xl border-t border-border pt-4">

@@ -11,6 +11,7 @@ import {
   Section,
   useNotice,
 } from "@/components/simple/simple-parts";
+import { useUnsaved } from "@/components/simple/unsaved";
 import { supabase } from "@/integrations/supabase/client";
 import {
   CONTACT_WARNING,
@@ -155,6 +156,8 @@ export function SimpleChat({
       return queryClient.invalidateQueries({ queryKey: ["dashboard-conversations"] });
     },
   });
+
+  useUnsaved("chat", !!text.trim() && !send.isPending);
 
   const messages = query.data ?? [];
   const shown = all ? messages : messages.slice(-SHOWN);

@@ -8,6 +8,33 @@ import { useI18n } from "@/lib/i18n";
  * anderer Form) und Regelungen für den Jugendschutz.
  */
 
+/** Was mit dem Bild geschieht, wer es sieht und wie es ohne Foto geht. Steht vor jedem Ausweis-Upload. */
+export function IdCheckFacts() {
+  const { t } = useI18n();
+  return (
+    <>
+      <p>
+        Das Bild bekommt automatisch die Kennzeichnung „KOPIE – nur für GreenMatch“. Nur unser Prüfteam sieht es. Nach der
+        Prüfung löschen wir es, spätestens nach {ID_COPY_MAX_DAYS} Tagen. Gespeichert bleiben Ergebnis, Prüfdatum und
+        Prüfverfahren.
+      </p>
+      <p>
+        <strong>{t("app.youthProtectionRules.parentsAndCustomersWhoHire")}</strong>{" "}{t("app.youthProtectionRules.alsoShowUsTheirId")}
+      </p>
+      <p>
+        {t("app.youthProtectionRules.youDontWantToUpload")}{" "}
+        <a href={`mailto:${OPERATOR.email}`} className="text-primary underline">
+          {OPERATOR.email}
+        </a>
+        {t("app.youthProtectionRules.thenTheAppointmentInPerson")}
+      </p>
+      <p className="text-muted-foreground">
+        {t("app.youthProtectionRules.theCheckOnlyConfirmsName")}
+      </p>
+    </>
+  );
+}
+
 /** Hinweise zur Ausweisprüfung - vor jedem Ausweis-Upload anzeigen. */
 export function IdCheckNotice({ code }: { code?: string }) {
   const { t } = useI18n();
@@ -33,24 +60,7 @@ export function IdCheckNotice({ code }: { code?: string }) {
           <strong>{t("app.youthProtectionRules.firstAndLastNameDate")}</strong>{" "}{t("app.youthProtectionRules.andTheCheckCodeThese")}
         </li>
       </ol>
-      <p>
-        Das Bild bekommt automatisch die Kennzeichnung „KOPIE – nur für GreenMatch“. Nur unser Prüfteam sieht es. Nach der
-        Prüfung löschen wir es, spätestens nach {ID_COPY_MAX_DAYS} Tagen. Gespeichert bleiben Ergebnis, Prüfdatum und
-        Prüfverfahren.
-      </p>
-      <p>
-        <strong>{t("app.youthProtectionRules.parentsAndCustomersWhoHire")}</strong>{" "}{t("app.youthProtectionRules.alsoShowUsTheirId")}
-      </p>
-      <p>
-        {t("app.youthProtectionRules.youDontWantToUpload")}{" "}
-        <a href={`mailto:${OPERATOR.email}`} className="text-primary underline">
-          {OPERATOR.email}
-        </a>
-        {t("app.youthProtectionRules.thenTheAppointmentInPerson")}
-      </p>
-      <p className="text-muted-foreground">
-        {t("app.youthProtectionRules.theCheckOnlyConfirmsName")}
-      </p>
+      <IdCheckFacts />
     </div>
   );
 }

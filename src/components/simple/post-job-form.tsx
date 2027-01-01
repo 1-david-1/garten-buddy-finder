@@ -9,7 +9,7 @@ import {
 import { RememberAddress, useJobAddress } from "@/components/booking/saved-address";
 import { ContractNotice } from "@/components/contract-notice";
 import { AddressFields } from "@/components/simple/address-fields";
-import { Step } from "@/components/simple/booking-form";
+import { goToFirstMissing, Missing, Step, Tick } from "@/components/simple/form-parts";
 import {
   BigButton,
   cardClass,
@@ -17,11 +17,12 @@ import {
   problemText,
   useNotice,
 } from "@/components/simple/simple-parts";
+import { useUnsaved } from "@/components/simple/unsaved";
 import { acceptConsent, getMyConsents } from "@/lib/consents.functions";
 import { CUSTOMER_RULES_TEXT, GIG_SAFETY_TEXT } from "@/lib/consent-texts";
 import { ServiceIcon } from "@/components/service-icon";
 import { serviceParts } from "@/lib/dashboard-format";
-import { checkGigPosting, describeGigIssues } from "@/lib/gig-quality";
+import { checkGigPosting, type GigIssue } from "@/lib/gig-quality";
 import { createGig } from "@/lib/gigs.functions";
 import { parseEuroToCents } from "@/lib/money";
 import { SERVICE_TYPES } from "@/lib/service-types";
@@ -40,34 +41,15 @@ const choice = (active: boolean) =>
       : "border-input bg-secondary/60 hover:bg-accent",
   );
 
-function Tick({
-  checked,
-  onChange,
-  children,
-}: {
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-  children: string;
-}) {
-  return (
-    <label className="flex cursor-pointer items-start gap-4 rounded-2xl border border-input p-4 text-lg leading-relaxed has-checked:border-primary has-checked:bg-primary/15">
-      <input
-        type="checkbox"
-        checked={checked}
-        onChange={(e) => onChange(e.target.checked)}
-        className="mt-1 size-7 shrink-0 accent-primary"
-      />
-      <span>{children}</span>
-    </label>
-  );
-}
-
 /** Arbeit ausschreiben: Man beschreibt, was zu tun ist, und die Helfer melden sich mit einem Angebot. */
 export function PostJobForm({
   lastAddress,
+  needsCheck,
   onSent,
 }: {
   lastAddress: JobAddress;
+  /** Für Jugendliche fehlt noch der persönliche Abgleich */
+  needsCheck: boolean;
   onSent: () => void;
 }) {
   const { t, tm } = useI18n();
@@ -91,6 +73,7 @@ export function PostJobForm({
   const [safe, setSafe] = useState(false);
   const [rules, setRules] = useState(false);
   const [tried, setTried] = useState(false);
+  const [placeTouched, setPlaceTouched] = useState(false);
 
   const needsRules = consentsQuery.data?.customerRulesAccepted === false;
   const work = serviceType ? serviceParts(serviceType).name : "";
@@ -106,24 +89,30 @@ export function PostJobForm({
     durationMinutes: hours * 60,
     scheduledAt,
   });
-  // Immer nur das Nächste nennen, in der Reihenfolge der Fragen
-  const missing = !work
-    ? t("app.common.pleaseChooseWhatNeedsTo")
-    : !description.trim()
-      ? t("app.postJobForm.pleaseDescribeBrieflyWhatNeeds")
-      : !isJobAddressComplete(place)
-        ? t("app.common.pleaseFillInStreetHouse")
-        : !budgetCents
-          ? t("app.common.pleaseWriteHowMuchYoud")
-          : date && !scheduledAt
-            ? t("app.postJobForm.timeMissing")
-            : !check.ok
-            ? tm(describeGigIssues(check))
-            : needsRules && !rules
-              ? t("app.postJobForm.pleaseConfirmTheChildProtection")
-              : !safe
-                ? t("app.postJobForm.pleaseConfirmBelowThatThe")
-                : null;
+  const issue = (...fields: GigIssue["field"][]) => {
+    const found = check.issues.find((i) => fields.includes(i.field));
+    if (!found) return null;
+    return found.example
+      ? `${tm(found.message)} ${t("app.simpleView.example", { example: tm(found.example) })}`
+      : tm(found.message);
+  };
+  // Jede Frage sagt selbst, was ihr fehlt.
+  const missing = {
+    work: work ? null : t("app.common.pleaseChooseWhatNeedsTo"),
+    description: description.trim()
+      ? issue("description")
+      : t("app.postJobForm.pleaseDescribeBrieflyWhatNeeds"),
+    when: date && !scheduledAt ? t("app.postJobForm.timeMissing") : issue("scheduledAt"),
+    place: isJobAddressComplete(place)
+      ? issue("address", "postalCode")
+      : t("app.common.pleaseFillInStreetHouse"),
+    price: budgetCents ? issue("budget") : t("app.common.pleaseWriteHowMuchYoud"),
+    rules: needsRules && !rules ? t("app.postJobForm.pleaseConfirmTheChildProtection") : null,
+    safe: safe ? null : t("app.postJobForm.pleaseConfirmBelowThatThe"),
+  };
+  // Den Titel setzt das Formular selbst zusammen. Stimmt daran etwas nicht, steht es unten.
+  const titleIssue = work && place.district ? issue("title") : null;
+  const complete = !titleIssue && !Object.values(missing).some(Boolean);
 
   const post = useMutation({
     mutationFn: async (district: Exclude<JobAddress["district"], "">) => {
@@ -160,6 +149,11 @@ export function PostJobForm({
     },
     onError: (e) => notify({ tone: "bad", text: problemText(e, t, tm) }),
   });
+  useUnsaved(
+    "post",
+    (post.status === "idle" || post.status === "error") &&
+      !!(serviceType || description.trim() || date || price.trim() || placeTouched),
+  );
 
   return (
     <form
@@ -170,11 +164,14 @@ export function PostJobForm({
         if (post.isPending || consentsQuery.isLoading) return;
         notify(null);
         setTried(true);
-        if (missing || !place.district) return;
+        if (!complete || !place.district) {
+          goToFirstMissing(e.currentTarget);
+          return;
+        }
         post.mutate(place.district);
       }}
     >
-      <Step n={1} title={t("app.common.whatNeedsToBeDone")}>
+      <Step n={1} title={t("app.common.whatNeedsToBeDone")} missing={tried ? missing.work : null}>
         <div className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(min(100%,16rem),1fr))]">
           {SERVICE_TYPES.map((s) => {
             const name = tm(serviceParts(s.value).name);
@@ -187,14 +184,14 @@ export function PostJobForm({
                 onClick={() => setServiceType(s.value)}
               >
                 <ServiceIcon type={s.value} className="size-10" />
-                {name}
+                <span className="min-w-0 hyphens-auto [overflow-wrap:anywhere]">{name}</span>
               </button>
             );
           })}
         </div>
       </Step>
 
-      <Step n={2} title={t("app.postJobForm.describeTheWork")}>
+      <Step n={2} title={t("app.postJobForm.describeTheWork")} missing={tried ? missing.description : null}>
         <label className="block text-xl">
           {t("app.postJobForm.oneOrTwoSentencesAre")}
           <textarea
@@ -208,35 +205,38 @@ export function PostJobForm({
         </label>
       </Step>
 
-      <Step n={3} title={t("app.postJobForm.whenMayStayEmpty")}>
+      <Step n={3} title={t("app.postJobForm.whenMayStayEmpty")} missing={tried ? missing.when : null}>
         <div className="flex flex-wrap gap-4">
-          <label className="block text-xl">
+          <label className="block min-w-0 max-w-full text-xl">
             {t("app.common.day")}
             <input
               type="date"
               value={date}
               onChange={(e) => setDate(e.target.value)}
-              className={cn(fieldClass, "mt-2 w-60")}
+              className={cn(fieldClass, "mt-2 w-60 min-w-0 max-w-full")}
             />
           </label>
           {date && (
-            <label className="block text-xl">
+            <label className="block min-w-0 max-w-full text-xl">
               {t("app.common.time")}
               <input
                 type="time"
                 value={time}
                 onChange={(e) => setTime(e.target.value)}
-                className={cn(fieldClass, "mt-2 w-44")}
+                className={cn(fieldClass, "mt-2 w-44 min-w-0 max-w-full")}
               />
             </label>
           )}
         </div>
       </Step>
 
-      <Step n={4} title={t("app.common.whereIsTheWork")}>
+      <Step n={4} title={t("app.common.whereIsTheWork")} missing={tried ? missing.place : null}>
         <AddressFields
           place={place}
-          onChange={setPlace}
+          onChange={(next) => {
+            setPlace(next);
+            setPlaceTouched(true);
+          }}
           hint={t("app.postJobForm.atFirstHelpersOnlySee")}
         />
         <RememberAddress {...remember} big />
@@ -258,14 +258,14 @@ export function PostJobForm({
         </div>
       </Step>
 
-      <Step n={6} title={t("app.common.howMuchWouldYouLike")}>
+      <Step n={6} title={t("app.common.howMuchWouldYouLike")} missing={tried ? missing.price : null}>
         <label className="block text-xl">
           {t("app.common.forTheWholeJobIn")}
           <input
             value={price}
             inputMode="decimal"
             onChange={(e) => setPrice(e.target.value)}
-            className={cn(fieldClass, "mt-2 w-40")}
+            className={cn(fieldClass, "mt-2 w-40 max-w-full")}
           />
         </label>
       </Step>
@@ -274,27 +274,33 @@ export function PostJobForm({
         <Tick checked={youth} onChange={setYouth}>
           {t("app.postJobForm.teensMayAlsoReplyOnly")}
         </Tick>
+        {youth && needsCheck && (
+          <p className="text-lg font-semibold text-warning">
+            {t("app.simpleView.youthCheckPost")}
+          </p>
+        )}
         {needsRules && (
           <div className="space-y-3">
             <p className="text-lg leading-relaxed">{CUSTOMER_RULES_TEXT}</p>
+            <Missing>{tried ? missing.rules : null}</Missing>
             <Tick checked={rules} onChange={setRules}>
               Ich akzeptiere diese Regeln.
             </Tick>
           </div>
         )}
+        <Missing>{tried ? missing.safe : null}</Missing>
         <Tick checked={safe} onChange={setSafe}>
           {GIG_SAFETY_TEXT}
         </Tick>
         <div className="[&_p]:text-lg">
           <ContractNotice partner="helper" />
         </div>
-        <div role="alert">
-          {tried && missing && (
-            <p className="rounded-2xl bg-destructive px-5 py-4 text-xl font-semibold text-destructive-foreground">
-              {missing}
-            </p>
-          )}
-        </div>
+        <Missing>{tried ? titleIssue : null}</Missing>
+        {tried && !complete && (
+          <p className="text-xl font-semibold text-destructive">
+            {t("app.simpleView.somethingMissing")}
+          </p>
+        )}
         <BigButton
           type="submit"
           disabled={post.isPending}

@@ -10,7 +10,10 @@ export function useIsEmployer() {
   return {
     isEmployer:
       roles.includes("customer") && !roles.some((r) => r.startsWith("helper_")),
+    /** Steht die Antwort fest? Auch ohne Netz pausiert die Abfrage nur, dann ist sie weder „lädt“ noch „Fehler“. */
+    known: !!query.data,
     isLoading: query.isLoading,
-    error: query.error,
+    // Scheitert nur das Auffrischen, gilt die bekannte Antwort weiter. Sonst verschwände ein halb ausgefülltes Formular.
+    error: query.data ? null : query.error,
   };
 }

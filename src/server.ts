@@ -64,13 +64,17 @@ function supabaseOrigins(): string[] {
   }
 }
 
+/** Sicherheitsprüfung in den Anmeldeformularen (lib/turnstile.ts): lädt ein Skript und zeigt sich in einem Rahmen. */
+const TURNSTILE = "https://challenges.cloudflare.com";
+
 function buildCsp(nonce: string): string {
   const connect = ["'self'", ...supabaseOrigins()].join(" ");
   return [
     "default-src 'self'",
     // Inline-Skripte nur mit der Einmal-Kennung dieser Antwort (TanStack Start und das Theme-Skript in __root.tsx).
     // Die Entwicklungsumgebung setzt eigene Inline-Skripte ohne Kennung ein.
-    import.meta.env.PROD ? `script-src 'self' 'nonce-${nonce}'` : "script-src 'self' 'unsafe-inline'",
+    import.meta.env.PROD ? `script-src 'self' 'nonce-${nonce}' ${TURNSTILE}` : `script-src 'self' 'unsafe-inline' ${TURNSTILE}`,
+    `frame-src 'self' ${TURNSTILE}`,
     "style-src 'self' 'unsafe-inline'",
     "font-src 'self' data:",
     // Bilder: nur eigene und Uploads aus dem Supabase-Speicher. Fremde Adressen könnten mitlesen, wer ein Angebot ansieht.

@@ -470,6 +470,23 @@ export type Database = {
           { foreignKeyName: "gig_locations_gig_id_fkey"; columns: ["gig_id"]; isOneToOne: true; referencedRelation: "gigs"; referencedColumns: ["id"] },
         ];
       };
+      gig_reopenings: {
+        Row: {
+          gig_id: string;
+          reopened_at: string;
+        };
+        Insert: {
+          gig_id: string;
+          reopened_at?: string;
+        };
+        Update: {
+          gig_id?: string;
+          reopened_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: "gig_reopenings_gig_id_fkey"; columns: ["gig_id"]; isOneToOne: true; referencedRelation: "gigs"; referencedColumns: ["id"] },
+        ];
+      };
       gig_reschedule_proposals: {
         Row: {
           id: string;
@@ -697,6 +714,7 @@ export type Database = {
           acknowledges_risky: boolean;
           created_at: string;
           revoked_at: string | null;
+          ask_school_time: boolean;
         };
         Insert: {
           id?: string;
@@ -708,6 +726,7 @@ export type Database = {
           acknowledges_risky?: boolean;
           created_at?: string;
           revoked_at?: string | null;
+          ask_school_time?: boolean;
         };
         Update: {
           id?: string;
@@ -719,6 +738,7 @@ export type Database = {
           acknowledges_risky?: boolean;
           created_at?: string;
           revoked_at?: string | null;
+          ask_school_time?: boolean;
         };
         Relationships: [
           { foreignKeyName: "guardian_standing_approvals_gig_id_fkey"; columns: ["gig_id"]; isOneToOne: false; referencedRelation: "gigs"; referencedColumns: ["id"] },
@@ -1645,6 +1665,7 @@ export type Database = {
       is_public_holiday_bw: { Args: { _d: string | null }; Returns: boolean };
       is_public_posting: { Args: { p_gig: Database["public"]["Tables"]["gigs"]["Row"] | null }; Returns: boolean };
       is_restricted: { Args: { _user_id: string | null; _scope: string | null }; Returns: boolean };
+      is_school_holiday_bw: { Args: { _d: string | null }; Returns: boolean };
       is_suspended: { Args: { _user_id: string | null }; Returns: boolean };
       is_verified: { Args: { _user_id: string | null }; Returns: boolean };
       log_account_deletion: { Args: { _deleted_user_id: string | null; _reason: string | null; _initiator?: string | null; _deleted_by?: string | null }; Returns: string };

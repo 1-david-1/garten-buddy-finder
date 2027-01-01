@@ -1,26 +1,14 @@
-import {
-  useCallback,
-  useLayoutEffect,
-  useMemo,
-  useState,
-} from "react";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { useCallback, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  ArrowLeft,
-  CalendarCheck,
-  CalendarPlus,
-  Home,
-  LayoutDashboard,
-  LogOut,
-  Users,
-} from "lucide-react";
+import { CalendarCheck, CalendarPlus, Home, Users } from "lucide-react";
 import {
   EMPTY_JOB_ADDRESS,
 } from "@/components/booking/job-address-fields";
-import { LanguageSwitch } from "@/components/language-switch";
+import { HelpPage } from "@/components/simple/help-page";
 import { HelperPage } from "@/components/simple/helper-page";
+import { IdPage } from "@/components/simple/id-page";
+import { MyDataPage } from "@/components/simple/my-data-page";
 import {
   BookPage,
   HelpersPage,
@@ -28,40 +16,37 @@ import {
   PageTitle,
   StartPage,
 } from "@/components/simple/pages";
+import type { MyGig } from "@/components/simple/job-cards";
 import { PostJobForm } from "@/components/simple/post-job-form";
 import {
-  BigButton,
-  cardClass,
-  NoticeBar,
-  NoticeContext,
-  type Notice,
-} from "@/components/simple/simple-parts";
+  IdBanner,
+  SimpleFrame,
+  useSeenCancelled,
+  useSimpleFrame,
+} from "@/components/simple/simple-frame";
+import { UnsavedGuard } from "@/components/simple/unsaved";
 import { useAuth } from "@/lib/auth";
 import { isGigDistrict } from "@/lib/gig-location";
 import { getMyGigs } from "@/lib/gigs.functions";
 import { getAvailableHelpers } from "@/lib/marketplace.functions";
 import { getMyConversations } from "@/lib/messaging.functions";
 import { getNegotiationsForGig } from "@/lib/negotiations.functions";
+import { rememberSimpleView } from "@/lib/simple-choice";
 import {
   buildMyHelpers,
   buildTodos,
+  droppedOut,
+  leftWithoutTrace,
+  missedJobs,
+  seenIds,
+  type HelperFilter,
+  type Missed,
   type SimpleBid,
   type SimpleTarget,
 } from "@/lib/simple-view";
 import { useRescheduleProposals } from "@/lib/use-reschedule";
-import { useStoredState } from "@/lib/use-stored-state";
-import { cn } from "@/lib/utils";
 import { getMyVerification } from "@/lib/verification.functions";
 import { useI18n } from "@/lib/i18n";
-
-/** Schriftgröße der ganzen Seite in Prozent. Alles ist in rem gesetzt und wächst deshalb mit. */
-const TEXT_SIZES = [
-  { percent: 100, label: "app.simpleView.normalText", className: "text-lg" },
-  { percent: 115, label: "app.simpleView.largeText", className: "text-2xl" },
-  { percent: 132, label: "app.simpleView.veryLargeText", className: "text-3xl" },
-] as const;
-const isTextSize = (v: unknown): v is number =>
-  TEXT_SIZES.some((s) => s.percent === v);
 
 /** Die vier Bereiche, die immer oben stehen. */
 const PAGES = [
@@ -71,40 +56,37 @@ const PAGES = [
   { seite: "helfer", label: "app.common.helper", icon: Users },
 ] as const;
 
-/** Gut lesbares App-Design auf <body> - so gilt es auch für Dialoge - und Schriftgröße auf <html>. */
-function useSimpleLook(percent: number) {
-  useLayoutEffect(() => {
-    document.body.classList.add("gm-simple");
-    return () => document.body.classList.remove("gm-simple");
-  }, []);
-  useLayoutEffect(() => {
-    document.documentElement.style.fontSize = `${percent}%`;
-    return () => {
-      document.documentElement.style.fontSize = "";
-    };
-  }, [percent]);
-}
-
-export function SimpleView({
-  target,
-  onNavigate,
-}: {
+export interface SimpleViewProps {
   target: SimpleTarget;
   onNavigate: (target: SimpleTarget) => void;
-}) {
+  /** Jemand möchte ausdrücklich zurück zur normalen Ansicht */
+  onLeave: () => void;
+}
+
+export function SimpleView(props: SimpleViewProps) {
+  return (
+    <UnsavedGuard>
+      <SimplePages {...props} />
+    </UnsavedGuard>
+  );
+}
+
+function SimplePages({ target, onNavigate, onLeave }: SimpleViewProps) {
   const { t } = useI18n();
   const { seite, helfer: helperId, teil } = target;
   const queryClient = useQueryClient();
-  const navigate = useNavigate();
-  const { signOut } = useAuth();
-  const [textSize, setTextSize] = useStoredState<number>(
-    "gm-simple-text-size",
-    100,
-    isTextSize,
-  );
-  useSimpleLook(textSize);
+  const { user } = useAuth();
+  const { seen, markSeen } = useSeenCancelled();
 
-  const [notice, setNotice] = useState<Notice | null>(null);
+  const [filter, setFilter] = useState<HelperFilter>({ work: "", city: "" });
+
+  const frame = useSimpleFrame({
+    target,
+    onNavigate,
+    jump:
+      teil === "nachrichten" ? "nachrichten" : helperId && seite === "buchen" ? "buchen" : null,
+  });
+  const { show, go, leave } = frame;
 
   const gigsFn = useServerFn(getMyGigs);
   const conversationsFn = useServerFn(getMyConversations);
@@ -143,6 +125,12 @@ export function SimpleView({
       refetchInterval: 60_000,
     })),
   });
+  const available = helpersQuery.data?.helpers ?? [];
+  // Ohne den persönlichen Abgleich lehnt der Server Aufträge mit Jugendlichen ab.
+  const checkMissing = !!verificationQuery.data?.youthNeedsLiveCheck;
+  const needsCheck = (id: string | undefined) =>
+    checkMissing &&
+    available.some((h) => h.id === id && h.role === "helper_youth");
   const bids: SimpleBid[] = openGigs.flatMap((g, i) =>
     (bidQueries[i]?.data?.negotiations ?? [])
       .filter((n) => n.status === "pending" || n.status === "countered")
@@ -159,44 +147,67 @@ export function SimpleView({
             : n.bid_cents,
         message: n.message,
         waiting: n.status === "countered",
+        needsCheck: checkMissing && n.is_youth,
       })),
   );
 
+  // Sagt ein Helfer mit vereinbartem Preis ab, steht der Auftrag einfach wieder unter "Ausgeschrieben". Auch das soll man merken.
+  const missed: Missed<MyGig>[] = [
+    ...missedJobs(gigs, seen).map((g) => ({
+      id: g.id,
+      gig: g,
+      helperName: g.helper_name,
+      stillPosted: false,
+    })),
+    ...openGigs.flatMap((g, i) =>
+      droppedOut(bidQueries[i]?.data?.negotiations ?? [], seen)
+        .map((n) => ({
+          id: n.id,
+          gig: g,
+          helperName: n.profiles?.display_name ?? null,
+          stillPosted: true,
+        })),
+    ),
+    // Erst wenn die Gebote geladen sind: Sonst stünde hier kurz „Ein Helfer“ statt des Namens.
+    ...openGigs.flatMap((g, i) => {
+      const offers = bidQueries[i]?.data?.negotiations;
+      const id = offers && leftWithoutTrace(g, offers, seen);
+      return id ? [{ id, gig: g, helperName: null, stillPosted: true }] : [];
+    }),
+  ];
+
   const conversations = conversationsQuery.data?.conversations ?? [];
-  const available = helpersQuery.data?.helpers ?? [];
   const queries = [gigsQuery, conversationsQuery, helpersQuery, ...bidQueries];
   const loading = queries.some((q) => q.isLoading);
-  const failed = queries.some((q) => q.isLoadingError);
+  const checked = [...queries, verificationQuery];
+  const failed = checked.some((q) => q.isLoadingError);
+  // Verlangen wir den Ausweis noch einmal, bleibt der Stand so, bis wir geprüft haben. Schon geschickt heißt aber: abwarten.
+  const verification = verificationQuery.data;
+  const idStatus =
+    verification?.status === "reverification_required" &&
+    verification.identity?.state === "pending"
+      ? "in_review"
+      : verification?.status;
 
   // Die Reihenfolge wird einmal beim Öffnen festgelegt (Offenes oben) und bleibt dann so: Einträge, die beim Lesen
   // oder Antippen ihren Platz wechseln, verwirren. Neue Helfer kommen unten dazu.
   const [order, setOrder] = useState<string[]>([]);
   const sorted = buildMyHelpers(gigs, bids, conversations);
-  const place = (id: string) =>
+  const rank = (id: string) =>
     order.includes(id) ? order.indexOf(id) : order.length;
-  const mine = [...sorted].sort((a, b) => place(a.id) - place(b.id));
+  const mine = [...sorted].sort((a, b) => rank(a.id) - rank(b.id));
   const newIds = loading
     ? []
     : mine.map((h) => h.id).filter((id) => !order.includes(id));
   if (newIds.length > 0) setOrder([...order, ...newIds]);
 
   const proposals = useRescheduleProposals().data?.proposals;
-  const todos = buildTodos(gigs, bids, conversations, new Date(), proposals);
+  const todos = buildTodos(gigs, bids, conversations, new Date(), proposals, missed);
   const profile = available.find((h) => h.id === helperId);
   const shownName =
     mine.find((h) => h.id === helperId)?.name ?? profile?.displayName;
   const last = gigs.find((g) => g.address && g.postal_code);
 
-  // Eine Rückmeldung ("Anfrage ist angekommen") soll den Seitenwechsel nach dem Abschicken überstehen,
-  // beim nächsten Antippen aber verschwinden.
-  const show = (next: SimpleTarget) => {
-    onNavigate(next);
-    window.scrollTo({ top: 0 });
-  };
-  const go = (next: SimpleTarget) => {
-    setNotice(null);
-    show(next);
-  };
   const refresh = useCallback(
     () => void queryClient.invalidateQueries(),
     [queryClient],
@@ -210,6 +221,7 @@ export function SimpleView({
         id={helperId}
         name={shownName}
         profile={profile}
+        needsCheck={needsCheck(helperId)}
         gigs={gigs}
         bids={bids.filter((b) => b.helperId === helperId)}
         conversations={conversations.filter((c) => c.otherUser.id === helperId)}
@@ -227,7 +239,15 @@ export function SimpleView({
     );
   } else if (seite === "buchen") {
     page = (
-      <BookPage helpers={available} mine={mine} loading={loading} go={go} />
+      <BookPage
+        helpers={available}
+        mine={mine}
+        loading={loading}
+        needsCheck={needsCheck}
+        filter={filter}
+        onFilter={setFilter}
+        go={go}
+      />
     );
   } else if (seite === "ausschreiben") {
     page = (
@@ -240,6 +260,7 @@ export function SimpleView({
           <p className="text-xl">{t("app.simpleView.oneMoment")}</p>
         ) : (
           <PostJobForm
+            needsCheck={checkMissing}
             lastAddress={
               last
                 ? {
@@ -255,7 +276,38 @@ export function SimpleView({
       </div>
     );
   } else if (seite === "termine") {
-    page = <JobsPage gigs={gigs} bids={bids} loading={loading} go={go} />;
+    page = (
+      <JobsPage
+        gigs={gigs}
+        bids={bids}
+        missed={missed}
+        onSeen={(id) => markSeen(seenIds(id, missed))}
+        loading={loading}
+        go={go}
+      />
+    );
+  } else if (seite === "ausweis") {
+    page = (
+      <IdPage
+        status={idStatus}
+        failed={verificationQuery.isLoadingError}
+        onDone={() => show({})}
+      />
+    );
+  } else if (seite === "daten") {
+    page = (
+      <MyDataPage
+        status={idStatus}
+        statusFailed={verificationQuery.isLoadingError}
+        go={go}
+        onDeleted={() => {
+          rememberSimpleView(user?.id, null);
+          void leave();
+        }}
+      />
+    );
+  } else if (seite === "hilfe") {
+    page = <HelpPage go={go} />;
   } else if (seite === "helfer") {
     page = <HelpersPage mine={mine} loading={loading} go={go} />;
   } else {
@@ -263,169 +315,41 @@ export function SimpleView({
   }
   const activePage = seite === "ausschreiben" ? "buchen" : seite;
 
-  const needsId =
-    verificationQuery.data && verificationQuery.data.status !== "verified";
+  const waiting = (key: string) =>
+    todos.filter((x) => x.target.seite === key).length;
 
   return (
-    <NoticeContext.Provider value={setNotice}>
-      <div className="flex min-h-screen flex-col bg-background text-foreground">
-        <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-border bg-sidebar px-4 py-3 sm:gap-x-6 sm:px-6">
-          <div className="flex items-center gap-3">
-            <span className="font-brand text-2xl text-primary">
-              GreenMatch
-            </span>
-            <LanguageSwitch className="h-12 text-lg [&_button]:min-w-12" />
-          </div>
-          <div
-            role="group"
-            aria-label={t("app.simpleView.textSize")}
-            data-tour="simple-text-size"
-            className="flex items-center gap-2"
-          >
-            <span aria-hidden className="hidden pr-1 text-lg font-semibold sm:inline">
-              {t("app.simpleView.text")}
-            </span>
-            {TEXT_SIZES.map((s) => (
-              <button
-                key={s.percent}
-                type="button"
-                aria-label={t(s.label)}
-                title={t(s.label)}
-                aria-pressed={textSize === s.percent}
-                onClick={() => setTextSize(s.percent)}
-                className={cn(
-                  "flex size-12 items-center justify-center rounded-xl border border-input font-bold leading-none",
-                  s.className,
-                  textSize === s.percent
-                    ? "border-primary bg-primary text-primary-foreground"
-                    : "bg-secondary/60 hover:bg-accent",
-                )}
-              >
-                A
-              </button>
-            ))}
-          </div>
-          <nav className="-mx-2 flex w-full flex-wrap items-center justify-between gap-x-2 font-semibold sm:mx-0 sm:w-auto sm:gap-x-6 sm:text-lg">
-            <Link
-              to="/dashboard"
-              className="flex min-h-12 items-center gap-2 rounded-xl px-2 sm:px-3 hover:bg-accent"
-            >
-              <LayoutDashboard aria-hidden className="size-5 text-primary" />
-              {t("app.simpleView.toTheNormalView")}
-            </Link>
-            <button
-              type="button"
-              className="flex min-h-12 items-center gap-2 rounded-xl px-2 sm:px-3 hover:bg-accent"
-              onClick={async () => {
-                await signOut();
-                void navigate({ to: "/" });
-              }}
-            >
-              <LogOut aria-hidden className="size-5 text-primary" />
-              {t("app.common.signOut")}
-            </button>
-          </nav>
-        </header>
-
-        <nav
-          aria-label={t("app.common.sections")}
-          className="border-b border-border bg-sidebar px-4 py-3 sm:px-6"
-        >
-          <ul className="mx-auto grid max-w-4xl grid-cols-2 gap-3 md:grid-cols-4">
-            {PAGES.map(({ seite: key, label, icon: Icon }) => {
-              const active = key === activePage;
-              const count =
-                key === "termine"
-                  ? todos.filter((x) => x.target.seite === "termine").length
-                  : key === "helfer"
-                    ? todos.filter((x) => x.target.seite === "helfer").length
-                    : 0;
-              return (
-                <li key={label}>
-                  <button
-                    type="button"
-                    data-tour={key && `simple-nav-${key}`}
-                    aria-current={active ? "page" : undefined}
-                    onClick={() => go(key ? { seite: key } : {})}
-                    className={cn(
-                      "relative flex min-h-14 w-full min-w-0 flex-col items-center justify-center gap-1 rounded-2xl border px-2 py-2 text-xl font-semibold leading-tight transition-colors md:flex-row md:gap-2",
-                      active
-                        ? "border-primary bg-primary text-primary-foreground"
-                        : "border-input hover:bg-accent",
-                    )}
-                  >
-                    <Icon aria-hidden className="size-6 shrink-0" />
-                    {t(label)}
-                    {count > 0 && (
-                      <span
-                        className="absolute -right-1 -top-2 flex size-7 items-center justify-center rounded-full bg-sun text-base font-bold text-foreground"
-                        aria-label={t("app.simpleView.waitingForYou", { count })}
-                      >
-                        {count}
-                      </span>
-                    )}
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </nav>
-
-        <main className="min-w-0 flex-1 px-4 pb-40 pt-8 sm:px-10">
-          <div className="mx-auto max-w-4xl">
-            {helperId && (
-              <BigButton
-                look="plain"
-                className="mb-8"
-                onClick={() =>
-                  go({ seite: seite === "buchen" ? "buchen" : "helfer" })
-                }
-              >
-                <ArrowLeft aria-hidden className="size-6" />
-                {t("app.simpleView.backToTheSelection")}
-              </BigButton>
-            )}
-            {needsId && (
-              <div className="mx-auto mb-10 max-w-4xl space-y-3 rounded-3xl border border-warning-line bg-warning-soft p-6 text-xl">
-                {verificationQuery.data?.status === "in_review" ? (
-                  <p>
-                    {t("app.simpleView.wereCheckingYourIdRight")}
-                  </p>
-                ) : (
-                  <>
-                    <p>
-                      <strong>{t("app.simpleView.yourIdIsStillMissing")}</strong>{" "}{t("app.simpleView.withoutTheCheckYouCant")}
-                    </p>
-                    <Link
-                      to="/profile"
-                      hash="verification"
-                      className="flex min-h-12 items-center font-semibold underline underline-offset-4"
-                    >
-                      {t("app.simpleView.uploadIdInYourProfile")}
-                    </Link>
-                  </>
-                )}
-              </div>
-            )}
-            {failed && (
-              <div className="mx-auto mb-10 max-w-4xl space-y-4 rounded-3xl border border-destructive bg-card p-6">
-                <p className="text-xl">
-                  {t("app.simpleView.partOfThePageCouldnt")}
-                </p>
-                <BigButton
-                  onClick={() =>
-                    queries.forEach((q) => q.isLoadingError && void q.refetch())
-                  }
-                >
-                  {t("app.common.tryAgain")}
-                </BigButton>
-              </div>
-            )}
-            {page}
-          </div>
-        </main>
-        <NoticeBar notice={notice} onClose={() => setNotice(null)} />
-      </div>
-    </NoticeContext.Provider>
+    <SimpleFrame
+      frame={frame}
+      seite={seite}
+      areas={PAGES.map((p) => ({
+        ...p,
+        count: p.seite === "termine" || p.seite === "helfer" ? waiting(p.seite) : 0,
+      }))}
+      activeArea={activePage}
+      onLeave={onLeave}
+      onBack={
+        helperId
+          ? () => go({ seite: seite === "buchen" ? "buchen" : "helfer" })
+          : undefined
+      }
+      banner={
+        idStatus &&
+        idStatus !== "verified" &&
+        seite !== "ausweis" && (
+          <IdBanner
+            status={idStatus}
+            hint={t("app.simpleView.withoutTheCheckYouCant")}
+            onStart={() => go({ seite: "ausweis" })}
+          />
+        )
+      }
+      failed={failed}
+      onRetry={() =>
+        checked.forEach((q) => q.isLoadingError && void q.refetch())
+      }
+    >
+      {page}
+    </SimpleFrame>
   );
 }

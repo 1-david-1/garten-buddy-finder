@@ -48,6 +48,7 @@ import {
 } from "@/lib/app-tour";
 import { useAuth } from "@/lib/auth";
 import { useI18n } from "@/lib/i18n";
+import { rememberSimpleView } from "@/lib/simple-choice";
 import { getMyRoles } from "@/lib/roles.functions";
 import { cn } from "@/lib/utils";
 
@@ -424,6 +425,8 @@ export function AppTourProvider({ children }: { children: ReactNode }) {
     (which: TourAudience | undefined = audience ?? undefined) => {
       if (!which) return;
       if (userId) writeTourState(userId, "seen");
+      // Diese Führungen zeigen die normale Ansicht. Mit der gemerkten einfachen kämen sie nie auf die Übersicht.
+      if (!which.startsWith("simple")) rememberSimpleView(userId, null);
       setRunning({ steps: tourSteps(which, exists), home: which });
     },
     [audience, userId],

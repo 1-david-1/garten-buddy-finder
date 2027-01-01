@@ -20,18 +20,18 @@ import {
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n";
 
-const QUERY_KEY = ["saved-address"];
+export const SAVED_ADDRESS_KEY = ["saved-address"];
 
-function useSavedAddress() {
+export function useSavedAddress() {
   const loadFn = useServerFn(getSavedAddress);
   return useQuery({
-    queryKey: QUERY_KEY,
+    queryKey: SAVED_ADDRESS_KEY,
     queryFn: () => loadFn(),
     staleTime: 60_000,
   });
 }
 
-function useSaveAddress() {
+export function useSaveAddress() {
   const saveFn = useServerFn(saveAddress);
   const queryClient = useQueryClient();
   return async ({ address, postalCode, district }: JobAddress) => {
@@ -39,7 +39,7 @@ function useSaveAddress() {
     await saveFn({
       data: { address, district, ...(postalCode ? { postalCode } : {}) },
     });
-    await queryClient.invalidateQueries({ queryKey: QUERY_KEY });
+    await queryClient.invalidateQueries({ queryKey: SAVED_ADDRESS_KEY });
   };
 }
 
@@ -147,7 +147,7 @@ export function SavedAddressCard() {
   const deleteMutation = useMutation({
     mutationFn: async () => {
       await deleteFn();
-      await queryClient.invalidateQueries({ queryKey: QUERY_KEY });
+      await queryClient.invalidateQueries({ queryKey: SAVED_ADDRESS_KEY });
     },
     onSuccess: () => toast.success(t("app.savedAddress.deleted")),
     onError: (err) => toast.error(tm((err as Error).message)),

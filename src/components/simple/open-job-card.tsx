@@ -60,6 +60,8 @@ export function OpenJobCard({ gig, offers }: { gig: MyGig; offers: number }) {
     onSettled: refresh,
   });
 
+  const dayOver = !!gig.scheduled_at && new Date(gig.scheduled_at) <= new Date();
+
   return (
     <article className={cn(cardClass, "space-y-6 p-5 sm:p-7")}>
       <div className="flex flex-wrap items-start gap-6">
@@ -74,13 +76,21 @@ export function OpenJobCard({ gig, offers }: { gig: MyGig; offers: number }) {
               ? t("app.openJobCard.requestedFor", { scheduledat: whenInWords(gig.scheduled_at, undefined, intl) })
               : t("app.openJobCard.noAppointmentYet")}
           </p>
-          <p className="text-xl">
-            {offers === 0
-              ? t("app.openJobCard.nobodyHasRepliedYetYou")
-              : offers === 1
-                ? t("app.openJobCard.thereIsOneOfferYoull")
-                : t("app.openJobCard.thereAreOffersYoullFind", { offers })}
-          </p>
+          {dayOver && (
+            <p className="text-xl font-semibold text-warning">
+              {t("app.simpleView.dayOver")}
+            </p>
+          )}
+          {/* „Du musst nichts tun“ stimmt nicht mehr, wenn der Tag vorbei ist. */}
+          {!(dayOver && offers === 0) && (
+            <p className="text-xl">
+              {offers === 0
+                ? t("app.openJobCard.nobodyHasRepliedYetYou")
+                : offers === 1
+                  ? t("app.openJobCard.thereIsOneOfferYoull")
+                  : t("app.openJobCard.thereAreOffersYoullFind", { offers })}
+            </p>
+          )}
         </div>
       </div>
 
@@ -97,22 +107,22 @@ export function OpenJobCard({ gig, offers }: { gig: MyGig; offers: number }) {
             propose.mutate(when);
           }}
         >
-          <label className="block text-xl">
+          <label className="block min-w-0 max-w-full text-xl">
             {t("app.common.day")}
             <input
               type="date"
               value={date}
               onChange={(e) => setDate(e.target.value)}
-              className={cn(fieldClass, "mt-2 w-60")}
+              className={cn(fieldClass, "mt-2 w-60 min-w-0 max-w-full")}
             />
           </label>
-          <label className="block text-xl">
+          <label className="block min-w-0 max-w-full text-xl">
             {t("app.common.time")}
             <input
               type="time"
               value={time}
               onChange={(e) => setTime(e.target.value)}
-              className={cn(fieldClass, "mt-2 w-44")}
+              className={cn(fieldClass, "mt-2 w-44 min-w-0 max-w-full")}
             />
           </label>
           <BigButton type="submit" disabled={propose.isPending}>

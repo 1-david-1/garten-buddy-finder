@@ -18,27 +18,32 @@ import { useI18n } from "@/lib/i18n";
 
 /* Bausteine der einfachen Ansicht: überall dieselben großen Knöpfe, dieselben Karten, dieselbe Rückmeldung. */
 
+type Look = "main" | "plain" | "danger";
+
+/** Aussehen der großen Knöpfe, auch für Links */
+export const bigButtonClass = (look: Look) =>
+  cn(
+    "inline-flex min-h-14 max-w-full items-center justify-center gap-3 rounded-2xl border px-6 py-3 text-xl font-semibold leading-tight transition-colors disabled:cursor-wait disabled:opacity-60",
+    look === "main" &&
+      "border-primary bg-primary text-primary-foreground hover:bg-primary/85",
+    look === "plain" &&
+      "border-input bg-secondary/60 text-foreground hover:bg-accent",
+    look === "danger" &&
+      "border-destructive/60 bg-transparent text-destructive hover:bg-destructive/15",
+  );
+
 export function BigButton({
   look = "main",
   className,
   ...props
 }: ButtonHTMLAttributes<HTMLButtonElement> & {
-  look?: "main" | "plain" | "danger";
+  look?: Look;
 }) {
   return (
     <button
       type="button"
       {...props}
-      className={cn(
-        "inline-flex min-h-14 items-center justify-center gap-3 rounded-2xl border px-6 py-3 text-xl font-semibold leading-tight transition-colors disabled:cursor-wait disabled:opacity-60",
-        look === "main" &&
-          "border-primary bg-primary text-primary-foreground hover:bg-primary/85",
-        look === "plain" &&
-          "border-input bg-secondary/60 text-foreground hover:bg-accent",
-        look === "danger" &&
-          "border-destructive/60 bg-transparent text-destructive hover:bg-destructive/15",
-        className,
-      )}
+      className={cn(bigButtonClass(look), className)}
     />
   );
 }
@@ -67,7 +72,7 @@ export function Section({
             {icon}
           </span>
         )}
-        {title}
+        <span className="min-w-0 hyphens-auto [overflow-wrap:anywhere]">{title}</span>
       </h2>
       {children}
     </section>

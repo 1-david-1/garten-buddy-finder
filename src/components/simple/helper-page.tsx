@@ -26,6 +26,8 @@ import {
   Initials,
   Section,
 } from "@/components/simple/simple-parts";
+import { useUnsavedGuard } from "@/components/simple/unsaved";
+import { YouthCheckNote } from "@/components/simple/youth-check-note";
 import { SimpleChat } from "@/components/simple/simple-chat";
 import { isGigDistrict } from "@/lib/gig-location";
 import { isActiveStatus } from "@/lib/gig-status";
@@ -62,6 +64,7 @@ export function HelperPage({
   id,
   name,
   profile,
+  needsCheck,
   gigs,
   bids,
   conversations,
@@ -74,6 +77,8 @@ export function HelperPage({
   name: string;
   /** Fehlt, wenn der Helfer gerade im Urlaub ist */
   profile: MarketplaceHelper | undefined;
+  /** Jugendlicher, für den der persönliche Abgleich noch fehlt */
+  needsCheck: boolean;
   gigs: MyGig[];
   bids: SimpleBid[];
   conversations: SimpleConversation[];
@@ -84,6 +89,7 @@ export function HelperPage({
   onBooked: () => void;
 }) {
   const { t, intl } = useI18n();
+  const guard = useUnsavedGuard();
   const [booking, setBooking] = useState(startBooking);
   useEffect(() => {
     const target = toMessages ? "nachrichten" : startBooking ? "buchen" : null;
@@ -143,16 +149,23 @@ export function HelperPage({
         {booking ? (
           <div id="buchen" className="scroll-mt-6 space-y-5 pt-4">
             <h3 className="font-brand text-2xl">{t("app.helperPage.newAppointmentWith", { name })}</h3>
-            <BookingForm
-              helperId={id}
-              helperName={name}
-              lastAddress={latestAddress(gigs)}
-              onSent={() => {
-                setBooking(false);
-                onBooked();
-              }}
-            />
-            <BigButton look="plain" onClick={() => setBooking(false)}>
+            {needsCheck ? (
+              <YouthCheckNote helperName={name} />
+            ) : (
+              <BookingForm
+                helperId={id}
+                helperName={name}
+                lastAddress={latestAddress(gigs)}
+                onSent={() => {
+                  setBooking(false);
+                  onBooked();
+                }}
+              />
+            )}
+            <BigButton
+              look="plain"
+              onClick={() => guard(() => setBooking(false), "booking")}
+            >
               {t("app.helperPage.noNewAppointmentAfterAll")}
             </BigButton>
           </div>
@@ -187,7 +200,7 @@ export function HelperPage({
         <p className="text-xl leading-relaxed">
           {t("app.helperPage.inDangerCall")}{" "}<strong>112</strong>{" "}{t("app.helperPage.immediatelyIfBehavedBadlyYou", { name })}
         </p>
-        <div className="[&_button]:min-h-14 [&_button]:border [&_button]:px-6 [&_button]:text-xl">
+        <div className="[&_button]:h-auto [&_button]:min-h-14 [&_button]:max-w-full [&_button]:whitespace-normal [&_button]:border [&_button]:px-4 [&_button]:text-xl [&_button]:[overflow-wrap:anywhere] sm:[&_button]:px-6">
           <SafetyActions
             userId={id}
             userName={name}
@@ -197,7 +210,7 @@ export function HelperPage({
           />
         </div>
         {running && (
-          <div className="[&_button]:min-h-14 [&_button]:border [&_button]:px-6 [&_button]:text-xl [&_h4]:text-xl [&_p]:text-lg">
+          <div className="[&_button]:h-auto [&_button]:min-h-14 [&_button]:max-w-full [&_button]:whitespace-normal [&_button]:border [&_button]:px-4 [&_button]:text-xl [&_button]:[overflow-wrap:anywhere] sm:[&_button]:px-6 [&_h4]:text-xl [&_p]:text-lg">
             <SafetyAbortButton gigId={running.gig.id} onDone={onChanged} />
           </div>
         )}

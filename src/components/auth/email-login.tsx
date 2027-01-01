@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { MailCheck } from "lucide-react";
+import { SecurityCheck, useSecurityCheck } from "@/components/auth/security-check";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
@@ -33,6 +34,7 @@ export function EmailLogin({
   const { t, tm } = useI18n();
   const requestFn = useServerFn(requestEmailLogin);
   const submitFn = useServerFn(submitEmailLoginCode);
+  const check = useSecurityCheck();
   const [sent, setSent] = useState(false);
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
@@ -60,12 +62,13 @@ export function EmailLogin({
     } catch (err) {
       setError(authErrorText(err));
     } finally {
+      check.renew();
       setBusy(false);
     }
   };
   const send = () =>
     run(async () => {
-      await requestFn({ data: { email, ...(next ? { next } : {}) } });
+      await requestFn({ data: { email, check: await check.take(), ...(next ? { next } : {}) } });
       setPause(MAIL_PAUSE_S);
       setAgain(sent);
       setSent(true);
@@ -110,6 +113,7 @@ export function EmailLogin({
           />
           <p className="mt-1 text-sm text-muted-foreground">{t("app.emailLogin.how")}</p>
         </div>
+        <SecurityCheck gate={check} action="login-link" />
         {problem}
         <Button type="submit" size="lg" className="w-full" disabled={busy || pause > 0}>
           {busy ? t("common.loading") : pause ? t("auth.sent.wait", { count: pause }) : t("app.emailLogin.send")}
@@ -162,6 +166,7 @@ export function EmailLogin({
           {busy ? t("common.loading") : t("auth.signin")}
         </Button>
       </form>
+      <SecurityCheck gate={check} action="login-link" quiet />
       <div className="flex flex-col gap-2">
         <Button variant="outline" disabled={busy || pause > 0} onClick={() => void send()}>
           {pause ? t("auth.sent.wait", { count: pause }) : t("auth.sent.again")}

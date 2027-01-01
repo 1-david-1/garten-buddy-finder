@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode } from "react";
+import { useId, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Send } from "lucide-react";
@@ -9,6 +9,7 @@ import {
 import { RememberAddress, useJobAddress } from "@/components/booking/saved-address";
 import { ContractNotice } from "@/components/contract-notice";
 import { AddressFields } from "@/components/simple/address-fields";
+import { goToFirstMissing, Step } from "@/components/simple/form-parts";
 import {
   BigButton,
   cardClass,
@@ -17,6 +18,7 @@ import {
   useNotice,
 } from "@/components/simple/simple-parts";
 import { TimePicker, useBookingInfo } from "@/components/simple/time-picker";
+import { useUnsaved } from "@/components/simple/unsaved";
 import { ServiceIcon } from "@/components/service-icon";
 import { serviceParts } from "@/lib/dashboard-format";
 import {
@@ -28,28 +30,6 @@ import { SERVICE_TYPES } from "@/lib/service-types";
 import { whenInWords } from "@/lib/simple-view";
 import { cn, formatEuros } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n";
-
-export function Step({
-  n,
-  title,
-  children,
-}: {
-  n: number;
-  title: string;
-  children: ReactNode;
-}) {
-  return (
-    <fieldset className="min-w-0 space-y-4">
-      <legend className="flex items-center gap-4 text-2xl font-semibold">
-        <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-primary text-xl text-primary-foreground">
-          {n}
-        </span>
-        {title}
-      </legend>
-      {children}
-    </fieldset>
-  );
-}
 
 /** Einen Helfer bestellen: vier Fragen untereinander wie auf einem Papierformular, am Ende steht alles in einem Satz. */
 export function BookingForm({
@@ -76,6 +56,7 @@ export function BookingForm({
   const { place, setPlace, remember, rememberIfWanted } = useJobAddress({ fallback: lastAddress });
   const [price, setPrice] = useState("");
   const [tried, setTried] = useState(false);
+  const [placeTouched, setPlaceTouched] = useState(false);
 
   const book = useMutation({
     mutationFn: (
@@ -100,6 +81,11 @@ export function BookingForm({
       void queryClient.invalidateQueries({ queryKey: ["helper-booking-info"] });
     },
   });
+  useUnsaved(
+    "booking",
+    (book.status === "idle" || book.status === "error") &&
+      !!(listingId || serviceType || when || price.trim() || placeTouched),
+  );
 
   if (infoQuery.isLoading)
     return <p className="text-xl">{t("app.common.loadingFreeTimes")}</p>;
@@ -129,21 +115,24 @@ export function BookingForm({
   const priceCents = offer ? offer.priceCents : parseEuroToCents(price);
   const work =
     offer?.title ?? (serviceType ? tm(serviceParts(serviceType).name) : "");
-  const missing = !work
-    ? t("app.common.pleaseChooseWhatNeedsTo")
-    : !when
-      ? t("app.bookingForm.pleaseChooseADayAnd")
-      : !isJobAddressComplete(place)
-        ? t("app.common.pleaseFillInStreetHouse")
-        : !priceCents
-          ? t("app.common.pleaseWriteHowMuchYoud")
-          : null;
+  const missing = {
+    work: work ? null : t("app.common.pleaseChooseWhatNeedsTo"),
+    when: when ? null : t("app.bookingForm.pleaseChooseADayAnd"),
+    place: isJobAddressComplete(place)
+      ? null
+      : t("app.common.pleaseFillInStreetHouse"),
+    price: priceCents ? null : t("app.common.pleaseWriteHowMuchYoud"),
+  };
+  const complete = !Object.values(missing).some(Boolean);
 
-  const submit = () => {
+  const submit = (form: HTMLElement) => {
     if (book.isPending) return;
     notify(null);
     setTried(true);
-    if (missing || !when || !priceCents || !isJobAddressComplete(place)) return;
+    if (!work || !when || !priceCents || !isJobAddressComplete(place)) {
+      goToFirstMissing(form);
+      return;
+    }
     book.mutate({
       helperId,
       serviceType: offer?.serviceType ?? serviceType,
@@ -173,10 +162,10 @@ export function BookingForm({
       className={cn(cardClass, "space-y-10 p-5 sm:p-8")}
       onSubmit={(e) => {
         e.preventDefault();
-        submit();
+        submit(e.currentTarget);
       }}
     >
-      <Step n={1} title={t("app.common.whatNeedsToBeDone")}>
+      <Step n={1} title={t("app.common.whatNeedsToBeDone")} missing={tried ? missing.work : null}>
         <div className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(min(100%,16rem),1fr))]">
           {offers.length > 0
             ? offers.map((s) => (
@@ -209,38 +198,41 @@ export function BookingForm({
                     onClick={() => setServiceType(s.value)}
                   >
                     <ServiceIcon type={s.value} className="size-10" />
-                    {name}
+                    <span className="min-w-0 hyphens-auto [overflow-wrap:anywhere]">{name}</span>
                   </button>
                 );
               })}
         </div>
       </Step>
 
-      <Step n={2} title={t("app.bookingForm.onWhichDay")}>
+      <Step n={2} title={t("app.bookingForm.onWhichDay")} missing={tried ? missing.when : null}>
         <TimePicker info={info} value={when} onChange={setWhen} />
       </Step>
 
-      <Step n={3} title={t("app.common.whereIsTheWork")}>
+      <Step n={3} title={t("app.common.whereIsTheWork")} missing={tried ? missing.place : null}>
         <AddressFields
           place={place}
-          onChange={setPlace}
+          onChange={(next) => {
+            setPlace(next);
+            setPlaceTouched(true);
+          }}
           hint={t("app.bookingForm.onlySeesYourStreetAfter", { helperName })}
         />
         <RememberAddress {...remember} big />
       </Step>
 
       {offers.length === 0 && (
-        <Step n={4} title={t("app.common.howMuchWouldYouLike")}>
+        <Step n={4} title={t("app.common.howMuchWouldYouLike")} missing={tried ? missing.price : null}>
           <label htmlFor={`${id}-price`} className="block text-xl">
             {t("app.common.forTheWholeJobIn")}
           </label>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <input
               id={`${id}-price`}
               value={price}
               inputMode="decimal"
               onChange={(e) => setPrice(e.target.value)}
-              className={cn(fieldClass, "w-40")}
+              className={cn(fieldClass, "w-40 max-w-full")}
             />
             <span className="text-2xl font-semibold">{t("app.bookingForm.euros")}</span>
           </div>
@@ -248,7 +240,7 @@ export function BookingForm({
       )}
 
       <div className="space-y-5 border-t border-border pt-8">
-        {!missing && when && priceCents && (
+        {complete && when && priceCents && (
           <p className="text-2xl leading-snug">
             {t("app.bookingForm.youreAskingToCome", { helperName })}{" "}<strong>{whenInWords(when, undefined, intl)}</strong>{" "}{t("app.bookingForm.work")}{" "}<strong>{work}</strong>{t("app.bookingForm.place")}{" "}
             <strong>{place.address}</strong>{t("app.bookingForm.youPay")}{" "}
@@ -258,14 +250,11 @@ export function BookingForm({
         <div className="[&_p]:text-lg">
           <ContractNotice partner="helper" />
         </div>
-        {/* Sagt genau, was noch fehlt, und verschwindet von selbst, sobald es ausgefüllt ist */}
-        <div role="alert">
-          {tried && missing && (
-            <p className="rounded-2xl bg-destructive px-5 py-4 text-xl font-semibold text-destructive-foreground">
-              {missing}
-            </p>
-          )}
-        </div>
+        {tried && !complete && (
+          <p className="text-xl font-semibold text-destructive">
+            {t("app.simpleView.somethingMissing")}
+          </p>
+        )}
         <BigButton
           type="submit"
           disabled={book.isPending}

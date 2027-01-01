@@ -8,6 +8,7 @@ import {
   Euro,
   MessageSquare,
   Star,
+  Users,
   X,
 } from "lucide-react";
 import { ContractNotice } from "@/components/contract-notice";
@@ -23,6 +24,7 @@ import {
   useNotice,
 } from "@/components/simple/simple-parts";
 import { TimePicker, useBookingInfo } from "@/components/simple/time-picker";
+import { YouthCheckNote } from "@/components/simple/youth-check-note";
 import { TrustBadge } from "@/components/trust-badge";
 import {
   cancelGig,
@@ -38,9 +40,11 @@ import {
 import { parseEuroToCents } from "@/lib/money";
 import { createReview } from "@/lib/reviews.functions";
 import {
+  brokenOff,
   plainTitle,
   simpleProgress,
   whenInWords,
+  type Missed,
   type SimpleBid,
   type SimpleStep,
 } from "@/lib/simple-view";
@@ -74,18 +78,82 @@ export const CANCEL_REASONS = [
   "Etwas anderes",
 ];
 
+/** Vorschlag für einen neuen Termin: der andere hat ihn gemacht oder man selbst. Gleich für Auftraggeber und Helfer. */
+export function ProposalBox({
+  proposal,
+  name,
+  scheduledAt,
+  move,
+}: {
+  proposal: { id: string; newScheduledAt: string; mine: boolean };
+  /** Mit wem der Termin vereinbart ist */
+  name: string;
+  scheduledAt: string | null;
+  move: Pick<ReturnType<typeof useReschedule>, "respond" | "withdraw" | "pending">;
+}) {
+  const { t, intl } = useI18n();
+  return proposal.mine ? (
+        <div className="space-y-4 rounded-2xl border border-border p-5">
+          <p className="text-xl">
+            {t("app.jobCards.youSuggested")}{" "}<strong>{whenInWords(proposal.newScheduledAt, undefined, intl)}</strong>{" "}{t("app.jobCards.stillHasToAnswer", { helperName: name })}
+            {scheduledAt && t("app.jobCards.untilThenTheOldAppointment")}
+          </p>
+          <BigButton
+            look="plain"
+            disabled={move.pending}
+            onClick={() => move.withdraw.mutate(proposal.id)}
+          >
+            {t("app.jobCards.withdrawSuggestion")}
+          </BigButton>
+        </div>
+  ) : (
+        <div className="space-y-4 rounded-2xl border border-warning-line bg-warning-soft p-5">
+          <p className="text-xl">
+            {t("app.jobCards.suggestsANewAppointment", { helperName: name })}{" "}
+            <strong>{whenInWords(proposal.newScheduledAt, undefined, intl)}</strong>.
+            {scheduledAt &&
+              ` ${t("app.jobCards.before", { when: whenInWords(scheduledAt, undefined, intl) })}`}
+          </p>
+          <div className="flex flex-col gap-4 sm:flex-row sm:flex-wrap">
+            <BigButton
+              disabled={move.pending}
+              onClick={() =>
+                move.respond.mutate({ proposalId: proposal.id, accept: true })
+              }
+            >
+              <Check aria-hidden className="size-6" />
+              {t("app.jobCards.acceptNewAppointment")}
+            </BigButton>
+            <BigButton
+              look="danger"
+              disabled={move.pending}
+              onClick={() =>
+                move.respond.mutate({ proposalId: proposal.id, accept: false })
+              }
+            >
+              <X aria-hidden className="size-6" />
+              {t("app.common.decline")}
+            </BigButton>
+          </div>
+        </div>
+  );
+}
+
 /** Ein laufender Auftrag: links das Kalenderblatt, rechts ein Satz und genau ein Hauptknopf. */
 export function JobCard({
   gig,
   step,
   helperName,
   onMessage,
+  onOther,
 }: {
   gig: MyGig;
   step: SimpleStep;
   helperName: string;
   /** Nur in der Liste aller Termine: führt zu den Nachrichten mit diesem Helfer */
   onMessage?: () => void;
+  /** Führt zur Auswahl, wenn dieser Helfer nicht geantwortet hat */
+  onOther?: () => void;
 }) {
   const { t, tm, intl } = useI18n();
   const notify = useNotice();
@@ -181,9 +249,12 @@ export function JobCard({
 
   const title = tm(plainTitle(gig.title));
   const price = formatEuros(gig.budget_cents, intl);
+  // Noch nicht zugesagt: Dann wird eine Anfrage zurückgezogen, kein Termin abgesagt.
+  const requested = step === "waiting" || step === "unanswered";
   const headline = {
     planned: t("app.jobCards.isComing", { helperName, x: gig.scheduled_at ? whenInWords(gig.scheduled_at, undefined, intl) : "" }),
     waiting: t("app.jobCards.youveAskedTheyHaventAccepted", { helperName }),
+    unanswered: t("app.simpleView.unansweredTitle", { helperName }),
     date: t("app.jobCards.whenShouldCome", { helperName }),
     finish: t("app.jobCards.isTheWorkFinished"),
     pay: t("app.jobCards.haveYouPaid", { helperName }),
@@ -204,6 +275,11 @@ export function JobCard({
           {step === "waiting" && gig.scheduled_at && (
             <p className="text-xl">
               {t("app.jobCards.requestedAppointmentYouDontHave", { scheduledat: whenInWords(gig.scheduled_at, undefined, intl) })}
+            </p>
+          )}
+          {step === "unanswered" && gig.scheduled_at && (
+            <p className="text-xl">
+              {t("app.simpleView.unansweredText", { when: whenInWords(gig.scheduled_at, undefined, intl) })}
             </p>
           )}
           {step === "planned" && (
@@ -228,51 +304,13 @@ export function JobCard({
 
       <Progress done={simpleProgress(step, gig.status)} />
 
-      {proposal && !proposal.mine && (
-        <div className="space-y-4 rounded-2xl border border-warning-line bg-warning-soft p-5">
-          <p className="text-xl">
-            {t("app.jobCards.suggestsANewAppointment", { helperName })}{" "}
-            <strong>{whenInWords(proposal.newScheduledAt, undefined, intl)}</strong>.
-            {gig.scheduled_at &&
-              ` ${t("app.jobCards.before", { when: whenInWords(gig.scheduled_at, undefined, intl) })}`}
-          </p>
-          <div className="flex flex-col gap-4 sm:flex-row sm:flex-wrap">
-            <BigButton
-              disabled={move.pending}
-              onClick={() =>
-                move.respond.mutate({ proposalId: proposal.id, accept: true })
-              }
-            >
-              <Check aria-hidden className="size-6" />
-              {t("app.jobCards.acceptNewAppointment")}
-            </BigButton>
-            <BigButton
-              look="danger"
-              disabled={move.pending}
-              onClick={() =>
-                move.respond.mutate({ proposalId: proposal.id, accept: false })
-              }
-            >
-              <X aria-hidden className="size-6" />
-              {t("app.common.decline")}
-            </BigButton>
-          </div>
-        </div>
-      )}
-      {proposal?.mine && (
-        <div className="space-y-4 rounded-2xl border border-border p-5">
-          <p className="text-xl">
-            {t("app.jobCards.youSuggested")}{" "}<strong>{whenInWords(proposal.newScheduledAt, undefined, intl)}</strong>{" "}{t("app.jobCards.stillHasToAnswer", { helperName })}
-            {gig.scheduled_at && t("app.jobCards.untilThenTheOldAppointment")}
-          </p>
-          <BigButton
-            look="plain"
-            disabled={move.pending}
-            onClick={() => move.withdraw.mutate(proposal.id)}
-          >
-            {t("app.jobCards.withdrawSuggestion")}
-          </BigButton>
-        </div>
+      {proposal && (
+        <ProposalBox
+          proposal={proposal}
+          name={helperName}
+          scheduledAt={gig.scheduled_at}
+          move={move}
+        />
       )}
       {moving && movable && (
         <div className="space-y-5">
@@ -340,10 +378,19 @@ export function JobCard({
             {t("app.jobCards.theWorkIsAlreadyFinished")}
           </BigButton>
         )}
-        {step === "waiting" && (
-          <BigButton look="plain" onClick={() => setChanging(!changing)}>
+        {(step === "waiting" || (step === "unanswered" && !changing)) && (
+          <BigButton
+            look={step === "waiting" ? "plain" : "main"}
+            onClick={() => setChanging(!changing)}
+          >
             <CalendarClock aria-hidden className="size-6" />
             {changing ? t("app.common.keepAppointmentAfterAll") : t("app.jobCards.chooseAnotherDay")}
+          </BigButton>
+        )}
+        {step === "unanswered" && onOther && (
+          <BigButton look="plain" onClick={onOther}>
+            <Users aria-hidden className="size-6" />
+            {t("app.simpleView.findSomeoneElse")}
           </BigButton>
         )}
         {movable && (
@@ -361,7 +408,7 @@ export function JobCard({
         {step !== "pay" && (
           <BigButton look="danger" onClick={() => setAsking("cancel")}>
             <X aria-hidden className="size-6" />
-            {step === "waiting" ? t("app.jobCards.withdrawRequest") : t("app.common.cancel2")}
+            {requested ? t("app.jobCards.withdrawRequest") : t("app.common.cancel2")}
           </BigButton>
         )}
       </div>
@@ -378,12 +425,12 @@ export function JobCard({
       <AskFirst
         open={asking === "cancel"}
         title={
-          step === "waiting"
+          requested
             ? t("app.jobCards.wouldYouLikeToWithdraw")
             : t("app.jobCards.doYouReallyWantTo")
         }
         text={t("app.jobCards.willBeToldRightAway", { helperName })}
-        yes={step === "waiting" ? t("app.common.yesWithdraw") : t("app.jobCards.yesCancel")}
+        yes={requested ? t("app.common.yesWithdraw") : t("app.jobCards.yesCancel")}
         no={t("app.common.noGoBack")}
         danger
         pending={cancel.isPending}
@@ -421,6 +468,56 @@ export function JobCard({
           )}
         </div>
       </AskFirst>
+    </article>
+  );
+}
+
+/** Ein Termin, der ausfällt. Bleibt stehen, bis jemand ihn gelesen hat. */
+export function MissedJobCard({
+  missed: { gig, helperName, stillPosted },
+  onSeen,
+  onOther,
+}: {
+  missed: Missed<MyGig>;
+  onSeen: () => void;
+  onOther: () => void;
+}) {
+  const { t, tm, intl } = useI18n();
+  return (
+    <article
+      className={cn(cardClass, "space-y-5 border-warning-line bg-warning-soft p-5 sm:p-7")}
+    >
+      <h3 className="font-brand text-3xl leading-tight">
+        {stillPosted
+          ? t("app.simpleView.droppedOutTitle", {
+              helperName: helperName || t("app.simpleView.aHelper"),
+            })
+          : brokenOff(gig)
+            ? t("app.simpleView.brokenOffTitle")
+            : helperName
+              ? t("app.simpleView.cancelledTitle", { helperName })
+              : t("app.simpleView.cancelledTitleNoName")}
+      </h3>
+      <p className="text-xl">
+        <strong>{tm(plainTitle(gig.title))}</strong>
+        {gig.scheduled_at && ` ${whenInWords(gig.scheduled_at, undefined, intl)}`}
+      </p>
+      {stillPosted && (
+        <p className="text-xl">
+          {t(
+            gig.scheduled_at && new Date(gig.scheduled_at) <= new Date()
+              ? "app.simpleView.droppedOutLate"
+              : "app.simpleView.droppedOutText",
+          )}
+        </p>
+      )}
+      <div className="flex flex-col gap-4 sm:flex-row sm:flex-wrap">
+        <BigButton onClick={onOther}>{t("app.simpleView.findSomeoneElse")}</BigButton>
+        <BigButton look="plain" onClick={onSeen}>
+          <Check aria-hidden className="size-6" />
+          {t("app.simpleView.understood")}
+        </BigButton>
+      </div>
     </article>
   );
 }
@@ -515,22 +612,30 @@ export function OfferCard({ bid }: { bid: SimpleBid }) {
       )}
       {!bid.waiting && (
         <>
-          <div className="[&_p]:text-lg">
-            <ContractNotice partner="helper" />
-          </div>
+          {bid.needsCheck ? (
+            <YouthCheckNote helperName={bid.helperName} />
+          ) : (
+            <div className="[&_p]:text-lg">
+              <ContractNotice partner="helper" />
+            </div>
+          )}
           <div className="flex flex-col gap-4 sm:flex-row sm:flex-wrap">
-            <BigButton onClick={() => setAsking("yes")}>
-              <Check aria-hidden className="size-6" />
-              {t("app.jobCards.yesAccept")}
-            </BigButton>
+            {!bid.needsCheck && (
+              <BigButton onClick={() => setAsking("yes")}>
+                <Check aria-hidden className="size-6" />
+                {t("app.jobCards.yesAccept")}
+              </BigButton>
+            )}
             <BigButton look="danger" onClick={() => setAsking("no")}>
               <X aria-hidden className="size-6" />
               {t("app.jobCards.noThankYou")}
             </BigButton>
-            <BigButton look="plain" onClick={() => setCountering(!countering)}>
-              <Euro aria-hidden className="size-6" />
-              {t("app.jobCards.suggestAnotherPrice")}
-            </BigButton>
+            {!bid.needsCheck && (
+              <BigButton look="plain" onClick={() => setCountering(!countering)}>
+                <Euro aria-hidden className="size-6" />
+                {t("app.jobCards.suggestAnotherPrice")}
+              </BigButton>
+            )}
           </div>
           {countering && (
             <form
@@ -546,7 +651,7 @@ export function OfferCard({ bid }: { bid: SimpleBid }) {
                   value={counterText}
                   inputMode="decimal"
                   onChange={(e) => setCounterText(e.target.value)}
-                  className={cn(fieldClass, "mt-2 w-40")}
+                  className={cn(fieldClass, "mt-2 w-40 max-w-full")}
                 />
               </label>
               <BigButton type="submit" disabled={counter.isPending}>
@@ -587,6 +692,94 @@ const STAR_WORDS = [
   "app.jobCards.veryGood",
 ];
 
+/** Die Frage „Wie war es?“ mit fünf Sternen. Gleich für Auftraggeber und Helfer. */
+export function ReviewForm({
+  gigId,
+  name,
+  onDone,
+}: {
+  gigId: string;
+  name: string;
+  onDone: () => void;
+}) {
+  const { t, tm } = useI18n();
+  const notify = useNotice();
+  const reviewFn = useServerFn(createReview);
+  const [stars, setStars] = useState(0);
+  const [comment, setComment] = useState("");
+  const review = useMutation({
+    mutationFn: () =>
+      reviewFn({
+        data: { gigId, rating: stars, comment: comment.trim() },
+      }),
+    onSuccess: () =>
+      notify({ tone: "good", text: t("app.jobCards.thankYouYourReviewHas") }),
+    onError: (e) => notify({ tone: "bad", text: problemText(e, t, tm) }),
+    onSettled: onDone,
+  });
+
+  return (
+    <div className="space-y-4">
+      <p id={`stars-${gigId}`} className="text-xl">
+        {t("app.jobCards.howWasItWith", { helperName: name })}
+      </p>
+      <div
+        role="group"
+        aria-labelledby={`stars-${gigId}`}
+        className="flex flex-wrap items-center gap-2"
+      >
+        {STAR_WORDS.map((word, i) => (
+          <button
+            key={word}
+            type="button"
+            aria-pressed={stars === i + 1}
+            aria-label={t("app.jobCards.of5Stars", { x: i + 1, word: t(word) })}
+            onClick={() => setStars(i + 1)}
+            className="flex size-14 items-center justify-center rounded-2xl border border-input bg-secondary/60 hover:bg-accent"
+          >
+            <Star
+              aria-hidden
+              className={cn(
+                "size-8",
+                i < stars
+                  ? "fill-star text-star"
+                  : "text-muted-foreground",
+              )}
+            />
+          </button>
+        ))}
+        {stars > 0 && (
+          <span className="pl-2 text-xl font-semibold">
+            {t(STAR_WORDS[stars - 1])}
+          </span>
+        )}
+      </div>
+      {stars > 0 && (
+        <>
+          <label className="block text-xl">
+            {t("app.jobCards.wouldYouLikeToWrite")}
+            <textarea
+              rows={2}
+              maxLength={2000}
+              value={comment}
+              onChange={(e) => setComment(e.target.value)}
+              className={`${fieldClass} mt-2`}
+            />
+          </label>
+          <BigButton
+            disabled={review.isPending}
+            onClick={() => review.mutate()}
+          >
+            {review.isPending
+              ? t("app.common.saving")
+              : t("app.jobCards.sendReview")}
+          </BigButton>
+        </>
+      )}
+    </div>
+  );
+}
+
 /** Eine erledigte Arbeit - mit der Frage "Wie war es?", solange noch keine Bewertung da ist. */
 export function PastJob({
   gig,
@@ -597,23 +790,8 @@ export function PastJob({
   step: SimpleStep;
   helperName: string;
 }) {
-  const { t, tm, intl } = useI18n();
-  const notify = useNotice();
+  const { tm, intl } = useI18n();
   const refresh = useRefresh();
-  const reviewFn = useServerFn(createReview);
-  const [stars, setStars] = useState(0);
-  const [comment, setComment] = useState("");
-  const review = useMutation({
-    mutationFn: () =>
-      reviewFn({
-        data: { gigId: gig.id, rating: stars, comment: comment.trim() },
-      }),
-    onSuccess: () =>
-      notify({ tone: "good", text: t("app.jobCards.thankYouYourReviewHas") }),
-    onError: (e) => notify({ tone: "bad", text: problemText(e, t, tm) }),
-    onSettled: refresh,
-  });
-
   return (
     <li className="space-y-4 py-5">
       <p className="text-xl">
@@ -622,64 +800,7 @@ export function PastJob({
         {formatEuros(gig.budget_cents, intl)}
       </p>
       {step === "review" && (
-        <div className="space-y-4">
-          <p id={`stars-${gig.id}`} className="text-xl">
-            {t("app.jobCards.howWasItWith", { helperName })}
-          </p>
-          <div
-            role="group"
-            aria-labelledby={`stars-${gig.id}`}
-            className="flex flex-wrap items-center gap-2"
-          >
-            {STAR_WORDS.map((word, i) => (
-              <button
-                key={word}
-                type="button"
-                aria-pressed={stars === i + 1}
-                aria-label={t("app.jobCards.of5Stars", { x: i + 1, word: t(word) })}
-                onClick={() => setStars(i + 1)}
-                className="flex size-14 items-center justify-center rounded-2xl border border-input bg-secondary/60 hover:bg-accent"
-              >
-                <Star
-                  aria-hidden
-                  className={cn(
-                    "size-8",
-                    i < stars
-                      ? "fill-star text-star"
-                      : "text-muted-foreground",
-                  )}
-                />
-              </button>
-            ))}
-            {stars > 0 && (
-              <span className="pl-2 text-xl font-semibold">
-                {t(STAR_WORDS[stars - 1])}
-              </span>
-            )}
-          </div>
-          {stars > 0 && (
-            <>
-              <label className="block text-xl">
-                {t("app.jobCards.wouldYouLikeToWrite")}
-                <textarea
-                  rows={2}
-                  maxLength={2000}
-                  value={comment}
-                  onChange={(e) => setComment(e.target.value)}
-                  className={`${fieldClass} mt-2`}
-                />
-              </label>
-              <BigButton
-                disabled={review.isPending}
-                onClick={() => review.mutate()}
-              >
-                {review.isPending
-                  ? t("app.common.saving")
-                  : t("app.jobCards.sendReview")}
-              </BigButton>
-            </>
-          )}
-        </div>
+        <ReviewForm gigId={gig.id} name={helperName} onDone={refresh} />
       )}
     </li>
   );
