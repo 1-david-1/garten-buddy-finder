@@ -245,6 +245,7 @@ export function VerificationCard() {
                 {showIdForm ? (
                   <div className="space-y-3">
                     <IdentityDocumentForm
+                      allowFace={data.kind === "customer"}
                       onSubmitted={() => {
                         setShowIdForm(false);
                         refresh();

@@ -1,10 +1,10 @@
-import { ChevronDown } from "lucide-react";
+import { Check, ChevronDown } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { END, FILM } from "@/components/landing/garden-film";
 import { STARTS } from "@/components/landing/garden-path";
 import { GardenImage } from "@/components/landing/garden-image";
 import { useGardenCanvas } from "@/components/landing/use-garden-canvas";
-import { onScroll } from "@/components/landing/scroll";
+import { EDGE, onScroll } from "@/components/landing/scroll";
 import { useDaytime } from "@/lib/daytime";
 import { useI18n } from "@/lib/i18n";
 import { flyLogo, flyLogoToNextPage, measureWordmark, takeLogo } from "@/lib/logo-flight";
@@ -19,6 +19,15 @@ import { useTheme } from "@/lib/theme";
  */
 
 const STEPS = [1, 2, 3, 4];
+/** Jeder Schritt hat seine eigene Kartenfarbe: So fällt auf, dass das Scrollen weitergeführt hat. */
+const LOOKS = ["bg-[#ffd84d]", "bg-[#f4b0bb]", "bg-[#d9f0dc]", "bg-[#bfe3ea]"];
+/** Arbeiten im dritten Schritt: Sie haken sich ab, sobald der Helfer damit fertig ist (Ort in der Geschichte). */
+const TASKS = [
+  { key: "leaves", done: STARTS.back },
+  { key: "lawn", done: STARTS.fetch },
+  { key: "bed", done: STARTS.hedge },
+  { key: "hedge", done: STARTS.home },
+] as const;
 
 /** Drehbuch: Scrollweg in Bildschirmhöhen (Prozent), Textabschnitt (0 = Begrüßung, 1 bis 4 = Schritte), Ort in der Geschichte am Ende */
 const SCRIPT: [scroll: number, part: number, place: number][] = [
@@ -42,8 +51,24 @@ const SCRIPT: [scroll: number, part: number, place: number][] = [
 ];
 /** Gesamter Scrollweg; .stage in styles.css ist eine Bildschirmhöhe länger. */
 const SCROLL = SCRIPT.reduce((sum, [scroll]) => sum + scroll, 0);
-/** Bis hierhin scrollt ein Tipp auf das Schild am Anfang: Der Helfer kommt gerade. */
-const FIRST_STOP = (10 + 15 + 50 + 24) / SCROLL;
+/** Scrollweg, nach dem die Einträge des Drehbuchs erreicht sind, auf die es ankommt */
+const scrollUntil = (reached: (part: number, place: number) => boolean) => {
+  const i = SCRIPT.findIndex(([, part, place]) => reached(part, place));
+  return SCRIPT.slice(0, i).reduce((sum, [scroll]) => sum + scroll, 0);
+};
+/** Beginn der Schritte 1 bis 4, am Ende der ganze Scrollweg */
+const PART_STARTS = [...STEPS.map((n) => scrollUntil((part) => part === n)), SCROLL];
+/** Hier hält ein Tipp auf "Weiter": Der Helfer kommt, dann nach jeder fertigen Arbeit, zum Schluss der fertige Garten. */
+const HALTS = [10 + 15 + 50 + 24, ...TASKS.map(({ done }) => scrollUntil((_, place) => place > done) + 2), SCROLL - 15];
+
+/** Füllung der Fortschrittsleiste (0 bis 1): Beginnt ein Schritt, ist genau seine Nummer erreicht. */
+function railAt(p: number) {
+  const at = Math.min(1, p) * SCROLL;
+  const n = PART_STARTS.filter((start) => start <= at).length - 1;
+  if (n < 0) return 0;
+  if (n >= STEPS.length - 1) return 1;
+  return (n + (at - PART_STARTS[n]) / (PART_STARTS[n + 1] - PART_STARTS[n])) / (STEPS.length - 1);
+}
 
 /** Scrollweg (0 bis 1) zu Textabschnitt und Ort in der Geschichte */
 function sceneAt(p: number) {
@@ -86,7 +111,8 @@ export function GardenStage({
   const time = theme === "dark" ? "night" : daytime;
   const root = useRef<HTMLElement>(null);
   const word = useRef<HTMLParagraphElement>(null);
-  const [scene, setScene] = useState({ part: 0, wild: true, thanks: false });
+  const [scene, setScene] = useState({ part: 0, wild: true, thanks: false, done: 0 });
+  const rail = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(false);
   const { canvas, drawn, goTo } = useGardenCanvas(time, active);
 
@@ -148,25 +174,43 @@ export function GardenStage({
       const el = root.current;
       if (!el) return;
       const { from, way } = track(el);
-      const next = calm.matches ? { part: 0, place: END } : sceneAt(way > 0 ? Math.max(0, window.scrollY - from) / way : 0);
+      const p = way > 0 ? Math.max(0, window.scrollY - from) / way : 0;
+      const next = calm.matches ? { part: 0, place: END } : sceneAt(p);
+      rail.current?.style.setProperty("--p", String(railAt(p)));
       goTo(next.place);
       const wild = next.part <= 1 && !calm.matches;
       const thanks = next.place > FILM && !calm.matches;
+      const done = TASKS.filter((task) => next.place >= task.done).length;
       setScene((old) =>
-        old.part === next.part && old.wild === wild && old.thanks === thanks ? old : { part: next.part, wild, thanks },
+        old.part === next.part && old.wild === wild && old.thanks === thanks && old.done === done
+          ? old
+          : { part: next.part, wild, thanks, done },
       );
     });
   }, [goTo]);
 
-  const start = () => {
+  const scrollTo = (at: number) => {
     const el = root.current;
     if (!el) return;
     const { from, way } = track(el);
-    window.scrollTo({ top: from + FIRST_STOP * way, behavior: "smooth" });
+    window.scrollTo({ top: from + (at / SCROLL) * way, behavior: "smooth" });
+  };
+  /** Zum nächsten Halt; nach dem letzten geht es unter der Bühne weiter. */
+  const next = () => {
+    const el = root.current;
+    if (!el) return;
+    const { from, way } = track(el);
+    const at = ((window.scrollY - from) / way) * SCROLL;
+    const halt = HALTS.find((h) => h > at + 3);
+    if (halt !== undefined) scrollTo(halt);
+    else window.scrollTo({ top: from + el.offsetHeight, behavior: "smooth" });
   };
 
   const caption = (part: number) =>
-    `col-start-1 row-start-1 self-end transition-opacity duration-300 motion-reduce:transition-none ${scene.part === part ? "" : "pointer-events-none opacity-0"}`;
+    `col-start-1 row-start-1 ${part === 0 ? "self-end" : "self-start"} transition-[opacity,translate] duration-300 ease-out motion-reduce:transition-none ${
+      // Die Karten ziehen in Scrollrichtung durch: Die nächste kommt von unten, die alte geht nach oben weg.
+      scene.part === part ? "" : `pointer-events-none opacity-0 ${scene.part < part ? "translate-y-14" : "-translate-y-14"}`
+    }`;
 
   return (
     <section ref={root} data-daytime={daytime} className="stage relative">
@@ -199,7 +243,7 @@ export function GardenStage({
             <span className={`stage-thanks ${scene.thanks ? "" : "opacity-0"}`}>{t("lp.thanks")}</span>
           </div>
           {/* Nur ganz am Anfang: Wer das Scrollen nicht gewohnt ist, sieht hier, wie es weitergeht, oder tippt einfach drauf. */}
-          <button type="button" onClick={start} className={`scroll-hint ${scene.part === 0 ? "" : "invisible opacity-0"}`}>
+          <button type="button" onClick={next} className={`scroll-hint ${scene.part === 0 ? "" : "invisible opacity-0"}`}>
             {t("lp.scroll")}
             <span aria-hidden="true">
               <ChevronDown strokeWidth={3.5} />
@@ -208,17 +252,55 @@ export function GardenStage({
         </div>
 
         <div className="stage-text">
-          {/* Alle Texte liegen übereinander und bleiben für Vorleseprogramme lesbar, zu sehen ist immer nur einer. */}
-          <div className="grid">
-            <div className={caption(0)}>{intro}</div>
-            {STEPS.map((n) => (
-              <div key={n} className={`${caption(n)} motion-reduce:hidden`}>
-                <h2 className="plate text-2xl lg:text-3xl">
-                  <span>{t(`lp.steps.${n}.title`)}</span>
-                </h2>
-                <p className="mt-3 leading-relaxed text-muted-foreground lg:text-lg">{t(`lp.steps.${n}.body`)}</p>
+          <div>
+            {/* Ab dem ersten Schritt: wie weit die Geschichte ist und dass es durch Scrollen weitergeht. Die Füllung folgt dem Scrollen (--p). */}
+            <div className={`stage-rail motion-reduce:hidden ${scene.part === 0 ? "invisible opacity-0" : ""}`}>
+              <div ref={rail} className="rail">
+                {STEPS.map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    aria-label={`${n}: ${t(`lp.steps.${n}.title`)}`}
+                    aria-current={scene.part === n ? "step" : undefined}
+                    data-reached={scene.part >= n}
+                    onClick={() => scrollTo(n === 4 ? HALTS[HALTS.length - 1] : PART_STARTS[n - 1] + 4)}
+                  >
+                    <span>{scene.part > n ? <Check strokeWidth={3.5} aria-hidden="true" /> : n}</span>
+                  </button>
+                ))}
               </div>
-            ))}
+              <button type="button" onClick={next} className="rail-next">
+                {t("lp.scroll.next")}
+                <ChevronDown strokeWidth={3.5} aria-hidden="true" />
+              </button>
+            </div>
+            {/* Alle Texte liegen übereinander und bleiben für Vorleseprogramme lesbar, zu sehen ist immer nur einer. */}
+            <div className="grid">
+              <div className={caption(0)}>{intro}</div>
+              {STEPS.map((n) => (
+                <div key={n} className={`${caption(n)} motion-reduce:hidden`}>
+                  <div className={`stage-card rounded-2xl px-4 py-3 text-[#16241b] lg:px-5 lg:py-4 ${EDGE} ${LOOKS[n - 1]}`}>
+                    <h2 className="font-brand text-[1.375rem] font-extrabold leading-tight lg:text-[1.625rem]">{t(`lp.steps.${n}.title`)}</h2>
+                    <p className="mt-1 text-[0.9375rem] leading-snug lg:text-base">{t(`lp.steps.${n}.body`)}</p>
+                    {n === 3 && (
+                      <ul className="mt-2 flex flex-wrap gap-1.5">
+                        {TASKS.map(({ key }, i) => (
+                          <li
+                            key={key}
+                            className={`flex items-center gap-1 rounded-full border-2 border-[#16241b] px-2 py-0.5 text-[0.8125rem] font-semibold leading-tight transition-colors duration-300 ${
+                              i < scene.done ? "bg-[#16241b] text-white" : i === scene.done ? "bg-[#ffd84d]" : "bg-white"
+                            }`}
+                          >
+                            {i < scene.done && <Check className="size-3.5" strokeWidth={4} aria-hidden="true" />}
+                            {t(`lp.task.${key}`)}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
           <div className="stage-actions">{actions}</div>
         </div>

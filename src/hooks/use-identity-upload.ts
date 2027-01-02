@@ -2,12 +2,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { ID_CONSENT_VERSION } from "@/lib/consent-texts";
+import { FACE_CONSENT_VERSION, ID_CONSENT_VERSION } from "@/lib/consent-texts";
+import { FACE_DOC_KEY, idWatermarkText } from "@/lib/id-check";
 import {
   ImageValidationError,
   UPLOAD_EXT,
   UPLOAD_MIME,
   assertImageFile,
+  prepareImageForUpload,
 } from "@/lib/image-upload";
 import {
   IDENTITY_DOC_BUCKET,
@@ -18,6 +20,26 @@ import {
 import { useI18n } from "@/lib/i18n";
 
 export const ID_PHOTO_MAX_BYTES = 10 * 1024 * 1024;
+
+type Photo = { file: File; url: string };
+
+/** Fertiges Bild samt Vorschau-URL (nur im Browser). Die URL wird beim Wechsel und beim Verlassen der Seite freigegeben. */
+function usePhoto() {
+  const [photo, setPhoto] = useState<Photo | null>(null);
+  const urlRef = useRef<string | null>(null);
+  const replace = useCallback((file: File | null) => {
+    if (urlRef.current) URL.revokeObjectURL(urlRef.current);
+    urlRef.current = file ? URL.createObjectURL(file) : null;
+    setPhoto(file && urlRef.current ? { file, url: urlRef.current } : null);
+  }, []);
+  useEffect(
+    () => () => {
+      if (urlRef.current) URL.revokeObjectURL(urlRef.current);
+    },
+    [],
+  );
+  return [photo, replace] as const;
+}
 
 /** Ablauf der Ausweisprüfung (Prüfcode, Foto, Hochladen) für das Formular im Profil und die Seite in der einfachen Ansicht. */
 export function useIdentityUpload({
@@ -31,44 +53,41 @@ export function useIdentityUpload({
   const requestFn = useServerFn(requestIdentityVerification);
   const codeFn = useServerFn(getMyIdCheckCode);
   const codeQuery = useQuery({ queryKey: ["my-id-check-code"], queryFn: () => codeFn(), staleTime: 0 });
-  // Gewähltes Foto samt Vorschau-URL (nur im Browser, wird nach dem Wechsel wieder freigegeben)
-  const [picked, setPicked] = useState<{ file: File; url: string } | null>(null);
+  const [picked, replacePicked] = usePhoto();
+  // Freiwilliges Gesichtsbild für Auftraggeber und Eltern
+  const [withFace, setWithFace] = useState(false);
+  const [face, replaceFace] = usePhoto();
   // Frisch gewähltes Original: bleibt im Browser, bis es geschwärzt und als Kopie gekennzeichnet ist
   const [original, setOriginal] = useState<File | null>(null);
-  const pickedUrlRef = useRef<string | null>(null);
-
-  const replacePicked = useCallback((next: { file: File; url: string } | null) => {
-    if (pickedUrlRef.current) URL.revokeObjectURL(pickedUrlRef.current);
-    pickedUrlRef.current = next?.url ?? null;
-    setPicked(next);
-  }, []);
-
-  // Beim Verlassen der Seite die Vorschau-URL freigeben
-  useEffect(
-    () => () => {
-      if (pickedUrlRef.current) URL.revokeObjectURL(pickedUrlRef.current);
-    },
-    [],
-  );
 
   const submit = useMutation({
     mutationFn: async (note: string) => {
       const { data: auth } = await supabase.auth.getUser();
       const uid = auth.user?.id;
       const file = picked?.file;
-      if (!uid || !file) throw new Error("Bitte melde dich erneut an.");
+      if (!uid || !file || (withFace && !face)) throw new Error("Bitte melde dich erneut an.");
 
       // `file` ist schon das fertige Bild aus dem Schwärzungs-Dialog: neu erzeugt (ohne EXIF), geschwärzt, als Kopie gekennzeichnet.
       const submissionId = crypto.randomUUID();
-      const { error } = await supabase.storage
-        .from(IDENTITY_DOC_BUCKET)
-        .upload(`${uid}/${submissionId}/${IDENTITY_DOC_KEY}.${UPLOAD_EXT}`, file, {
-          contentType: UPLOAD_MIME,
-          upsert: false,
-        });
-      if (error) throw new Error("Upload fehlgeschlagen.");
+      const upload = async (key: string, image: File) => {
+        const { error } = await supabase.storage
+          .from(IDENTITY_DOC_BUCKET)
+          .upload(`${uid}/${submissionId}/${key}.${UPLOAD_EXT}`, image, {
+            contentType: UPLOAD_MIME,
+            upsert: false,
+            cacheControl: "0", // nicht im Zwischenspeicher des Prüfers liegen lassen
+          });
+        if (error) throw new Error("Upload fehlgeschlagen.");
+      };
+      await upload(IDENTITY_DOC_KEY, file);
+      if (withFace && face) await upload(FACE_DOC_KEY, face.file);
       return requestFn({
-        data: { submissionId, note: note.trim() || undefined, consentVersion: ID_CONSENT_VERSION },
+        data: {
+          submissionId,
+          note: note.trim() || undefined,
+          consentVersion: ID_CONSENT_VERSION,
+          faceConsentVersion: withFace ? FACE_CONSENT_VERSION : undefined,
+        },
       });
     },
     onSuccess: (res) =>
@@ -83,6 +102,7 @@ export function useIdentityUpload({
       if (m.includes("id_code_expired")) {
         void codeQuery.refetch();
         replacePicked(null);
+        replaceFace(null); // auch hier steht der alte Code auf dem Zettel
       }
       const text = m.includes("id_code_expired")
         ? t("app.identityDocumentForm.yourCheckCodeHasExpired")
@@ -111,19 +131,45 @@ export function useIdentityUpload({
     }
   }
 
+  /** Gesichtsbild: neu erzeugt (ohne Standortdaten), verkleinert und als Kopie gekennzeichnet. */
+  async function pickFace(input: HTMLInputElement) {
+    const f = input.files?.[0];
+    if (!f) return;
+    try {
+      replaceFace(await prepareImageForUpload(f, { maxBytes: ID_PHOTO_MAX_BYTES, maxDimension: 1600, watermark: idWatermarkText() }));
+    } catch (e) {
+      replaceFace(null);
+      onProblem(e instanceof ImageValidationError ? tm(e.message) : t("app.common.theFileCouldntBeChecked"));
+    } finally {
+      input.value = "";
+    }
+  }
+
+  /** Mit Gesichtsbild bleibt das Lichtbild sichtbar, ohne wird es geschwärzt: Beim Wechsel braucht es ein neues Ausweisfoto. */
+  function toggleFace(on: boolean) {
+    setWithFace(on);
+    replacePicked(null);
+    replaceFace(null);
+  }
+
   return {
     codeQuery,
     picked,
     pick,
+    withFace,
+    toggleFace,
+    face,
+    pickFace,
     submit,
     /** Für <RedactionDialog> */
     redaction: {
       file: original,
       maxBytes: ID_PHOTO_MAX_BYTES,
+      keepPortrait: withFace,
       onCancel: () => setOriginal(null),
       onDone: (result: File) => {
         setOriginal(null);
-        replacePicked({ file: result, url: URL.createObjectURL(result) });
+        replacePicked(result);
       },
     },
   };

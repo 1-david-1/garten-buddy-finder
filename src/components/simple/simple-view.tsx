@@ -289,6 +289,7 @@ function SimplePages({ target, onNavigate, onLeave }: SimpleViewProps) {
   } else if (seite === "ausweis") {
     page = (
       <IdPage
+        allowFace
         status={idStatus}
         failed={verificationQuery.isLoadingError}
         onDone={() => show({})}

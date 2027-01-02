@@ -36,7 +36,7 @@ export function IdCheckFacts() {
 }
 
 /** Hinweise zur Ausweisprüfung - vor jedem Ausweis-Upload anzeigen. */
-export function IdCheckNotice({ code }: { code?: string }) {
+export function IdCheckNotice({ code, keepPortrait = false }: { code?: string; keepPortrait?: boolean }) {
   const { t } = useI18n();
   return (
     <div className="space-y-3 rounded-xl border border-border bg-muted/20 p-4 text-xs leading-relaxed">
@@ -57,7 +57,7 @@ export function IdCheckNotice({ code }: { code?: string }) {
         </li>
         <li>
           {t("app.youthProtectionRules.inTheNextStepBlack")}{" "}
-          <strong>{t("app.youthProtectionRules.firstAndLastNameDate")}</strong>{" "}{t("app.youthProtectionRules.andTheCheckCodeThese")}
+          <strong>{t("app.youthProtectionRules.firstAndLastNameDate")}</strong>{" "}{t(keepPortrait ? "app.faceCheck.blackOutExceptPortrait" : "app.youthProtectionRules.andTheCheckCodeThese")}
         </li>
       </ol>
       <IdCheckFacts />

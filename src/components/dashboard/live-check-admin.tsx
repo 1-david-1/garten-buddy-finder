@@ -40,7 +40,9 @@ export function LiveCheckAdmin() {
         Eltern und Auftraggeber von Jugendlichen zeigen den echten Ausweis
         einmal im Videogespräch oder vor Ort. Vergleiche Gesicht und Lichtbild,
         lass den Ausweis kippen (das Hologramm muss sich ändern) und frag das
-        Geburtsdatum ab. Nichts aufzeichnen, keine Screenshots.
+        Geburtsdatum ab. Nichts aufzeichnen, keine Screenshots. Wer bei der
+        Ausweisprüfung ein passendes Gesichtsbild mitgeschickt hat, steht hier
+        nicht mehr.
       </p>
       {isError && (
         <p className="text-sm text-destructive">Konnte nicht geladen werden.</p>

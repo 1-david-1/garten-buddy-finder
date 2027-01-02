@@ -1,9 +1,9 @@
 import { useMemo, useRef, useState } from "react";
-import { FileUp, Loader2 } from "lucide-react";
+import { Camera, FileUp, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { IdCheckNotice } from "@/components/youth-protection-rules";
 import { RedactionDialog } from "@/components/redaction-dialog";
-import { ID_CONSENT_TEXT, ID_REDACTION_CONFIRMATION } from "@/lib/consent-texts";
+import { FACE_CONSENT_TEXT, ID_CONSENT_TEXT, ID_REDACTION_CONFIRMATION } from "@/lib/consent-texts";
 import { IMAGE_ACCEPT } from "@/lib/image-upload";
 import { Button } from "@/components/ui/button";
 import GlassFolder, { GLASS_FOLDER_DE, type FolderFile } from "@/components/ui/glass-folder";
@@ -18,9 +18,16 @@ import { useI18n } from "@/lib/i18n";
  * Ausweisprüfung für Erwachsene, Profis und Auftraggeber:
  * geschwärzte Ausweiskopie hochladen (Hinweistext siehe IdCheckNotice).
  */
-export function IdentityDocumentForm({ onSubmitted }: { onSubmitted: () => void }) {
+export function IdentityDocumentForm({
+  onSubmitted,
+  allowFace = false,
+}: {
+  onSubmitted: () => void;
+  /** Gesichtsbild anbieten: nur für Auftraggeber und Eltern, alle anderen brauchen keinen persönlichen Abgleich */
+  allowFace?: boolean;
+}) {
   const { t, intl, locale } = useI18n();
-  const { codeQuery, picked, pick, submit, redaction } = useIdentityUpload({
+  const { codeQuery, picked, pick, withFace, toggleFace, face, pickFace, submit, redaction } = useIdentityUpload({
     onSubmitted: (text) => {
       toast.success(text);
       onSubmitted();
@@ -31,6 +38,8 @@ export function IdentityDocumentForm({ onSubmitted }: { onSubmitted: () => void 
   const [note, setNote] = useState("");
   const [redacted, setRedacted] = useState(false);
   const [consent, setConsent] = useState(false);
+  const [faceConsent, setFaceConsent] = useState(false);
+  const faceRef = useRef<HTMLInputElement>(null);
 
   // Der Ordner zeigt das gewählte Foto als Datei. Das Objekt bleibt gleich, solange das Foto gleich bleibt.
   const folderFiles = useMemo<FolderFile[]>(
@@ -49,7 +58,26 @@ export function IdentityDocumentForm({ onSubmitted }: { onSubmitted: () => void 
 
   return (
     <div className="space-y-4">
-      <IdCheckNotice code={codeQuery.data?.code} />
+      {allowFace && (
+        <div className="flex items-start gap-3 rounded-xl border border-border p-4">
+          <Checkbox
+            id="identity-with-face"
+            checked={withFace}
+            onCheckedChange={(v) => {
+              toggleFace(v === true);
+              setFaceConsent(false);
+            }}
+            className="mt-0.5"
+          />
+          <div className="space-y-1">
+            <Label htmlFor="identity-with-face" className="text-sm leading-relaxed">
+              {t("app.faceCheck.offer")}
+            </Label>
+            <p className="text-xs leading-relaxed text-muted-foreground">{t("app.faceCheck.why")}</p>
+          </div>
+        </div>
+      )}
+      <IdCheckNotice code={codeQuery.data?.code} keepPortrait={withFace} />
       <RedactionDialog {...redaction} />
 
       <div className="flex flex-col items-center gap-3 rounded-xl border border-border p-4">
@@ -91,6 +119,28 @@ export function IdentityDocumentForm({ onSubmitted }: { onSubmitted: () => void 
         </p>
       </div>
 
+      {withFace && (
+        <div className="flex flex-col items-center gap-3 rounded-xl border border-border p-4">
+          <p className="text-sm font-semibold">{t("app.faceCheck.title")}</p>
+          <p className="text-center text-xs leading-relaxed text-muted-foreground">{t("app.faceCheck.how")}</p>
+          {face && <img src={face.url} alt={t("app.faceCheck.preview")} className="max-h-60 max-w-full rounded-lg border border-border" />}
+          <Button type="button" variant="outline" size="sm" onClick={() => faceRef.current?.click()}>
+            <Camera className="mr-1.5 size-3.5" />
+            {t(face ? "app.faceCheck.retake" : "app.faceCheck.take")}
+          </Button>
+          <input
+            ref={faceRef}
+            type="file"
+            accept={IMAGE_ACCEPT}
+            capture="user"
+            aria-label={t("app.faceCheck.title")}
+            className="sr-only"
+            tabIndex={-1}
+            onChange={(e) => void pickFace(e.target)}
+          />
+        </div>
+      )}
+
       <Textarea
         value={note}
         maxLength={500}
@@ -126,9 +176,23 @@ export function IdentityDocumentForm({ onSubmitted }: { onSubmitted: () => void 
         </Label>
       </div>
 
+      {withFace && (
+        <div className="flex items-start gap-3">
+          <Checkbox
+            id="identity-face-consent"
+            checked={faceConsent}
+            onCheckedChange={(v) => setFaceConsent(v === true)}
+            className="mt-0.5"
+          />
+          <Label htmlFor="identity-face-consent" className="text-xs font-normal leading-relaxed">
+            {FACE_CONSENT_TEXT}
+          </Label>
+        </div>
+      )}
+
       <Button
         className="w-full"
-        disabled={!codeQuery.data || !picked || !redacted || !consent || submit.isPending}
+        disabled={!codeQuery.data || !picked || !redacted || !consent || (withFace && (!face || !faceConsent)) || submit.isPending}
         onClick={() => submit.mutate(note)}
       >
         {submit.isPending && <Loader2 className="mr-2 size-4 animate-spin" />}

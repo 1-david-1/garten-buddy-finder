@@ -16,11 +16,14 @@ type Point = { x: number; y: number };
 export function RedactionDialog({
   file,
   maxBytes,
+  keepPortrait = false,
   onDone,
   onCancel,
 }: {
   file: File | null;
   maxBytes: number;
+  /** Das Lichtbild bleibt sichtbar, weil ein Gesichtsbild zum Vergleich mitkommt */
+  keepPortrait?: boolean;
   onDone: (result: File) => void;
   onCancel: () => void;
 }) {
@@ -78,7 +81,7 @@ export function RedactionDialog({
         <DialogHeader>
           <DialogTitle>{t("app.redactionDialog.blackOutDetailsThatArent")}</DialogTitle>
           <DialogDescription>
-            {t("app.redactionDialog.useYourFingerOrMouse")}
+            {t(keepPortrait ? "app.faceCheck.redactKeepPortrait" : "app.redactionDialog.useYourFingerOrMouse")}
           </DialogDescription>
         </DialogHeader>
         {/* shrink-0: Passt das Fenster nicht auf den Bildschirm, würde sonst das Bild zu einer Linie gequetscht. Höchstens halb so

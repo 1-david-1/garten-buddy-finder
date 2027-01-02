@@ -193,6 +193,26 @@ export type Database = {
           { foreignKeyName: "auction_bids_listing_id_fkey"; columns: ["listing_id"]; isOneToOne: false; referencedRelation: "service_listings"; referencedColumns: ["id"] },
         ];
       };
+      auction_withdrawals: {
+        Row: {
+          listing_id: string;
+          user_id: string;
+          created_at: string;
+        };
+        Insert: {
+          listing_id: string;
+          user_id: string;
+          created_at?: string;
+        };
+        Update: {
+          listing_id?: string;
+          user_id?: string;
+          created_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: "auction_withdrawals_listing_id_fkey"; columns: ["listing_id"]; isOneToOne: false; referencedRelation: "service_listings"; referencedColumns: ["id"] },
+        ];
+      };
       booking_addresses: {
         Row: {
           user_id: string;

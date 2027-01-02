@@ -126,6 +126,7 @@ export function YouthDocumentsForm({
           .upload(`${uid}/${submissionId}/${key}.${UPLOAD_EXT}`, prepared, {
             contentType: UPLOAD_MIME,
             upsert: false,
+            cacheControl: "0", // nicht im Zwischenspeicher des Prüfers liegen lassen
           });
         if (error) throw new Error(`Upload fehlgeschlagen (${t(LABELS[key].label)}).`);
       }

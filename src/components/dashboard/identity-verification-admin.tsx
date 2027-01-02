@@ -20,6 +20,7 @@ import {
   listIdentityVerifications,
   type IdentityVerificationItem,
 } from "@/lib/identity-verification.functions";
+import { FACE_DOC_KEY, type FaceResult } from "@/lib/id-check";
 
 const KEY = ["admin-identity-verifications"] as const;
 
@@ -74,6 +75,7 @@ function ReviewCard({ item, onDone }: { item: IdentityVerificationItem; onDone: 
   const [identityOk, setIdentityOk] = useState(false);
   const [facts, setFacts] = useState(EMPTY_FACTS);
   const [allowDuplicate, setAllowDuplicate] = useState(false);
+  const [faceResult, setFaceResult] = useState<FaceResult | null>(null);
 
   const decide = useMutation({
     mutationFn: (v: { decision: "approve" | "reject"; unredacted?: boolean }) =>
@@ -86,6 +88,7 @@ function ReviewCard({ item, onDone }: { item: IdentityVerificationItem; onDone: 
           identityChecked: v.decision === "approve" ? identityOk : undefined,
           facts: v.decision === "approve" ? facts : undefined,
           allowDuplicate: v.decision === "approve" ? allowDuplicate : undefined,
+          faceResult: v.decision === "approve" ? (faceResult ?? undefined) : undefined,
           unredacted: v.unredacted,
         },
       }),
@@ -136,6 +139,7 @@ function ReviewCard({ item, onDone }: { item: IdentityVerificationItem; onDone: 
         ) : (
           <p className="text-warning">Keine Kopie vorhanden (ältere Anfrage) – bitte nachfordern.</p>
         )}
+        {item.hasFace && <IdDocumentViewer requestId={item.requestId} docKey={FACE_DOC_KEY} label="Gesichtsbild" />}
 
         {rejecting ? (
           <div className="space-y-2">
@@ -171,7 +175,7 @@ function ReviewCard({ item, onDone }: { item: IdentityVerificationItem; onDone: 
                 onChange={(e) => setRedactionOk(e.target.checked)}
               />
               Auf der Kopie sind keine Ausweisnummer, Seriennummer, CAN, maschinenlesbare Zone oder Anschrift
-              sichtbar – nur Name, Geburtsdatum, Gültigkeitsdatum und Prüfcode.
+              sichtbar – nur Name, Geburtsdatum, Gültigkeitsdatum{item.hasFace ? ", Lichtbild" : ""} und Prüfcode.
             </label>
             <label className="flex items-start gap-3 text-sm">
               <input
@@ -184,6 +188,33 @@ function ReviewCard({ item, onDone }: { item: IdentityVerificationItem; onDone: 
               „KOPIE“ ist zu sehen
               {item.expectedCode ? ` und der Code ${item.expectedCode} steht auf einem Zettel daneben` : ""}.
             </label>
+            {item.hasFace && (
+              <fieldset className="space-y-2 rounded-lg border border-border p-3">
+                <legend className="px-1 font-medium">Gesichtsbild mit dem Lichtbild vergleichen</legend>
+                <label className="flex items-start gap-3">
+                  <input
+                    type="radio"
+                    name={`face-${item.requestId}`}
+                    className="mt-1"
+                    checked={faceResult === "match"}
+                    onChange={() => setFaceResult("match")}
+                  />
+                  Eindeutig dieselbe Person, frisch aufgenommen (kein abfotografierter Bildschirm), der Code
+                  {item.expectedCode ? ` ${item.expectedCode}` : ""} ist auf dem Zettel zu lesen. Das Videogespräch entfällt.
+                </label>
+                <label className="flex items-start gap-3">
+                  <input
+                    type="radio"
+                    name={`face-${item.requestId}`}
+                    className="mt-1"
+                    checked={faceResult === "unclear"}
+                    onChange={() => setFaceResult("unclear")}
+                  />
+                  Nicht sicher zu erkennen. Der Ausweis ist in Ordnung, das Videogespräch bleibt nötig.
+                </label>
+                <p className="text-xs text-muted-foreground">Ist es erkennbar eine andere Person, lehne unten ab.</p>
+              </fieldset>
+            )}
             {decide.isError && (decide.error as Error).message.includes("identity_duplicate") && (
               <label className="flex items-start gap-3 text-sm">
                 <input
@@ -196,7 +227,7 @@ function ReviewCard({ item, onDone }: { item: IdentityVerificationItem; onDone: 
               </label>
             )}
             <div className="flex flex-wrap gap-2">
-              <Button disabled={decide.isPending || !redactionOk || !identityOk || !factsComplete(facts)} onClick={() => decide.mutate({ decision: "approve" })}>
+              <Button disabled={decide.isPending || !redactionOk || !identityOk || !factsComplete(facts) || (item.hasFace && !faceResult)} onClick={() => decide.mutate({ decision: "approve" })}>
                 {decide.isPending && <Loader2 className="mr-2 size-4 animate-spin" />}
                 Verifizieren
               </Button>

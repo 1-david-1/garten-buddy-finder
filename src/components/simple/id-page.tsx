@@ -12,7 +12,7 @@ import {
 import { useUnsaved } from "@/components/simple/unsaved";
 import { IdCheckFacts } from "@/components/youth-protection-rules";
 import { useIdentityUpload } from "@/hooks/use-identity-upload";
-import { ID_CONSENT_TEXT, ID_REDACTION_CONFIRMATION } from "@/lib/consent-texts";
+import { FACE_CONSENT_TEXT, ID_CONSENT_TEXT, ID_REDACTION_CONFIRMATION } from "@/lib/consent-texts";
 import { ID_CODE_VALID_HOURS } from "@/lib/id-check";
 import { IMAGE_ACCEPT } from "@/lib/image-upload";
 import { cn } from "@/lib/utils";
@@ -20,17 +20,21 @@ import type { VerificationStatus } from "@/lib/verification-status";
 import { useI18n } from "@/lib/i18n";
 
 const COVER = ["cover1", "cover2", "cover3", "cover4", "cover5", "cover6"];
+const PORTRAIT = "cover3";
 
 /** Die Ausweisprüfung in vier Schritten, ohne Umweg über das Profil. */
 export function IdPage({
   status,
   failed,
+  allowFace = false,
   onDone,
 }: {
   /** undefined: noch nicht geladen */
   status: VerificationStatus | undefined;
   /** Ließ sich nicht laden. Die Meldung mit „Noch einmal versuchen“ steht dann schon über der Seite. */
   failed: boolean;
+  /** Gesichtsbild anbieten: nur für Auftraggeber und Eltern */
+  allowFace?: boolean;
   onDone: () => void;
 }) {
   const { t } = useI18n();
@@ -50,21 +54,23 @@ export function IdPage({
       ) : done ? (
         <p className={cn(cardClass, "p-5 text-xl sm:p-7")}>{t(done)}</p>
       ) : (
-        <IdForm onDone={onDone} />
+        <IdForm allowFace={allowFace} onDone={onDone} />
       )}
     </div>
   );
 }
 
-function IdForm({ onDone }: { onDone: () => void }) {
+function IdForm({ allowFace, onDone }: { allowFace: boolean; onDone: () => void }) {
   const { t } = useI18n();
   const notify = useNotice();
   const queryClient = useQueryClient();
   const input = useRef<HTMLInputElement>(null);
+  const faceInput = useRef<HTMLInputElement>(null);
+  const [faceConsent, setFaceConsent] = useState(false);
   const [redacted, setRedacted] = useState(false);
   const [consent, setConsent] = useState(false);
   const [tried, setTried] = useState(false);
-  const { codeQuery, picked, pick, submit, redaction } = useIdentityUpload({
+  const { codeQuery, picked, pick, withFace, toggleFace, face, pickFace, submit, redaction } = useIdentityUpload({
     onSubmitted: (text) => {
       notify({ tone: "good", text });
       void queryClient.invalidateQueries({ queryKey: ["my-verification"] });
@@ -73,7 +79,7 @@ function IdForm({ onDone }: { onDone: () => void }) {
     onProblem: (text) => notify({ tone: "bad", text }),
   });
   const code = codeQuery.data?.code;
-  useUnsaved("ausweis", !!picked && (submit.status === "idle" || submit.status === "error"));
+  useUnsaved("ausweis", (!!picked || !!face) && (submit.status === "idle" || submit.status === "error"));
 
   return (
     <form
@@ -84,7 +90,7 @@ function IdForm({ onDone }: { onDone: () => void }) {
         if (submit.isPending) return;
         notify(null);
         setTried(true);
-        if (!code || !picked || !redacted || !consent) goToFirstMissing(e.currentTarget);
+        if (!code || !picked || !redacted || !consent || (withFace && (!face || !faceConsent))) goToFirstMissing(e.currentTarget);
         else submit.mutate("");
       }}
     >
@@ -110,15 +116,30 @@ function IdForm({ onDone }: { onDone: () => void }) {
       </Step>
 
       <Step n={2} title={t("app.simpleView.idStep2")}>
+        {allowFace && (
+          <>
+            <Tick
+              checked={withFace}
+              onChange={(on) => {
+                toggleFace(on);
+                setFaceConsent(false);
+              }}
+            >
+              {t("app.faceCheck.offer")}
+            </Tick>
+            <p className="text-xl leading-relaxed">{t("app.faceCheck.why")}</p>
+          </>
+        )}
         <p className="text-xl leading-relaxed">{t("app.simpleView.idStep2Text")}</p>
         <ul className="list-disc space-y-1 pl-7 text-xl">
-          {COVER.map((key) => (
+          {COVER.filter((key) => !withFace || key !== PORTRAIT).map((key) => (
             <li key={key}>{t(`app.simpleView.${key}`)}</li>
           ))}
         </ul>
         <p className="text-xl leading-relaxed">
           <strong>{t("app.simpleView.idKeep")}</strong>{" "}
           {t("app.simpleView.idKeepList")}
+          {withFace && <> {t("app.faceCheck.keepPortrait")}</>}
         </p>
       </Step>
 
@@ -152,6 +173,28 @@ function IdForm({ onDone }: { onDone: () => void }) {
           {t(picked ? "app.identityDocumentForm.chooseAnotherPhoto" : "app.simpleView.idPick")}
         </BigButton>
         <RedactionDialog {...redaction} />
+        {withFace && (
+          <div className="space-y-4 border-t border-border pt-6">
+            <p className="text-xl font-semibold">{t("app.faceCheck.title")}</p>
+            <Missing>{tried && !face ? t("app.faceCheck.missing") : null}</Missing>
+            <p className="text-xl leading-relaxed">{t("app.faceCheck.how")}</p>
+            {face && <img src={face.url} alt={t("app.faceCheck.preview")} className="max-h-96 max-w-full rounded-2xl border border-border" />}
+            <input
+              ref={faceInput}
+              type="file"
+              accept={IMAGE_ACCEPT}
+              capture="user"
+              aria-label={t("app.faceCheck.title")}
+              className="sr-only"
+              tabIndex={-1}
+              onChange={(e) => void pickFace(e.target)}
+            />
+            <BigButton look={face ? "plain" : "main"} onClick={() => faceInput.current?.click()}>
+              <Camera aria-hidden className="size-6" />
+              {t(face ? "app.faceCheck.retake" : "app.faceCheck.take")}
+            </BigButton>
+          </div>
+        )}
       </Step>
 
       <Step n={4} title={t("app.simpleView.idStep4")}>
@@ -174,6 +217,14 @@ function IdForm({ onDone }: { onDone: () => void }) {
             {t("app.common.privacyPolicy")}
           </a>
         </Tick>
+        {withFace && (
+          <>
+            <Missing>{tried && !faceConsent ? t("app.simpleView.idTickMissing") : null}</Missing>
+            <Tick checked={faceConsent} onChange={setFaceConsent}>
+              {FACE_CONSENT_TEXT}
+            </Tick>
+          </>
+        )}
         <BigButton
           type="submit"
           disabled={submit.isPending}

@@ -141,6 +141,8 @@ export function reviewErrorText(error: unknown): string {
   const m = (error as Error)?.message ?? "";
   const mismatch = m.match(/id_mismatch: (.+)/);
   if (mismatch) return `Freigabe nicht möglich: ${mismatch[1]}`;
+  if (m.includes("face_not_viewed"))
+    return "Bitte öffne zuerst das Gesichtsbild und vergleiche es mit dem Lichtbild.";
   if (m.includes("identity_blocked"))
     return "Freigabe nicht möglich: Diese Person wurde auf GreenMatch gesperrt.";
   if (m.includes("identity_duplicate"))
