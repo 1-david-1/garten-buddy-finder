@@ -316,7 +316,13 @@ WITH checks (migration, kind, obj, extra) AS (
     ('20270101090000_gig_reopenings', 'trigger', 'gigs', 'trg_log_gig_reopening'),
     ('20270101100000_youth_school_hours', 'column', 'guardian_standing_approvals', 'ask_school_time'),
     ('20270101100000_youth_school_hours', 'function', 'is_school_holiday_bw', ''),
-    ('20270101100000_youth_school_hours', 'trigger', 'gigs', 'trg_enforce_youth_school_hours')
+    ('20270101100000_youth_school_hours', 'trigger', 'gigs', 'trg_enforce_youth_school_hours'),
+    ('20270102090000_auction_youth_guard_and_length_limits', 'constraint', 'profiles', 'profiles_field_lengths'),
+    ('20270102090000_auction_youth_guard_and_length_limits', 'constraint', 'gig_safety_confirmations', 'gig_safety_confirmations_text_version_length'),
+    ('20270102120000_small_abuse_fixes', 'trigger', 'messages', 'trg_aa_limit_message_rate'),
+    ('20270102120000_small_abuse_fixes', 'trigger', 'user_blocks', 'trg_withdraw_bids_on_block'),
+    ('20270102120000_small_abuse_fixes', 'trigger', 'auction_bids', 'trg_block_bid_after_withdrawal'),
+    ('20270102120000_small_abuse_fixes', 'constraint', 'service_listings', 'service_listings_min_bid_increment')
 ),
 -- Alte Zugriffsregeln, die spätere Migrationen absichtlich entfernt haben. Sie dürfen NICHT vorhanden sein.
 verboten (tabelle, regel) AS (
@@ -362,6 +368,9 @@ res AS (
       WHEN 'policy' THEN EXISTS (
         SELECT 1 FROM pg_policies
         WHERE schemaname = 'public' AND tablename = c.obj AND policyname = c.extra)
+      WHEN 'constraint' THEN EXISTS (
+        SELECT 1 FROM pg_constraint k
+        WHERE k.conrelid = to_regclass('public.' || quote_ident(c.obj)) AND k.conname = c.extra)
       WHEN 'index' THEN EXISTS (
         SELECT 1 FROM pg_indexes WHERE schemaname = 'public' AND indexname = c.obj)
       ELSE false
