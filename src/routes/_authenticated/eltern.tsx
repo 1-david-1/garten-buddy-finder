@@ -197,7 +197,7 @@ function GuardianVerificationBlock({
             <p className="text-sm text-muted-foreground">
               {t("app.parents.beforeYouCanGiveYour")}
             </p>
-            <IdentityDocumentForm onSubmitted={onChanged} />
+            <IdentityDocumentForm allowFace onSubmitted={onChanged} />
           </>
         )}
       </CardContent>

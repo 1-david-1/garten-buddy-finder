@@ -235,9 +235,10 @@ describe("Preise, Absagen, Auktionen", () => {
     const bid = (u: string, c: number) => w.as(u, "select place_auction_bid($1,$2,$3,$4,$5)", [a, c, ...ADDR]);
     await bid(C, 1100);
     await bid(V, 500000);
+    await w.sys("update service_listings set auction_end_time=now()+interval '1 second' where id=$1", [a]);
     await w.as(V, "insert into user_blocks(blocker_id,blocked_id) values($1,$2)", [V, H]);
-    await w.sys("update service_listings set auction_end_time=now()-interval '1 minute' where id=$1", [a]);
-    expect((await w.as(C, "select * from end_auction_listing($1)", [a]))[0].winner_id).toBeNull();
+    // Die Auktion läuft nach dem Rückzug weiter, damit andere mitbieten können (siehe small-abuse-fixes.test.ts).
+    expect(await err(w.as(C, "select * from end_auction_listing($1)", [a]))).toMatch(/auction_not_ended_yet/);
   });
   it("Texte haben eine Obergrenze", async () => {
     expect(await err(w.listing(H, "fixed_price", { description: "Garten ".repeat(800) }))).toMatch(/text_length/);

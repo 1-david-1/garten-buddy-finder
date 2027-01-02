@@ -50,6 +50,11 @@ export const ID_CONSENT_VERSION = "ausweis-einwilligung-2026-12-v3";
 export const ID_CONSENT_TEXT =
   "Es ist mein eigener Ausweis. Ich stimme zu, dass davon eine als Kopie gekennzeichnete Aufnahme erstellt wird, und willige ein, dass GreenMatch sie einmalig zur Prüfung meiner Identität und meines Alters verarbeitet. Die Kopie wird nach der Prüfung gelöscht, spätestens 14 Tage nach dem Hochladen, gespeichert bleiben nur Ergebnis, Prüfdatum, Prüfverfahren und ein nicht lesbarer Fingerabdruck aus Name und Geburtsdatum, der Doppelkonten und gesperrte Personen erkennt. Ich kann meine Einwilligung jederzeit mit Wirkung für die Zukunft widerrufen. Eine andere Art der Prüfung kann ich per E-Mail erfragen. Hinweise dazu stehen in der";
 
+/** Zusätzliche, freiwillige Einwilligung in das Gesichtsbild (Auftraggeber und Eltern). Bei Textänderung die Version erhöhen. */
+export const FACE_CONSENT_VERSION = "gesichtsbild-einwilligung-2027-01-v1";
+export const FACE_CONSENT_TEXT =
+  "Ich schicke freiwillig ein aktuelles Foto von meinem Gesicht mit und lasse das Lichtbild auf meinem Ausweis sichtbar. Ich willige ein, dass ein Mensch aus dem GreenMatch-Team beide Bilder einmalig miteinander vergleicht. Eine automatische Gesichtserkennung findet nicht statt. Das Foto wird nach der Prüfung zusammen mit der Ausweiskopie gelöscht, spätestens 14 Tage nach dem Hochladen. Gespeichert bleibt nur, dass und wann verglichen wurde. Ohne das Foto kann ich den Ausweis im Videogespräch oder vor Ort zeigen. Ich kann die Einwilligung jederzeit mit Wirkung für die Zukunft widerrufen.";
+
 /** Einwilligung Jugendlicher in die Prüfung des eigenen Ausweises (die Eltern willigen in der Einverständniserklärung ein). */
 export const YOUTH_ID_CONSENT_VERSION = "ausweis-einwilligung-jugend-2026-12-v2";
 export const YOUTH_ID_CONSENT_TEXT =

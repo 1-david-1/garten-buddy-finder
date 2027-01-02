@@ -4,6 +4,13 @@ import { ageOn } from "@/lib/hedge-rules";
 /** So lange darf eine Ausweiskopie höchstens gespeichert sein, auch wenn sie noch niemand geprüft hat. */
 export const ID_COPY_MAX_DAYS = 14;
 
+/** Dateiname des freiwilligen Gesichtsbildes. Nur Auftraggeber und Eltern schicken es mit, Jugendliche nie. */
+export const FACE_DOC_KEY = "identity_face";
+
+/** Ergebnis, wenn ein Mensch Gesichtsbild und Lichtbild verglichen hat. Passt es nicht, wird abgelehnt. */
+export const FACE_RESULTS = ["match", "unclear"] as const;
+export type FaceResult = (typeof FACE_RESULTS)[number];
+
 /**
  * Prüfcode: steht auf einem Zettel neben dem Ausweis. Der Server vergibt ihn zufällig, er gilt nur kurz und nur für ein
  * Konto. So lässt sich kein altes, geliehenes oder gestohlenes Ausweisfoto verwenden.

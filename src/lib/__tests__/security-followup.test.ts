@@ -118,7 +118,7 @@ describe("Aufträge direkt anlegen", () => {
   it("Eltern beauftragen nicht das eigene Kind, Jugendliche vergeben keine Aufträge", async () => {
     await sys("insert into user_roles(user_id,role) values($1,'customer')", [G]);
     await sys("insert into verification_results(user_id,status,method,live_checked_at) values($1,'verified','x',now())", [G]);
-    await blocked(request({}, G, Y), /eigenes Kind/);
+    await blocked(request({}, G, Y), /guardian_cannot_book_own_child/);
     await sys("delete from verification_results where user_id=$1", [G]);
     await sys("delete from user_roles where user_id=$1", [G]);
     await blocked(postGig(Y), /Jugend-Konto/);

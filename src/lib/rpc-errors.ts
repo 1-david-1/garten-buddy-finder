@@ -10,6 +10,7 @@ const RPC_MESSAGES: Record<string, string> = {
   listing_has_no_price: "Für dieses Angebot ist kein Preis hinterlegt.",
   cannot_purchase_own_listing: "Du kannst dein eigenes Angebot nicht buchen.",
   cannot_bid_own_listing: "Auf dein eigenes Angebot kannst du nicht bieten.",
+  bid_withdrawn: "Du hast dein Gebot in dieser Auktion zurückgezogen und kannst hier nicht mehr bieten.",
   not_an_auction: "Dieses Angebot ist keine Auktion.",
   auction_not_active: "Diese Auktion ist nicht mehr aktiv.",
   auction_ended: "Diese Auktion ist schon beendet.",
@@ -32,6 +33,8 @@ const RPC_MESSAGES: Record<string, string> = {
   helper_not_bookable: "Dieser Helfer ist derzeit nicht buchbar.",
   helper_on_vacation: "Der Helfer ist zu diesem Zeitpunkt im Urlaub.",
   helper_not_available: "Zu diesem Zeitpunkt gibt es schon einen anderen Termin. Bitte wähle eine andere Zeit.",
+  youth_cannot_book: "Mit einem Jugend-Konto kannst du keine Aufträge vergeben.",
+  guardian_cannot_book_own_child: "Eltern können ihr eigenes Kind nicht über GreenMatch beauftragen.",
   youth_booking_not_possible: "Diese Person unter 18 kannst du derzeit nicht buchen.",
   live_check_required:
     "Bevor du Jugendliche buchen kannst, brauchst du den persönlichen Abgleich deiner Identität (Profil → Verifizierung).",

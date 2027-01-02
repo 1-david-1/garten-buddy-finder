@@ -94,6 +94,8 @@ const bucket = (name: string) => ({
     }
     return { data: [...out.values()], error: null };
   },
+  createSignedUrl: async (path: string) =>
+    files[name].has(path) ? { data: { signedUrl: `https://test/${path}` }, error: null } : { data: null, error: new Error("not found") },
   remove: async (paths: string[]) => { paths.forEach((p) => files[name].delete(p)); return { data: [], error: null }; },
 });
 const sys = (sql: string, p: any[]) => S.t.sys(sql, p);

@@ -67,6 +67,14 @@ export const MESSAGES_EN: Record<string, string> = {
     "Parents can't hire their own child through GreenMatch.",
   "Bitte keine genaue Adresse in Titel oder Beschreibung. Sie wird nach der Annahme automatisch angezeigt.":
     "Please don't put an exact address in the title or description. It is shown automatically once the job is accepted.",
+  "Bitte trage zuerst einen Termin ein. Sobald er begonnen hat, kannst du den Auftrag abschließen.":
+    "Please add an appointment first. Once it has started, you can complete the job.",
+  "Du hast dein Gebot in dieser Auktion zurückgezogen und kannst hier nicht mehr bieten.":
+    "You withdrew your bid in this auction and can't bid here any more.",
+  "Das höchste Gebot wurde zurückgezogen":
+    "The highest bid was withdrawn",
+  "Der Preis deiner Auktion wurde angepasst. Sie läuft noch mindestens 24 Stunden, damit andere bieten können.":
+    "The price of your auction was adjusted. It runs for at least another 24 hours so that others can bid.",
   "Der Termin hat noch nicht begonnen. Du kannst den Auftrag danach abschließen.":
     "The appointment hasn't started yet. You can complete the job afterwards.",
   "Bitte keine Telefonnummern, E-Mail-Adressen, Links oder Adressen ins Profil schreiben. Kontakt läuft über den Chat in GreenMatch.":
@@ -724,6 +732,8 @@ export const MESSAGES_EN: Record<string, string> = {
   "Upload fehlgeschlagen ({label}).": "Upload failed ({label}).",
   "Bitte wähle ein anderes Bild ({label}). {message}":
     "Please choose a different image ({label}). {message}",
+  "Auf der Kopie sind nicht benötigte Angaben sichtbar (z. B. Ausweisnummer, Seriennummer, CAN oder Unterschrift). Bitte schwärze sie dauerhaft und lade die Bilder erneut hoch.":
+    "The copy shows details that aren't needed (e.g. ID number, serial number, CAN or signature). Please black them out permanently and upload the images again.",
   "Auf der Kopie sind nicht benötigte Angaben sichtbar (z. B. Ausweisnummer, Seriennummer, CAN, Lichtbild oder Unterschrift). Bitte schwärze sie dauerhaft und lade die Kopie erneut hoch.":
     "The copy shows details that aren't needed (e.g. ID number, serial number, CAN, photo or signature). Please black them out permanently and upload the copy again.",
   "Das Geburtsdatum ist ungültig.": "The date of birth is invalid.",

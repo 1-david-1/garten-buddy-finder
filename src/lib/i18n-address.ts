@@ -240,6 +240,9 @@ export const KEYS_SIE: Record<string, string> = {
   "app.helperWidgets.forYourAnswer": " {x} auf Ihre Antwort.",
   "app.helperWidgets.theresNothingInThisPeriod":
     "In diesem Zeitraum gibt es noch nichts. Sobald ein Kunde bestätigt, dass er Sie bezahlt hat, erscheint es hier.",
+  "app.faceCheck.title": "Foto von Ihrem Gesicht",
+  "app.faceCheck.how": "Halten Sie den Zettel mit dem Code neben Ihr Gesicht und fotografieren Sie sich von vorn, bei gutem Licht, ohne Sonnenbrille und Mütze. Nur Sie sind auf dem Bild, der Ausweis kommt nicht mit drauf.",
+  "app.faceCheck.redactKeepPortrait": "Ziehen Sie mit Finger oder Maus schwarze Felder über alles außer Name, Geburtsdatum, Gültigkeit, Lichtbild und Ihrem Prüfcode. Das passiert nur in Ihrem Browser.",
   "app.identityDocumentForm.imagesOnlyJpgPngWebp":
     "Nur Bilder (JPG, PNG, WebP), höchstens 10 MB. Nach der Auswahl können Sie alles schwärzen, was wir nicht brauchen. Das Original und Standortdaten (EXIF) verlassen Ihren Browser nicht.",
   "app.identityDocumentForm.optionalNoteForOurTeam":
@@ -963,6 +966,10 @@ export const MESSAGES_SIE: Record<string, string> = {
     "Antworten Sie zeitnah, dann geht es schneller weiter.",
   "Auf dein eigenes Angebot kannst du nicht bieten.":
     "Auf Ihr eigenes Angebot können Sie nicht bieten.",
+  "Auch dein Gesichtsbild hat gepasst und wurde gelöscht. Ein Videogespräch ist nicht mehr nötig.":
+    "Auch Ihr Gesichtsbild hat gepasst und wurde gelöscht. Ein Videogespräch ist nicht mehr nötig.",
+  "Auf der Kopie sind nicht benötigte Angaben sichtbar (z. B. Ausweisnummer, Seriennummer, CAN oder Unterschrift). Bitte schwärze sie dauerhaft und lade die Bilder erneut hoch.":
+    "Auf der Kopie sind nicht benötigte Angaben sichtbar (z. B. Ausweisnummer, Seriennummer, CAN oder Unterschrift). Bitte schwärzen Sie sie dauerhaft und laden Sie die Bilder erneut hoch.",
   "Auf der Kopie sind nicht benötigte Angaben sichtbar (z. B. Ausweisnummer, Seriennummer, CAN, Lichtbild oder Unterschrift). Bitte schwärze sie dauerhaft und lade die Kopie erneut hoch.":
     "Auf der Kopie sind nicht benötigte Angaben sichtbar (z. B. Ausweisnummer, Seriennummer, CAN, Lichtbild oder Unterschrift). Bitte schwärzen Sie sie dauerhaft und laden Sie die Kopie erneut hoch.",
   "Auf diesen Auftrag kannst du nicht bieten. Mögliche Gründe: Er ist für eine andere Altersgruppe, oder deine Verifizierung ist noch nicht abgeschlossen.":
@@ -1267,6 +1274,12 @@ export const MESSAGES_SIE: Record<string, string> = {
     "Der Link ist abgelaufen. Bitte fordern Sie einen neuen an.",
   "Der Preis wurde gerade geändert. Bitte lade die Seite neu und prüfe das Angebot noch einmal.":
     "Der Preis wurde gerade geändert. Bitte laden Sie die Seite neu und prüfen Sie das Angebot noch einmal.",
+  "Bitte trage zuerst einen Termin ein. Sobald er begonnen hat, kannst du den Auftrag abschließen.":
+    "Bitte tragen Sie zuerst einen Termin ein. Sobald er begonnen hat, können Sie den Auftrag abschließen.",
+  "Du hast dein Gebot in dieser Auktion zurückgezogen und kannst hier nicht mehr bieten.":
+    "Sie haben Ihr Gebot in dieser Auktion zurückgezogen und können hier nicht mehr bieten.",
+  "Der Preis deiner Auktion wurde angepasst. Sie läuft noch mindestens 24 Stunden, damit andere bieten können.":
+    "Der Preis Ihrer Auktion wurde angepasst. Sie läuft noch mindestens 24 Stunden, damit andere bieten können.",
   "Der Termin hat noch nicht begonnen. Du kannst den Auftrag danach abschließen.":
     "Der Termin hat noch nicht begonnen. Sie können den Auftrag danach abschließen.",
   "Der Termin hat schon begonnen und kann nicht mehr einfach abgesagt werden. Bitte klärt es im Chat.":

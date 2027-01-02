@@ -27,6 +27,7 @@ const DYNAMIC = [
   ...combos("lp.market.", ["fixed", "auction", "negotiable"], [".label", ".title", ".how", ".price", ".note"]),
   ...combos("lp.market.more.", ["photos", "favorites", "chat", "date", "reviews"], [".title", ".body"]),
   ...combos("lp.steps.", range(4), [".title", ".body", ".alt"]),
+  ...combos("lp.task.", ["leaves", "lawn", "bed", "hedge"], [""]),
   ...combos("lp.tag.", ["leaves", "lawn", "bed"], ["", ".price"]),
   ...combos("lp.jobs.", ["leaves", "bed", "lawn", "hedge"], [""]),
   ...combos("lp.ways.bid.", range(3), [""]),

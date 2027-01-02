@@ -799,6 +799,17 @@ export const appDe: Record<string, string> = {
   "app.helperWidgets.theresNothingInThisPeriod":
     "In diesem Zeitraum gibt es noch nichts. Sobald ein Kunde bestätigt, dass er dich bezahlt hat, erscheint es hier.",
   "app.helperWidgets.value": ", {when} Uhr",
+  "app.faceCheck.offer": "Gesichtsbild mitschicken und das Videogespräch sparen (freiwillig)",
+  "app.faceCheck.why": "Eltern und Auftraggeber von Jugendlichen müssen wir einmal mit ihrem Ausweis vergleichen. Mit einem Gesichtsbild geht das ohne Termin. Das Lichtbild auf dem Ausweis muss dafür sichtbar bleiben. Ist etwas nicht gut zu erkennen, bleibt es beim Videogespräch.",
+  "app.faceCheck.title": "Foto von deinem Gesicht",
+  "app.faceCheck.how": "Halte den Zettel mit dem Code neben dein Gesicht und fotografiere dich von vorn, bei gutem Licht, ohne Sonnenbrille und Mütze. Nur du bist auf dem Bild, der Ausweis kommt nicht mit drauf.",
+  "app.faceCheck.take": "Gesicht fotografieren",
+  "app.faceCheck.retake": "Neues Gesichtsbild machen",
+  "app.faceCheck.preview": "So kommt das Gesichtsbild bei uns an",
+  "app.faceCheck.missing": "Das Gesichtsbild fehlt noch.",
+  "app.faceCheck.keepPortrait": "Auch das Lichtbild bleibt frei.",
+  "app.faceCheck.redactKeepPortrait": "Ziehe mit Finger oder Maus schwarze Felder über alles außer Name, Geburtsdatum, Gültigkeit, Lichtbild und deinem Prüfcode. Das passiert nur in deinem Browser.",
+  "app.faceCheck.blackOutExceptPortrait": "und der Prüfcode. Auch das Lichtbild bleibt sichtbar. Schwarz müssen sein: Ausweisnummer, Zugangsnummer (CAN), Unterschrift, Geburtsort und Staatsangehörigkeit.",
   "app.identityDocumentForm.chooseAnotherPhoto": "Anderes Foto wählen",
   "app.identityDocumentForm.choosePhoto": "Foto auswählen",
   "app.identityDocumentForm.id": "Ausweis",
@@ -1940,7 +1951,7 @@ export const appDe: Record<string, string> = {
     "Dein eigener Ausweis – nur Vorderseite, mit Prüfcode daneben",
   "app.youthDocumentsForm.yourParentsGoFirst": "Zuerst sind deine Eltern dran:",
   "app.youthProtectionRules.alsoShowUsTheirId":
-    "zeigen uns den Ausweis zusätzlich einmal persönlich, per Videogespräch oder vor Ort. Wir melden uns dazu nach der Prüfung. Aufgezeichnet wird dabei nichts.",
+    "zeigen uns den Ausweis zusätzlich einmal persönlich, per Videogespräch oder vor Ort. Wir melden uns dazu nach der Prüfung. Aufgezeichnet wird dabei nichts. Wer gleich ein Gesichtsbild mitschickt, kann sich das meist sparen.",
   "app.youthProtectionRules.andTheCheckCodeThese":
     "und der Prüfcode. Schwarz müssen sein: Ausweisnummer, Zugangsnummer (CAN), Lichtbild, Unterschrift, Geburtsort und Staatsangehörigkeit.",
   "app.youthProtectionRules.andUploadTheImage": "und lade das Bild hoch.",

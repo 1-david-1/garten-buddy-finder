@@ -1,7 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { CUSTOMER_RULES_VERSION, HELPER_SAFETY_VERSION, ID_CONSENT_VERSION } from "@/lib/consent-texts";
+import { CUSTOMER_RULES_VERSION, FACE_CONSENT_VERSION, HELPER_SAFETY_VERSION, ID_CONSENT_VERSION } from "@/lib/consent-texts";
+import { FACE_DOC_KEY } from "@/lib/id-check";
 import { deriveVerificationStatus, type VerificationStatus } from "@/lib/verification-status";
 
 /**
@@ -252,7 +253,8 @@ export const IDENTITY_DOC_KEY = "identity_id";
  * Erwachsene/Profis/Auftraggeber: Ausweisprüfung durch das Team beantragen.
  * Der Ausweis (geschwärzte Kopie) wird vorher direkt in den privaten Bucket hochgeladen,
  * Ordner = <userId>/<submissionId>/identity_id.<ext>. Nach der Prüfung wird die Kopie gelöscht;
- * gespeichert bleiben nur Ergebnis, Datum und Verfahren.
+ * gespeichert bleiben nur Ergebnis, Datum und Verfahren. Auftraggeber und Eltern können im selben Ordner ein Gesichtsbild
+ * (identity_face) mitschicken, das den persönlichen Abgleich per Video ersetzt.
  */
 export const requestIdentityVerification = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -263,6 +265,8 @@ export const requestIdentityVerification = createServerFn({ method: "POST" })
         note: z.string().trim().max(500).optional(),
         // Version des angezeigten Einwilligungstextes (siehe consent-texts.ts)
         consentVersion: z.literal(ID_CONSENT_VERSION),
+        // Nur gesetzt, wenn freiwillig ein Gesichtsbild mitgeschickt wird (eigene Einwilligung)
+        faceConsentVersion: z.literal(FACE_CONSENT_VERSION).optional(),
       })
       .parse(input),
   )
@@ -274,12 +278,25 @@ export const requestIdentityVerification = createServerFn({ method: "POST" })
     const { assertServiceRole } = await import("@/lib/server/service-role.server");
     await assertServiceRole();
 
-    const [{ data: roles }, { data: profile }] = await Promise.all([
+    const [{ data: roles, error: rolesError }, { data: profile, error: profileError }] = await Promise.all([
       supabase.from("user_roles").select("role").eq("user_id", userId),
       supabaseAdmin.from("profiles").select("verified_at, reverification_required_at").eq("id", userId).maybeSingle(),
     ]);
+    // Lässt sich die Rolle nicht lesen, könnte es ein Jugend-Konto sein: dann lieber abbrechen.
+    if (rolesError) throw rolesError;
+    if (profileError) throw profileError;
     if ((roles ?? []).some((r) => r.role === "helper_youth")) {
       throw new Error("not_available_for_youth");
+    }
+    // Gesichtsbilder nur von denen annehmen, die einen persönlichen Abgleich brauchen (Datensparsamkeit).
+    if (data.faceConsentVersion && !(roles ?? []).some((r) => r.role === "customer")) {
+      const { data: links, error: linkError } = await supabaseAdmin
+        .from("guardian_links")
+        .select("id")
+        .eq("guardian_user_id", userId)
+        .limit(1);
+      if (linkError) throw linkError;
+      if (!links?.length) throw new Error("face_not_needed");
     }
     if (profile?.verified_at && !profile.reverification_required_at) throw new Error("already_verified");
     const { assertAttemptsLeft, redeemIdCode } = await import("@/lib/server/id-check.server");
@@ -300,8 +317,12 @@ export const requestIdentityVerification = createServerFn({ method: "POST" })
       .list(folder);
     if (listError) throw listError;
     // Nur Bild-Dateien akzeptieren (Defense-in-Depth zusätzlich zur MIME-Beschränkung des Buckets).
-    const match = (listed ?? []).find((f) => new RegExp(`^${IDENTITY_DOC_KEY}\\.(jpg|jpeg|png|webp)$`).test(f.name));
+    const find = (key: string) => (listed ?? []).find((f) => new RegExp(`^${key}\\.(jpg|jpeg|png|webp)$`).test(f.name));
+    const match = find(IDENTITY_DOC_KEY);
     if (!match) throw new Error("missing_documents:identity_id");
+    // Ohne eigene Einwilligung wird ein Gesichtsbild nie übernommen; der Aufräumlauf löscht die Datei dann als verwaist.
+    const face = data.faceConsentVersion ? find(FACE_DOC_KEY) : undefined;
+    if (data.faceConsentVersion && !face) throw new Error("missing_documents:identity_face");
 
     const code = await redeemIdCode(userId);
     const { error } = await supabaseAdmin.from("verification_requests").insert({
@@ -311,8 +332,15 @@ export const requestIdentityVerification = createServerFn({ method: "POST" })
       note: data.note || null,
       documents: {
         submissionId: data.submissionId,
-        files: { [IDENTITY_DOC_KEY]: `${folder}/${match.name}` },
-        consent: { version: data.consentVersion, acceptedAt: new Date().toISOString() },
+        files: {
+          [IDENTITY_DOC_KEY]: `${folder}/${match.name}`,
+          ...(face ? { [FACE_DOC_KEY]: `${folder}/${face.name}` } : {}),
+        },
+        consent: {
+          version: data.consentVersion,
+          ...(data.faceConsentVersion ? { faceVersion: data.faceConsentVersion } : {}),
+          acceptedAt: new Date().toISOString(),
+        },
         code,
       },
     });

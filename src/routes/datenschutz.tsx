@@ -57,7 +57,8 @@ function PrivacyPage() {
           Bereich), Einverständniserklärung, Eltern-Konto, Freigaben je Auftrag.
         </li>
         <li>
-          <strong>Ausweisprüfung:</strong> das geschwärzte Bild der Ausweis-Vorderseite (nur für die Prüfung), Prüfergebnis,
+          <strong>Ausweisprüfung:</strong> das geschwärzte Bild der Ausweis-Vorderseite und, nur bei Auftraggebern und
+          Eltern und nur freiwillig, ein Foto Ihres Gesichts (beides nur für die Prüfung), Prüfergebnis,
           Prüfdatum, Prüfverfahren und die Version der erteilten Einwilligung.
         </li>
         <li>
@@ -118,9 +119,18 @@ function PrivacyPage() {
         lit. f DSGVO).
       </p>
       <p>
+        <strong>Gesichtsbild (freiwillig):</strong> Auftraggeber und Eltern können bei der Ausweisprüfung ein Foto ihres
+        Gesichts mitschicken. Das Lichtbild auf dem Ausweis bleibt dann sichtbar, und ein Mensch aus unserem Team vergleicht
+        beide Bilder. Wir werten das Gesicht nicht mit Technik aus und erzeugen daraus keine biometrischen Merkmale. Grundlage
+        ist Ihre gesonderte Einwilligung (Art. 6 Abs. 1 lit. a DSGVO). Für das Foto gelten dieselben Regeln wie für die
+        Ausweiskopie: privater Speicher, protokollierter Zugriff, Löschung nach der Entscheidung, spätestens nach 14 Tagen.
+        Von Jugendlichen verlangen wir kein Gesichtsbild.
+      </p>
+      <p>
         <strong>Persönlicher Abgleich:</strong> Eltern und Auftraggeber von Jugendlichen zeigen den Ausweis einmal im
-        Videogespräch oder vor Ort. Wir zeichnen nichts auf und speichern nur, dass und wann der Abgleich stattfand. Jeder
-        Zugriff unseres Teams auf eine Ausweiskopie wird protokolliert.
+        Videogespräch oder vor Ort. Das entfällt, wenn ihr Gesichtsbild eindeutig zum Ausweis passt. Wir zeichnen nichts auf
+        und speichern nur, dass und wann der Abgleich stattfand. Jeder Zugriff unseres Teams auf eine Ausweiskopie oder ein
+        Gesichtsbild wird protokolliert.
       </p>
 
       <h2 className="pt-2 font-brand text-2xl">5. Vertrauens-Schild und Rückfrage zur App</h2>
@@ -207,7 +217,7 @@ function PrivacyPage() {
       <ul className="list-disc space-y-1.5 pl-5">
         <li>Konto, Aufträge, Nachrichten und Bewertungen: bis Sie Ihr Konto löschen.</li>
         <li>Gespeicherte Adresse: bis Sie sie im Profil oder Ihr Konto löschen.</li>
-        <li>Ausweiskopien: bis zur Entscheidung, höchstens 14 Tage.</li>
+        <li>Ausweiskopien und Gesichtsbilder: bis zur Entscheidung, höchstens 14 Tage.</li>
         <li>
           Nachweise über Zustimmungen und Eltern-Freigaben sowie das Protokoll der Kontolöschung: bis zum Ende des dritten
           Jahres nach der Löschung (Verjährung, §§ 195, 199 BGB). Die Nachweise enthalten keine Namen und Adressen und sind

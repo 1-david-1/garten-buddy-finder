@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireAdminAuth } from "@/lib/admin-middleware";
 import { berlinDateKey } from "@/lib/berlin-time";
-import { idFactsProblem } from "@/lib/id-check";
+import { FACE_DOC_KEY, FACE_RESULTS, idFactsProblem } from "@/lib/id-check";
 
 /**
  * Admin: Ausweisprüfung (Erwachsene, Profis, Auftraggeber).
@@ -16,7 +16,7 @@ const BUCKET = "verification-docs";
 type StoredDocuments = {
   files?: Record<string, string>;
   deletedAt?: string;
-  consent?: { version: string; acceptedAt: string };
+  consent?: { version: string; faceVersion?: string; acceptedAt: string };
   code?: string;
 };
 
@@ -34,6 +34,8 @@ export interface IdentityVerificationItem {
   submittedAt: string;
   /** Das Bild wird erst beim Öffnen geladen und jeder Zugriff protokolliert (openVerificationDocument) */
   hasDocument: boolean;
+  /** Freiwilliges Gesichtsbild liegt bei: Ein passender Vergleich ersetzt das Videogespräch */
+  hasFace: boolean;
 }
 
 export const listIdentityVerifications = createServerFn({ method: "GET" })
@@ -68,6 +70,7 @@ export const listIdentityVerifications = createServerFn({ method: "GET" })
         note: r.note,
         submittedAt: r.created_at,
         hasDocument: !!path,
+        hasFace: !!docs.files?.[FACE_DOC_KEY],
       });
     }
     return { items };
@@ -92,7 +95,7 @@ export const openVerificationDocument = createServerFn({ method: "POST" })
       .maybeSingle();
     const path = ((request?.documents ?? {}) as StoredDocuments).files?.[data.key];
     if (!request || request.status !== "pending" || !path) throw new Error("not_found");
-    await logAdminAction(context.supabase, "id_document.viewed", "user", request.user_id, { document: data.key });
+    await logAdminAction(context.supabase, "id_document.viewed", "user", request.user_id, { document: data.key, request_id: request.id });
     const { data: signed, error } = await supabaseAdmin.storage.from(BUCKET).createSignedUrl(path, 60);
     if (error || !signed) throw error ?? new Error("not_found");
     return { url: signed.signedUrl, isPdf: path.toLowerCase().endsWith(".pdf") };
@@ -176,6 +179,8 @@ export const decideIdentityVerification = createServerFn({ method: "POST" })
           })
           .optional(),
         allowDuplicate: z.boolean().optional(),
+        /** Vergleich von Gesichtsbild und Lichtbild; Pflicht bei Freigabe, wenn ein Gesichtsbild beiliegt */
+        faceResult: z.enum(FACE_RESULTS).optional(),
         /** Ausweisnummer, MRZ o. ä. sichtbar -> Ablehnung mit Standardgrund, Kopie wird gelöscht */
         unredacted: z.boolean().optional(),
       })
@@ -195,9 +200,30 @@ export const decideIdentityVerification = createServerFn({ method: "POST" })
     if (!request || request.status !== "pending") throw new Error("not_pending");
     if (data.decision === "approve" && !data.redactionChecked) throw new Error("redaction_not_checked");
     if (data.decision === "approve" && !data.identityChecked) throw new Error("identity_not_checked");
+    const docs = (request.documents ?? {}) as StoredDocuments;
+    const hasFace = Boolean(docs.files?.[FACE_DOC_KEY]);
+    if (data.decision === "approve" && hasFace !== Boolean(data.faceResult)) throw new Error(hasFace ? "face_not_checked" : "face_missing");
+    const faceMatched = data.decision === "approve" && data.faceResult === "match";
+    if (faceMatched) {
+      // „Passt“ gibt den Weg zu Jugendlichen frei: Nur wer das Gesichtsbild dieser Anfrage selbst geöffnet hat, darf es bestätigen.
+      const { data: views, error: viewsError } = await supabaseAdmin
+        .from("admin_audit_log")
+        .select("metadata")
+        .eq("action", "id_document.viewed")
+        .eq("admin_id", context.userId)
+        .eq("target_id", request.user_id);
+      if (viewsError) throw viewsError;
+      const viewed = (views ?? []).some((v) => {
+        const m = v.metadata as { document?: string; request_id?: string } | null;
+        return m?.document === FACE_DOC_KEY && m.request_id === request.id;
+      });
+      if (!viewed) throw new Error("face_not_viewed");
+    }
     if (data.decision === "reject" && data.unredacted) {
-      data.reason =
-        "Auf der Kopie sind nicht benötigte Angaben sichtbar (z. B. Ausweisnummer, Seriennummer, CAN, Lichtbild oder Unterschrift). Bitte schwärze sie dauerhaft und lade die Kopie erneut hoch.";
+      // Mit Gesichtsbild muss das Lichtbild sichtbar bleiben, sonst gäbe es nichts zu vergleichen.
+      data.reason = hasFace
+        ? "Auf der Kopie sind nicht benötigte Angaben sichtbar (z. B. Ausweisnummer, Seriennummer, CAN oder Unterschrift). Bitte schwärze sie dauerhaft und lade die Bilder erneut hoch."
+        : "Auf der Kopie sind nicht benötigte Angaben sichtbar (z. B. Ausweisnummer, Seriennummer, CAN, Lichtbild oder Unterschrift). Bitte schwärze sie dauerhaft und lade die Kopie erneut hoch.";
     }
     if (data.decision === "reject" && !data.reason) throw new Error("reason_required");
 
@@ -239,7 +265,6 @@ export const decideIdentityVerification = createServerFn({ method: "POST" })
     if (updateError) throw updateError;
 
     // Ausweiskopie löschen (Datensparsamkeit) - bei Freigabe UND Ablehnung. Klappt es nicht, holt es der Aufräumlauf nach.
-    const docs = (request.documents ?? {}) as StoredDocuments;
     const paths = Object.values(docs.files ?? {});
     const { error: removeError } = paths.length > 0 ? await supabaseAdmin.storage.from(BUCKET).remove(paths) : { error: null };
     if (removeError) console.error("[Ausweisprüfung] Kopie nicht gelöscht:", { request_id: request.id }, removeError);
@@ -263,7 +288,7 @@ export const decideIdentityVerification = createServerFn({ method: "POST" })
     ]);
     const roles = (roleRows ?? []).map((r) => r.role);
     const checkedRole = guardianRow ? "guardian" : roles.includes("customer") ? "customer" : (roles[0] ?? null);
-    await supabaseAdmin.from("verification_results").upsert(
+    const { error: resultError } = await supabaseAdmin.from("verification_results").upsert(
       {
         user_id: request.user_id,
         status: data.decision === "approve" ? "verified" : "rejected",
@@ -271,12 +296,18 @@ export const decideIdentityVerification = createServerFn({ method: "POST" })
         age_status: "adult",
         checked_at: nowIso,
         method: "id_document_review",
+        // Passender Gesichtsvergleich = persönlicher Abgleich erledigt. Sonst beginnt er neu: Eine neue Prüfung gibt es nur, wenn
+        // es Zweifel an der Person gab oder sie sich geändert hat. Ein alter Abgleich darf dann nicht weitergelten.
+        live_checked_at: faceMatched ? nowIso : null,
         document_deleted_at: removeError ? null : nowIso,
       },
       { onConflict: "user_id" },
     );
+    if (resultError) console.error("[Ausweisprüfung] Ergebnis nicht gespeichert:", { request_id: request.id }, resultError);
+    const liveCheckDone = faceMatched && !resultError;
 
     const { logAdminAction } = await import("@/lib/admin-audit");
+    if (liveCheckDone) await logAdminAction(context.supabase, "user.live_check", "user", request.user_id, { how: "photo" });
     await logAdminAction(context.supabase, data.decision === "approve" ? "user.verify" : "user.verify_rejected", "user", request.user_id, null);
 
     const approved = data.decision === "approve";
@@ -289,7 +320,9 @@ export const decideIdentityVerification = createServerFn({ method: "POST" })
         bodyLines: approved
           ? [
               "Wir haben deine Identitäts- und Altersdaten anhand deines Ausweises geprüft. Die hochgeladene Kopie wurde gelöscht; gespeichert bleiben nur Ergebnis, Prüfdatum und Prüfverfahren.",
-              ...(checkedRole === "guardian" || checkedRole === "customer"
+              ...(liveCheckDone
+                ? ["Auch dein Gesichtsbild hat gepasst und wurde gelöscht. Ein Videogespräch ist nicht mehr nötig."]
+                : checkedRole === "guardian" || checkedRole === "customer"
                 ? [
                     checkedRole === "guardian"
                       ? "Ein Schritt fehlt noch, bevor dein Kind Aufträge annehmen kann: Zeig uns deinen Ausweis einmal kurz per Videogespräch oder vor Ort. Wir melden uns bei dir mit einem Termin."

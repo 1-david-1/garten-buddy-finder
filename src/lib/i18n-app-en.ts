@@ -790,6 +790,17 @@ export const appEn: Record<string, string> = {
   "app.helperWidgets.theresNothingInThisPeriod":
     "There's nothing in this period yet. As soon as a customer confirms that they've paid you, it will appear here.",
   "app.helperWidgets.value": ", {when}",
+  "app.faceCheck.offer": "Send a photo of your face and skip the video call (optional)",
+  "app.faceCheck.why": "We have to compare parents, and customers who hire teens, with their ID once. With a photo of your face, no appointment is needed. The photo on the ID has to stay visible for this. If something is hard to make out, the video call is still needed.",
+  "app.faceCheck.title": "Photo of your face",
+  "app.faceCheck.how": "Hold the note with the code next to your face and take a photo from the front, in good light, without sunglasses or a hat. Only you are in the picture, and the ID stays out of it.",
+  "app.faceCheck.take": "Take a photo of your face",
+  "app.faceCheck.retake": "Take a new photo of your face",
+  "app.faceCheck.preview": "This is how we will receive the photo of your face",
+  "app.faceCheck.missing": "The photo of your face is still missing.",
+  "app.faceCheck.keepPortrait": "The photo on the ID stays visible too.",
+  "app.faceCheck.redactKeepPortrait": "Use your finger or mouse to draw black boxes over everything except name, date of birth, expiry date, the photo on the ID and your check code. This happens only in your browser.",
+  "app.faceCheck.blackOutExceptPortrait": "and the check code. The photo on the ID stays visible too. These have to be black: ID number, access number (CAN), signature, place of birth and nationality.",
   "app.identityDocumentForm.chooseAnotherPhoto": "Choose another photo",
   "app.identityDocumentForm.choosePhoto": "Choose photo",
   "app.identityDocumentForm.id": "ID",
@@ -1912,7 +1923,7 @@ export const appEn: Record<string, string> = {
     "Your own ID – front side only, with the check code next to it",
   "app.youthDocumentsForm.yourParentsGoFirst": "Your parents go first:",
   "app.youthProtectionRules.alsoShowUsTheirId":
-    "also show us their ID once in person, by video call or on site. We'll contact you about this after the check. Nothing is recorded.",
+    "also show us their ID once in person, by video call or on site. We'll contact you about this after the check. Nothing is recorded. If you send a photo of your face right away, you can usually skip this.",
   "app.youthProtectionRules.andTheCheckCodeThese":
     "and the check code. These have to be black: ID number, access number (CAN), photo, signature, place of birth and nationality.",
   "app.youthProtectionRules.andUploadTheImage": "and upload the image.",
